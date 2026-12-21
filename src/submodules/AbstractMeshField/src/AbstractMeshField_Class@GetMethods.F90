@@ -194,7 +194,7 @@ DO ii = a, b
 END DO
 
 fevar%defineOn = obj%defineOn
-fevar%varType = obj%varType
+fevar%varType = BlockVarType(obj, fevar%len)
 fevar%rank = obj%rank
 
 #ifdef DEBUG_VER
@@ -228,7 +228,7 @@ CALL AssertError2(fevar%defineOn, obj%defineOn, myName, &
 ! CALL AssertError2(fevar%varType, obj%varType, myName, &
 !                   "a=fevar%varType, b=obj%varType.")
 ! #endif
-fevar%varType = obj%varType
+! fevar%varType is set below, from the size of the block
 
 ! fevar%rank = obj%rank
 #ifdef DEBUG_VER
@@ -242,6 +242,7 @@ a = obj%indxVal(iel)
 b = obj%indxVal(iel + 1)
 
 fevar%len = b - a
+fevar%varType = BlockVarType(obj, fevar%len)
 
 #ifdef DEBUG_VER
 CALL AssertError3(fevar%len, fevar%capacity, myName, &
@@ -1006,6 +1007,25 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_GetShape
+
+!----------------------------------------------------------------------------
+!                                                               BlockVarType
+!----------------------------------------------------------------------------
+
+!> Variable type of a block of `len` values: that of the field, but a
+! constant for a block of one value of a scalar field that varies in
+! space (a constant material, see obj_Initiate8)
+
+PURE FUNCTION BlockVarType(obj, len) RESULT(ans)
+  CLASS(AbstractMeshField_), INTENT(IN) :: obj
+  INTEGER(I4B), INTENT(IN) :: len
+  INTEGER(I4B) :: ans
+
+  ans = obj%varType
+  IF (obj%rank .NE. typefield%scalar) RETURN
+  IF (obj%varType .NE. typefield%space) RETURN
+  IF (len .EQ. 1) ans = typefield%constant
+END FUNCTION BlockVarType
 
 !----------------------------------------------------------------------------
 !

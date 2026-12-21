@@ -563,7 +563,7 @@ END INTERFACE AbstractMeshFieldInitiate
 ! does not fill the values; call [[obj_Set8]] for that.
 !
 ! The material of medium `medium` in an element gives the size of its
-! block. With `n = SIZE(propNames)` the block has one of three shapes.
+! block. With `n = SIZE(propNames)` the block has one of four shapes.
 !
 ! - Empty if the element has no material, or a material number larger
 !   than `SIZE(material)`.
@@ -574,24 +574,30 @@ END INTERFACE AbstractMeshFieldInitiate
 ! - `[n, nips]` if `defineOn` is quadrature and a function varies in
 !   space. `quadField` gives the number of quadrature points `nips`.
 !
+! With `rank` scalar and one property, the field is a scalar field
+! instead. Its block is `[1]`, `[nns]` or `[nips]` by the same rules, or
+! empty. [[obj_Get_]] gives a block of one value as a constant.
+!
 ! The functions must be scalar, constant or functions of space. Every
 ! material that occurs must have all the properties.
 !
 ! @note
 ! The method reads `quadField` only for quadrature values with a function
-! of space. A debug build checks the functions and `quadField`; a release
-! build does not.
+! of space. A debug build checks the functions, `quadField` and `rank`; a
+! release build does not.
 ! @endnote
 !
 ! Examples
 !
 ! - [test 7](|classes|AbstractMeshField/examples/Initiate_test_7.F90)
+! - [test 8](|classes|AbstractMeshField/examples/Initiate_test_8.F90)
 !
 ! See also: [[obj_Set8]], [[obj_Initiate7]]
 
 INTERFACE AbstractMeshFieldInitiate
   MODULE SUBROUTINE obj_Initiate8(obj, name, mesh, medium, material, &
-                                  propNames, defineOn, engine, quadField)
+                                  propNames, defineOn, engine, quadField, &
+                                  rank)
     CLASS(AbstractMeshField_), INTENT(INOUT) :: obj
     !! mesh field
     CHARACTER(*), INTENT(IN) :: name
@@ -611,6 +617,8 @@ INTERFACE AbstractMeshFieldInitiate
     CLASS(AbstractMeshField_), OPTIONAL, INTENT(INOUT) :: quadField
     !! coordinates of the quadrature points, used for quadrature values
     !! with a function of space
+    INTEGER(I4B), OPTIONAL, INTENT(IN) :: rank
+    !! vector (default), or scalar for one property
   END SUBROUTINE obj_Initiate8
 END INTERFACE AbstractMeshFieldInitiate
 
@@ -810,6 +818,8 @@ END INTERFACE
 ! 2. `fevar%val(1:fevar%len)` holds the values.
 ! 3. `fevar%s` holds the shape of the data.
 ! 4. `fevar%rank`, `fevar%varType` and `fevar%defineOn` come from `obj`.
+!    In a scalar field that varies in space, a block of one value is a
+!    constant instead (see [[obj_Initiate8]]).
 !
 ! If `fieldType` is constant, the field stores one element.
 ! The method returns that element for every `globalElement`.
@@ -847,6 +857,10 @@ END INTERFACE
 ! The method copies the data of the element into `fevar%val`.
 ! It sets `fevar%len`, `fevar%s` and `fevar%varType`.
 ! It does not change `fevar%defineOn` and `fevar%rank`.
+!
+! `fevar%varType` is the variable type of the field. In a scalar field
+! that varies in space, a block of one value is a constant instead. Such
+! blocks come from a constant material in [[obj_Initiate8]].
 !
 ! @note
 ! A debug build checks that `fevar%defineOn` equals `obj%defineOn`
@@ -1987,7 +2001,8 @@ END INTERFACE
 !
 ! Fills a field built by [[obj_Initiate8]] with the same `medium`,
 ! `material` and `propNames`. Row `k` of the block of an element holds
-! the property `propNames(k)` of its material.
+! the property `propNames(k)` of its material. A scalar field (`rank`
+! scalar in [[obj_Initiate8]]) holds the one property in its block.
 !
 ! - A block with one column gets the values at the origin. The method
 !   evaluates them once per material.
@@ -2006,6 +2021,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 5](|classes|AbstractMeshField/examples/Set_test_5.F90)
+! - [test 8](|classes|AbstractMeshField/examples/Initiate_test_8.F90)
 !
 ! See also: [[obj_Initiate8]], [[obj_Set6]]
 

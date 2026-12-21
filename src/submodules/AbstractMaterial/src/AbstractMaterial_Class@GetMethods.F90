@@ -95,6 +95,37 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_IsMaterialPresent
 
 !----------------------------------------------------------------------------
+!                                                             HasPropArgType
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_HasPropArgType
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_HasPropArgType()"
+#endif
+
+TYPE(UserFunction_), POINTER :: func
+INTEGER(I4B) :: ii
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+ans = math%no
+prop_loop: DO ii = 1, SIZE(propNames)
+  func => obj%GetMaterialPointer(propNames(ii)%chars())
+  ans = func%GetArgType() .EQ. argType
+  IF (ans) EXIT prop_loop
+END DO prop_loop
+func => NULL()
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_HasPropArgType
+
+!----------------------------------------------------------------------------
 !                                                                    GetName
 !----------------------------------------------------------------------------
 
