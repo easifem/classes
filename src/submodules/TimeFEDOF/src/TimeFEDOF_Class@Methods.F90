@@ -18,11 +18,15 @@
 !
 
 SUBMODULE(TimeFEDOF_Class) Methods
+USE Display_Method, ONLY: Display
 USE FEFactoryUtility, ONLY: OneDimFEFactory
 USE StringUtility, ONLY: UpperCase
-USE Display_Method, ONLY: Display
 
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "TimeFEDOF_Class@Methods.F90"
+#endif
 
 CONTAINS
 
@@ -45,6 +49,18 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 CALL obj%DEALLOCATE()
 
 obj%isInit = .TRUE.
+
+#ifdef DEBUG_VER
+isok = LEN(baseInterpolation) .GE. 4
+CALL AssertError1(isok, myName, &
+                  "baseInterpolation should have 4 letters or more, "// &
+                  "but it is "//baseInterpolation)
+
+isok = LEN(baseContinuity) .GE. 2
+CALL AssertError1(isok, myName, &
+                  "baseContinuity should have 2 letters or more, "// &
+                  "but it is "//baseContinuity)
+#endif
 
 obj%baseInterpolation = UpperCase(baseInterpolation(1:4))
 IF (obj%baseInterpolation == "LAGR") obj%isLagr = .TRUE.
@@ -116,7 +132,10 @@ obj%scaleForQuadOrder = 2_INT8
 obj%cellOrder = 0
 
 isok = ASSOCIATED(obj%fe)
-IF (isok) CALL obj%fe%DEALLOCATE()
+IF (isok) THEN
+  CALL obj%fe%DEALLOCATE()
+  DEALLOCATE (obj%fe)
+END IF
 obj%fe => NULL()
 
 #ifdef DEBUG_VER
@@ -134,10 +153,20 @@ MODULE PROCEDURE obj_Copy
 CHARACTER(*), PARAMETER :: myName = "obj_Copy()"
 #endif
 
+LOGICAL(LGT) :: isok
+
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
+
+! In obj = obj both objects have the same element: keep it
+isok = ASSOCIATED(obj%fe, obj2%fe)
+IF (.NOT. isok) THEN
+  CALL obj%DEALLOCATE()
+  isok = ASSOCIATED(obj2%fe)
+  IF (isok) ALLOCATE (obj%fe, SOURCE=obj2%fe)
+END IF
 
 obj%isInit = obj2%isInit
 obj%isLagr = obj2%isLagr
@@ -150,7 +179,6 @@ obj%baseContinuity = obj2%baseContinuity
 obj%baseInterpolation = obj2%baseInterpolation
 obj%scaleForQuadOrder = obj2%scaleForQuadOrder
 obj%cellOrder = obj2%cellOrder
-obj%fe => obj2%fe
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -177,7 +205,13 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 CALL Display(msg, unitno=unitno)
 CALL Display(obj%isInit, "isInitiated: ", unitno=unitno)
-IF (.NOT. obj%isInit) RETURN
+IF (.NOT. obj%isInit) THEN
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+  RETURN
+END IF
 
 CALL Display(obj%isLagr, "isLagrange: ", unitno=unitno)
 CALL Display(obj%isMaxConSet, "isMaxConSet: ", unitno=unitno)
@@ -209,7 +243,21 @@ END PROCEDURE obj_Display
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_IsInitiated
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_IsInitiated()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 ans = obj%isInit
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_IsInitiated
 
 !----------------------------------------------------------------------------
@@ -217,7 +265,21 @@ END PROCEDURE obj_IsInitiated
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetCaseName
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetCaseName()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 ans = obj%baseContinuity//obj%baseInterpolation
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_GetCaseName
 
 !----------------------------------------------------------------------------
@@ -269,7 +331,21 @@ END PROCEDURE obj_GetBaseInterpolation
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_IsLagrange
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_IsLagrange()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 ans = obj%isLagr
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_IsLagrange
 
 !----------------------------------------------------------------------------
@@ -373,6 +449,7 @@ END PROCEDURE obj_GetMaxTotalConnectivity
 MODULE PROCEDURE obj_GetMaxTotalQuadraturePoints
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_GetMaxTotalQuadraturePoints()"
+LOGICAL(LGT) :: isok
 #endif
 
 INTEGER(I4B) :: cellOrder
@@ -380,6 +457,12 @@ INTEGER(I4B) :: cellOrder
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+isok = ASSOCIATED(obj%fe)
+CALL AssertError1(isok, myName, &
+                  "obj%fe is not associated, Initiate obj first")
 #endif
 
 IF (.NOT. obj%isMaxQuadPointSet) THEN
@@ -404,6 +487,7 @@ END PROCEDURE obj_GetMaxTotalQuadraturePoints
 MODULE PROCEDURE obj_SetFE
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_SetFE()"
+LOGICAL(LGT) :: isok
 #endif
 
 INTEGER(I4B) :: cellOrder
@@ -411,6 +495,12 @@ INTEGER(I4B) :: cellOrder
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+isok = ASSOCIATED(obj%fe)
+CALL AssertError1(isok, myName, &
+                  "obj%fe is not associated, Initiate obj first")
 #endif
 
 cellOrder = obj%cellOrder

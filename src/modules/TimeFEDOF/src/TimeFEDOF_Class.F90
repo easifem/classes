@@ -18,20 +18,20 @@
 !
 
 MODULE TimeFEDOF_Class
-USE GlobalData, ONLY: DFP, I4B, LGT, INT8
-USE ExceptionHandler_Class, ONLY: e
-USE BaseType, ONLY: QuadraturePoint_, ElemshapeData_
 USE AbstractOneDimFE_Class, ONLY: AbstractOneDimFE_
-USE TxtFile_Class, ONLY: TxtFile_
+USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: INT8
+USE GlobalData, ONLY: LGT
 USE tomlf, ONLY: toml_table
+USE TxtFile_Class, ONLY: TxtFile_
 
 IMPLICIT NONE
 PRIVATE
 
 PUBLIC :: TimeFEDOF_
 PUBLIC :: TimeFEDOFPointer_
-
-CHARACTER(*), PARAMETER :: modName = "TimeFEDOF_Class"
 
 !----------------------------------------------------------------------------
 !                                                              TimeFEDOF_
@@ -87,7 +87,7 @@ TYPE :: TimeFEDOF_
   INTEGER(INT8) :: cellOrder = 0
   !! Order of time element
   CLASS(AbstractOneDimFE_), POINTER :: fe => NULL()
-  !! pointer to the one-dimensional finite element
+  !! pointer to the one-dimensional finite element. The object owns it.
 
 CONTAINS
   !CONSTRUCTOR:
@@ -171,9 +171,20 @@ END TYPE TimeFEDOFPointer_
 ! one-dimensional finite element of `obj`.
 !
 ! @note
-! When `baseInterpolation` is `"LAGR"`, `ipType` must be present.
+! `baseContinuity` needs two letters or more, and `baseInterpolation` four
+! or more. When `baseInterpolation` is `"LAGR"`, `ipType` must be present.
 ! Debug builds check this.
 ! @endnote
+!
+! @note
+! The quadrature order is always `order * scaleForQuadOrder`. `SetFE` and
+! `GetMaxTotalQuadraturePoints` set it on the element. So
+! `quadratureOrder`, `quadratureIsOrder`, `quadratureNips` and
+! `quadratureIsNips` have no effect.
+! @endnote
+!
+! Changes:
+!   - 2026-12-21: Check the length of the two names in debug builds.
 !
 ! Examples
 !
@@ -227,13 +238,13 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureType
     !! Quadrature type
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureOrder
-    !! Accuracy of quadrature rule
+    !! no effect: `scaleForQuadOrder` decides the quadrature order
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: quadratureIsOrder
-    !! if true, the quadrature order counts
+    !! no effect, as `quadratureOrder`
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: quadratureNips
-    !! Number of integration points
+    !! no effect: `scaleForQuadOrder` decides the quadrature order
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: quadratureIsNips
-    !! if true, `quadratureNips` counts
+    !! no effect, as `quadratureNips`
     REAL(DFP), OPTIONAL, INTENT(IN) :: quadratureAlpha
     !! Jacobi parameter for quadrature
     REAL(DFP), OPTIONAL, INTENT(IN) :: quadratureBeta
@@ -258,10 +269,12 @@ END INTERFACE
 ! Copies all components of `obj2` into `obj`.
 ! The assignment `obj = obj2` calls this method.
 !
-! @warning
-! The copy is shallow. The pointer `fe` of `obj` points to the same
-! element as `obj2`. Deallocating one object also affects the other.
-! @endwarning
+! The copy has its own element `fe`, a copy of the element of `obj2`. So
+! the two objects are independent. The routine first frees the old element
+! of `obj`.
+!
+! Changes:
+!   - 2026-12-21: Copy the element instead of the pointer to it.
 !
 ! Examples
 !
@@ -285,9 +298,12 @@ END INTERFACE
 ! summary: Deallocates the data and resets `obj` to its default state
 !
 ! Resets every component to its default value.
-! If `fe` points to an element, it calls `Deallocate` of that element
-! and then nullifies the pointer.
+! It also frees the element `fe`. A pointer from `GetFEPointer` is not
+! valid any more.
 ! Afterwards `IsInitiated` returns `.FALSE.`.
+!
+! Changes:
+!   - 2026-12-21: Free the element `fe`.
 !
 ! Examples
 !
@@ -342,7 +358,7 @@ END INTERFACE
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitno)
-    CLASS(TimeFEDOF_), INTENT(INOUT) :: obj
+    CLASS(TimeFEDOF_), INTENT(IN) :: obj
     !! the object to display
     CHARACTER(*), INTENT(IN) :: msg
     !! message to print before the content
@@ -366,6 +382,7 @@ END INTERFACE
 !
 ! - `order`: polynomial order of the time element; default is 0.
 ! - `scaleForQuadOrder`: scale for the quadrature order; default is 2.
+!   The keys `order` and `nips` of the quadrature table have no effect.
 !
 ! The same table holds the element type and its settings.
 ! The base continuity and the base interpolation come from the element.
@@ -401,6 +418,9 @@ END INTERFACE
 ! If the table `tomlName` is missing, debug builds stop with an error.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-21: Print the table when `printToml` is true.
+!
 ! Examples
 !
 ! - [test 1](|classes|TimeFEDOF/examples/ImportFromToml_test_1.F90)
@@ -419,7 +439,7 @@ INTERFACE
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
     !! name of the toml file
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! if true, prints the toml content while reading
+    !! if true, prints the table `tomlName`; default is false
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 
