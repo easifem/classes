@@ -11,8 +11,9 @@
 !
 ! The methods with timeCompo(:) or spaceCompo(:) take VALUE in node
 ! order: all components of the first node, then of the second node.
-!- Set(globalNode, VALUE, ivar, spaceCompo, timeCompo(:)) and
-!  Set(globalNode, VALUE, ivar, spaceCompo(:), timeCompo) set several
+!- Set(globalNode, islocal, VALUE, ivar, spaceCompo, timeCompo(:)) and
+!  Set(globalNode, islocal, VALUE, ivar, spaceCompo(:), timeCompo) set
+!  several
 !  components of one node to one value.
 !- Set(globalNode(:), islocal, VALUE(:), ivar, spaceCompo, timeCompo(:))
 !  and Set(globalNode(:), islocal, VALUE(:), ivar, spaceCompo(:),
@@ -61,15 +62,15 @@ u = 0.0_DFP
 want = 0.0_DFP
 
 ! T at node 2, time components 2, 3 (obj_Set15)
-CALL u%Set(globalNode=2, VALUE=7.0_DFP, ivar=2, spaceCompo=1, &
-           timeCompo=[2, 3])
+CALL u%Set(globalNode=2, islocal=math%yes, VALUE=7.0_DFP, ivar=2, &
+           spaceCompo=1, timeCompo=[2, 3])
 want([32, 38]) = 7.0_DFP
 CALL u%Get(VALUE=raw, tsize=tsize)
 CALL OK(ALL(ABS(raw - want) .LT. tol), "Set15: T at node 2")
 
 ! U at node 4, space components 1, 2 of time component 2 (obj_Set16)
-CALL u%Set(globalNode=4, VALUE=8.0_DFP, ivar=1, spaceCompo=[1, 2], &
-           timeCompo=2)
+CALL u%Set(globalNode=4, islocal=math%yes, VALUE=8.0_DFP, ivar=1, &
+           spaceCompo=[1, 2], timeCompo=2)
 want([16, 22]) = 8.0_DFP
 CALL u%Get(VALUE=raw, tsize=tsize)
 CALL OK(ALL(ABS(raw - want) .LT. tol), "Set16: U at node 4")

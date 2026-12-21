@@ -15,7 +15,7 @@
 !- Set(globalNode, islocal, VALUE, ivar, idof) sets one entry.
 !- Set(globalNode(:), islocal, VALUE, ivar) sets all DOFs of ivar at
 !  the nodes to one value.
-!- Set(globalNode(:), VALUE(:), islocal, ivar) sets all DOFs of ivar at
+!- Set(globalNode(:), islocal, VALUE(:), ivar) sets all DOFs of ivar at
 !  the nodes from a vector in DOF order.
 !- Set(globalNode(:), islocal, VALUE, ivar, idof) sets one DOF of ivar
 !  at the nodes to one value.
