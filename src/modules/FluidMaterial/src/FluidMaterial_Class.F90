@@ -538,11 +538,22 @@ END INTERFACE
 !
 !  This routine initiates several FluidMaterialPointer_ objects
 !  from the array of toml table
-!  If the array of toml is not found then the size of obj will be set to 0
+!
+! For each name in `materialNames` it reads the sub-table of that name.
+! A name without its sub-table is a user error: a debug build raises an
+! error and returns, with `tsize` the number of materials read before
+! it. A release build does not check it.
+!
+! Changes:
+!   - 2026-12-21: A missing sub-table is an error; `tsize` counts the
+!     materials read. Before, the routine passed the missing table to
+!     `ImportFromToml` and crashed (#1287).
 !
 ! Examples
 !
 ! - [test 2](|classes|FluidMaterial/examples/ImportFromToml_test_2.F90)
+! - [test 4](|classes|FluidMaterial/examples/ImportFromToml_test_4.F90)
+!   a name without its sub-table
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml2(obj, table, materialNames, tsize, &
@@ -557,11 +568,7 @@ INTERFACE
     !! It should be provided by the user
     !! In the table we will look for nodes with these names
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! How many material read from the toml table
-    !! If tSize equals to the size of materialNames, then
-    !! all the materials are read from the toml table
-    !! Otherwise size(materialNames) - tsize materials are not
-    !! read successfully from the toml table
+    !! Number of materials read; SIZE(materialNames) when all are found
     TYPE(MeshSelectionPointer_), OPTIONAL, INTENT(INOUT) :: region(:)
     !! It should be allocated outside
     !! The size of regions should be alteast size of materialNames

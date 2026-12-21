@@ -127,15 +127,18 @@ DO ii = 1, mysize
   CALL toml_get(table, materialNames(ii)%chars(), node, origin=origin, &
                 requested=.FALSE., stat=stat)
 
-  isok = ASSOCIATED(node)
-
 #ifdef DEBUG_VER
-  CALL AssertError1(isok, myName, &
-               'Cannot find/read materialName='//materialNames(ii)%chars()// &
-                    ' in the config file.')
+  ! a name without its sub-table is a user error
+  IF (.NOT. ASSOCIATED(node)) THEN
+    CALL e%RaiseError(modName//'::'//myName//' - '// &
+                      '[CONFIG ERROR] :: cannot find the table of '// &
+                      'materialName = '//materialNames(ii)%chars()// &
+                      ' in the config file.')
+    CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                            '[END] ')
+    RETURN
+  END IF
 #endif
-
-  IF (isok) tsize = tsize + 1
 
   isok = .NOT. ASSOCIATED(obj(ii)%ptr)
   IF (isok) ALLOCATE (obj(ii)%ptr)
@@ -150,7 +153,7 @@ DO ii = 1, mysize
   END IF
 
   CALL obj(ii)%ptr%SetName(materialNames(ii)%chars())
-
+  tsize = tsize + 1
 END DO
 
 node => NULL()
