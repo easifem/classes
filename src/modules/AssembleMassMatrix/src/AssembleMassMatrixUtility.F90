@@ -29,55 +29,53 @@
 ! - `VectorFieldAssembleMassMatrix` for a [[VectorField_]]
 !
 ! Both take the finite element space and the mesh from `nodeField`.
-! The mass density comes from a [[MeshField_]] or, for the scalar
-! field, defaults to 1.
+! The mass density comes from a [[MeshField_]]. Without it, the mass
+! density is 1.
 
 MODULE AssembleMassMatrixUtility
-USE GlobalData, ONLY: DFP, LGT, I4B
-USE ExceptionHandler_Class, ONLY: e
+USE AbstractNodeField_Class, ONLY: AbstractNodeField_
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
 USE MatrixField_Class, ONLY: MatrixField_
 USE MeshField_Class, ONLY: MeshField_
 USE ScalarField_Class, ONLY: ScalarField_
 USE VectorField_Class, ONLY: VectorField_
-USE FieldOpt_Class, ONLY: TypeFieldOpt
 IMPLICIT NONE
 
 PRIVATE
 PUBLIC :: ScalarFieldAssembleMassMatrix
 PUBLIC :: VectorFieldAssembleMassMatrix
 
-CHARACTER(*), PARAMETER :: modName = "AssembleMassMatrixUtility"
-
 !----------------------------------------------------------------------------
-!                                                                 DefaultOpt_
+!                                        AssembleMassMatrix_@ElementMethods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
-! date: 2026-12-13
-! summary: Named constants used by the mass matrix routines
+! date: 2026-12-21
+! summary: Loop over the elements, shared by all routines of this module
 !
-! This type holds frequently used numbers, logical values and storage
-! formats. Each component has a default value, so `DefaultOpt_()` gives
-! the constants. The type is not public. Only the submodules use it.
+! Adds `scale` times the mass matrix of `nodeField` to `tanmat`. The
+! element matrix has `spaceCompo` equal blocks on its diagonal.
+! If `massDensityField` is absent, the mass density is 1.
 
-TYPE :: DefaultOpt_
-  REAL(DFP) :: one = 1.0_DFP
-  !! the number 1
-  REAL(DFP) :: zero = 0.0_DFP
-  !! the number 0
-  REAL(DFP) :: minus_one = -1.0_DFP
-  !! the number -1
-  REAL(DFP) :: half = 0.5_DFP
-  !! the number 0.5
-  LOGICAL(LGT) :: yes = .TRUE.
-  !! the logical value `.TRUE.`
-  LOGICAL(LGT) :: no = .FALSE.
-  !! the logical value `.FALSE.`
-  INTEGER(I4B) :: storageFormatDOF = TypeFieldOpt%storageFormatDOF
-  !! storage format by degrees of freedom, from `TypeFieldOpt`
-  INTEGER(I4B) :: storageFormatNodes = TypeFieldOpt%storageFormatNodes
-  !! storage format by nodes, from `TypeFieldOpt`
-END TYPE DefaultOpt_
+INTERFACE
+  MODULE SUBROUTINE AssembleMassMatrix_( &
+    tanmat, nodeField, spaceCompo, reset, scale, massDensityField)
+    CLASS(MatrixField_), INTENT(INOUT) :: tanmat
+    !! Matrix field to assemble
+    CLASS(AbstractNodeField_), INTENT(INOUT) :: nodeField
+    !! Field that gives the `fedof`, `geofedof` and mesh
+    INTEGER(I4B), INTENT(IN) :: spaceCompo
+    !! Number of space components of `nodeField`
+    LOGICAL(LGT), INTENT(IN) :: reset
+    !! If true, `tanmat` is set to zero before assembly
+    REAL(DFP), INTENT(IN) :: scale
+    !! Factor that multiplies the mass matrix before it is added
+    CLASS(MeshField_), OPTIONAL, INTENT(INOUT) :: massDensityField
+    !! Mass density, a scalar mesh field
+  END SUBROUTINE AssembleMassMatrix_
+END INTERFACE
 
 !----------------------------------------------------------------------------
 !                       ScalarFieldAssembleMassMatrix@ScalarFieldMethods
@@ -99,15 +97,21 @@ END TYPE DefaultOpt_
 ! The finite element space and the mesh come from `nodeField`.
 !
 ! @note
-! `massDensityField` must be a scalar mesh field defined at the
-! quadrature points (`defineOn` is quadrature). It can be constant.
-! A field defined at the nodes is not interpolated: debug builds stop
-! with an error.
+! `massDensityField` must be a scalar mesh field on the mesh of
+! `nodeField`. It can be constant, or defined at the quadrature points or
+! at the nodes. The values of a nodal field are interpolated to the
+! quadrature points.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-21: Accept a density that is defined at the nodes
 !
 ! Examples
 !
 ! - [test 2](|classes|AssembleMassMatrix/examples/ScalarFieldAssembleMassMatrix_test_2.F90)
+!   constant density
+! - [test 3](|classes|AssembleMassMatrix/examples/ScalarFieldAssembleMassMatrix_test_3.F90)
+!   density that varies in space, for elements of order 1 and 2
 !
 ! See also: [[ScalarFieldAssembleMassMatrix2]]
 
@@ -119,7 +123,7 @@ INTERFACE ScalarFieldAssembleMassMatrix
     CLASS(ScalarField_), INTENT(INOUT) :: nodeField
     !! Scalar field that gives the `fedof`, `geofedof` and mesh
     CLASS(MeshField_), INTENT(INOUT) :: massDensityField
-    !! Mass density, one scalar value per quadrature point of each element
+    !! Mass density, a scalar mesh field
     LOGICAL(LGT), INTENT(IN) :: reset
     !! If true, `tanmat` is set to zero before assembly
     REAL(DFP), INTENT(IN) :: scale
@@ -186,15 +190,20 @@ END INTERFACE ScalarFieldAssembleMassMatrix
 ! The finite element space and the mesh come from `nodeField`.
 !
 ! @note
-! `massDensityField` must be a scalar mesh field defined at the
-! quadrature points (`defineOn` is quadrature). It can be constant.
-! A field defined at the nodes is not interpolated: debug builds stop
-! with an error.
+! `massDensityField` must be a scalar mesh field on the mesh of
+! `nodeField`. It can be constant, or defined at the quadrature points or
+! at the nodes. The values of a nodal field are interpolated to the
+! quadrature points.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-21: Accept a density that is defined at the nodes
 !
 ! Examples
 !
 ! - [test 1](|classes|AssembleMassMatrix/examples/VectorFieldAssembleMassMatrix_test_1.F90)
+!
+! See also: [[VectorFieldAssembleMassMatrix2]]
 
 INTERFACE VectorFieldAssembleMassMatrix
   MODULE SUBROUTINE VectorFieldAssembleMassMatrix1( &
@@ -205,12 +214,44 @@ INTERFACE VectorFieldAssembleMassMatrix
     !! Vector field that gives the `fedof`, `geofedof`, mesh and the
     !! number of space components
     CLASS(MeshField_), INTENT(INOUT) :: massDensityField
-    !! Mass density, one scalar value per quadrature point of each element
+    !! Mass density, a scalar mesh field
     LOGICAL(LGT), INTENT(IN) :: reset
     !! If true, `tanmat` is set to zero before assembly
     REAL(DFP), INTENT(IN) :: scale
     !! Factor that multiplies the mass matrix before it is added
   END SUBROUTINE VectorFieldAssembleMassMatrix1
+END INTERFACE VectorFieldAssembleMassMatrix
+
+!----------------------------------------------------------------------------
+!                       VectorFieldAssembleMassMatrix@VectorFieldMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-21
+! summary: Adds the mass matrix of a vector field, with unit density
+!
+! Adds `scale` times the mass matrix to `tanmat`. The mass density is 1.
+! Otherwise it is the same as [[VectorFieldAssembleMassMatrix1]].
+!
+! Examples
+!
+! - [test 2](|classes|AssembleMassMatrix/examples/VectorFieldAssembleMassMatrix_test_2.F90)
+!
+! See also: [[VectorFieldAssembleMassMatrix1]]
+
+INTERFACE VectorFieldAssembleMassMatrix
+  MODULE SUBROUTINE VectorFieldAssembleMassMatrix2( &
+    tanmat, nodeField, reset, scale)
+    CLASS(MatrixField_), INTENT(INOUT) :: tanmat
+    !! Matrix field to assemble
+    CLASS(VectorField_), INTENT(INOUT) :: nodeField
+    !! Vector field that gives the `fedof`, `geofedof`, mesh and the
+    !! number of space components
+    LOGICAL(LGT), INTENT(IN) :: reset
+    !! If true, `tanmat` is set to zero before assembly
+    REAL(DFP), INTENT(IN) :: scale
+    !! Factor that multiplies the mass matrix before it is added
+  END SUBROUTINE VectorFieldAssembleMassMatrix2
 END INTERFACE VectorFieldAssembleMassMatrix
 
 !----------------------------------------------------------------------------
