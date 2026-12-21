@@ -321,17 +321,41 @@ END INTERFACE
 !
 !----------------------------------------------------------------------------
 
-!! Add a physical group of dimension `dim', grouping the model entities with
-!! tags `tags'. Return the tag of the physical group, equal to `tag' if `tag'
-!! is positive, or a new tag if `tag' < 0.
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-09-27
+! summary: Add a physical group to the current model
+!
+! AddPhysicalGroup adds a physical group of dimension `dim` to the
+! current model. The group holds the model entities with the tags
+! `tags`. It returns the tag of the new group.
+!
+! If `tag` is positive, the group gets this tag. If `tag` is missing or
+! negative, Gmsh chooses a new tag. If `name` is missing, the group has
+! no name.
+!
+! Changes:
+!   - 2026-12-22: `tag` and `name` are passed to Gmsh. Before, Gmsh
+!     always chose the tag and the name was empty (#1016).
+!
+! Returns:
+!   ans : INTEGER(I4B) - tag of the physical group
+!
+! Examples
+!
+! - [test 1](|classes|GmshAPI/examples/AddPhysicalGroup_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION obj_AddPhysicalGroup(dim, tags, tag, name) RESULT(ans)
     INTEGER(I4B), INTENT(IN) :: dim
+    !! Dimension of the group and of its entities
     INTEGER(I4B), INTENT(IN) :: tags(:)
+    !! Tags of the model entities in the group
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tag
+    !! Tag of the group; missing or negative means Gmsh chooses it
     CHARACTER(*), OPTIONAL, INTENT(IN) :: name
+    !! Name of the group; default no name
     INTEGER(I4B) :: ans
+    !! Tag of the group
   END FUNCTION obj_AddPhysicalGroup
 END INTERFACE
 
