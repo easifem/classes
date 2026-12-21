@@ -25,6 +25,7 @@ SUBROUTINE _SUBROUTINE_NAME_(obj, sol, rhs)
   INTEGER(I4B) :: n
   REAL(DFP), ALLOCATABLE :: diag(:)
   CLASS(AbstractMatrixField_), POINTER :: amat
+  TYPE(SolverState_) :: state
   LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
@@ -39,7 +40,7 @@ SUBROUTINE _SUBROUTINE_NAME_(obj, sol, rhs)
 
   main_loop: DO
 
-    CALL _LIS_NAME_(n, rhs, sol, obj%IPAR, obj%FPAR, obj%W)
+    CALL _LIS_NAME_(n, rhs, sol, obj%IPAR, obj%FPAR, obj%W, state)
 
     IF (obj%IPAR(1) .GT. math%zero_i) THEN
 
