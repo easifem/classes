@@ -150,6 +150,8 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+CALL Display(msg, unitno=unitno)
+
 isok = ALLOCATED(obj%cellOrder)
 CALL Display(isok, "cellOrder ALLOCATED: ", unitno=unitno)
 IF (isok) THEN

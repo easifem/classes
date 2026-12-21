@@ -28,6 +28,8 @@ USE ElemData_Class, ONLY: ElemData_GetTotalGlobalVertexNodes
 USE ElemData_Class, ONLY: ElemData_GetEdge
 USE ElemData_Class, ONLY: ElemData_GetFace
 USE ElemData_Class, ONLY: ElemData_GetCell
+USE ReferenceElement_Method, ONLY: IsQuadrangle
+USE ReferenceElement_Method, ONLY: RefElemGetGeoParam
 USE StringUtility, ONLY: UpperCase
 IMPLICIT NONE
 
@@ -1053,7 +1055,12 @@ MODULE PROCEDURE obj_GetFacetConnectivity_
 CHARACTER(*), PARAMETER :: myName = 'obj_GetFacetConnectivity_()'
 #endif
 
-INTEGER(I4B) :: tsize0, localElement
+INTEGER(I4B) :: ii, jj, kk, iedge, localElement, elemType, xidim, tVertices, &
+                tEdges, con(TypeMeshOpt%maxCon), v1, v2, &
+                edgeCon(2, ReferenceElementInfo%maxEdges), &
+                faceCon(4, ReferenceElementInfo%maxFaces), &
+                faceElemType(ReferenceElementInfo%maxFaces)
+LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -1075,18 +1082,53 @@ IF (obj%isBrokenSpace) THEN
   RETURN
 END IF
 
-CALL obj%mesh%GetFacetConnectivity_(ans=ans, tsize=tsize0, &
+xidim = obj%mesh%GetXidimension()
+
+! The vertices are the first nodes of a facet; a facet of a quadratic
+! geometry has more nodes, which own no DOF
+tVertices = xidim
+IF (xidim .EQ. 3) THEN
+  elemType = obj%mesh%GetElemTopology(globalElement=localElement, &
+                                      islocal=math%yes)
+  CALL RefElemGetGeoParam(elemType=elemType, tEdges=tEdges, &
+                          edgeCon=edgeCon, edgeOpt=math%one_i, &
+                          faceCon=faceCon, faceOpt=math%one_i, &
+                          faceElemType=faceElemType, order=math%one_i)
+  IF (IsQuadrangle(faceElemType(localFaceNumber))) tVertices = 4
+END IF
+
+CALL obj%mesh%GetFacetConnectivity_(ans=con, tsize=kk, &
                                     globalElement=localElement, &
                                     islocal=math%yes, iface=localFaceNumber)
 
-ans(1:tsize0) = obj%mesh%GetLocalNodeNumber( &
-                globalNode=ans(1:tsize0), islocal=math%no)
+jj = 1
+DO ii = 1, tVertices
+  CALL obj%GetVertexDOF(globalNode=con(ii), ans=ans(jj:), tsize=kk, &
+                        islocal=math%no)
+  jj = jj + kk
+END DO
 
-CALL obj%GetFaceDOF(ans=ans(tsize0 + 1:), tsize=tsize, &
-                    globalElement=localElement, islocal=math%yes, &
-                    localFaceNumber=localFaceNumber)
+! Edges of a face, in the order of its vertices: 1-2, 2-3, ..., n-1.
+! The face functions of the finite elements use this order.
+IF (xidim .EQ. 3) THEN
+  DO ii = 1, tVertices
+    v1 = faceCon(ii, localFaceNumber)
+    v2 = faceCon(MOD(ii, tVertices) + 1, localFaceNumber)
+    edge_loop: DO iedge = 1, tEdges
+      isok = ANY(edgeCon(1:2, iedge) .EQ. v1) .AND. &
+             ANY(edgeCon(1:2, iedge) .EQ. v2)
+      IF (isok) EXIT edge_loop
+    END DO edge_loop
+    CALL obj%GetEdgeDOF(globalElement=localElement, islocal=math%yes, &
+                        localEdgeNumber=iedge, ans=ans(jj:), tsize=kk)
+    jj = jj + kk
+  END DO
+END IF
 
-tsize = tsize + tsize0
+CALL obj%GetFaceDOF(ans=ans(jj:), tsize=kk, globalElement=localElement, &
+                    islocal=math%yes, localFaceNumber=localFaceNumber)
+
+tsize = jj + kk - 1
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

@@ -236,7 +236,7 @@ CHARACTER(*), PARAMETER :: myName = &
                            "obj_InitiateBrokenLagrangeFedofForVTK()"
 #endif
 
-INTEGER(I4B) :: tCells, ii, jj, kk
+INTEGER(I4B) :: tCells, ii, tsize
 INTEGER(I4B) :: basisType(3)
 INTEGER(I4B), ALLOCATABLE :: cellOrders(:)
 LOGICAL(LGT) :: isok
@@ -249,14 +249,13 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 tCells = from%GetTotalCells()
 CALL Reallocate(cellOrders, tCells)
 
-jj = 0
+! Entry ii is the order of local cell ii; it stays 0 for an inactive cell
 elem_loop: DO ii = 1, tCells
   isok = from%mesh%IsElementActive(globalElement=ii, islocal=math%yes)
   IF (.NOT. isok) CYCLE elem_loop
 
-  CALL from%GetCellOrder(ans=cellOrders(jj + 1:), tsize=kk, &
+  CALL from%GetCellOrder(ans=cellOrders(ii:ii), tsize=tsize, &
                          globalElement=ii, islocal=math%yes)
-  jj = jj + kk
 END DO elem_loop
 
 basisType = TypePolynomialOpt%monomial

@@ -401,6 +401,14 @@ END TYPE FEDOFPointer_
 ! A Lagrange basis needs the argument `ipType`.
 ! @endnote
 !
+! @note
+! The quadrature order of a cell is always its order times
+! `scaleForQuadOrder` (default 2). [[obj_SetFE]] and
+! [[obj_GetMaxTotalQuadraturePoints]] set it. So `quadratureOrder`,
+! `quadratureIsOrder`, `quadratureNips` and `quadratureIsNips` have no
+! effect.
+! @endnote
+!
 ! Changes:
 !   - 2026-10-30: Support cell-owned DG numbering and local evaluation.
 !   - 2026-11-02: optional argument `isBrokenSpace` replaces the DG
@@ -461,13 +469,13 @@ INTERFACE
     INTEGER(I4B), INTENT(IN), OPTIONAL :: quadratureType(:)
     !! quadrature type; see `QuadratureOpt_`; size 3 (x, y, z)
     INTEGER(I4B), INTENT(IN), OPTIONAL :: quadratureOrder(:)
-    !! quadrature accuracy; see `QuadratureOpt_`; size 3 (x, y, z)
+    !! no effect: `scaleForQuadOrder` decides the quadrature order
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: quadratureIsOrder
-    !! if true, the routine uses `quadratureOrder`
+    !! no effect, as `quadratureOrder`
     INTEGER(I4B), INTENT(IN), OPTIONAL :: quadratureNips(:)
-    !! number of quadrature points; see `QuadratureOpt_`; size 3 (x, y, z)
+    !! no effect: `scaleForQuadOrder` decides the quadrature order
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: quadratureIsNips
-    !! if true, the routine uses `quadratureNips`
+    !! no effect, as `quadratureNips`
     REAL(DFP), INTENT(IN), OPTIONAL :: quadratureAlpha(:)
     !! Jacobi alpha of the quadrature; see `QuadratureOpt_`; size 3
     !! (x, y, z)
@@ -529,6 +537,14 @@ END INTERFACE
 !
 ! @note
 ! A Lagrange basis needs the argument `ipType`.
+! @endnote
+!
+! @note
+! The quadrature order of a cell is always its order times
+! `scaleForQuadOrder` (default 2). [[obj_SetFE]] and
+! [[obj_GetMaxTotalQuadraturePoints]] set it. So `quadratureOrder`,
+! `quadratureIsOrder`, `quadratureNips` and `quadratureIsNips` have no
+! effect.
 ! @endnote
 !
 ! @note
@@ -606,13 +622,13 @@ INTERFACE
     INTEGER(I4B), INTENT(IN), OPTIONAL :: quadratureType(:)
     !! quadrature type; see `QuadratureOpt_`; size 3 (x, y, z)
     INTEGER(I4B), INTENT(IN), OPTIONAL :: quadratureOrder(:)
-    !! quadrature accuracy; see `QuadratureOpt_`; size 3 (x, y, z)
+    !! no effect: `scaleForQuadOrder` decides the quadrature order
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: quadratureIsOrder
-    !! if true, the routine uses `quadratureOrder`
+    !! no effect, as `quadratureOrder`
     INTEGER(I4B), INTENT(IN), OPTIONAL :: quadratureNips(:)
-    !! number of quadrature points; see `QuadratureOpt_`; size 3 (x, y, z)
+    !! no effect: `scaleForQuadOrder` decides the quadrature order
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: quadratureIsNips
-    !! if true, the routine uses `quadratureNips`
+    !! no effect, as `quadratureNips`
     REAL(DFP), INTENT(IN), OPTIONAL :: quadratureAlpha(:)
     !! Jacobi alpha of the quadrature; see `QuadratureOpt_`; size 3
     !! (x, y, z)
@@ -644,6 +660,14 @@ END INTERFACE
 !
 ! @note
 ! A Lagrange basis needs the argument `ipType`.
+! @endnote
+!
+! @note
+! The quadrature order of a cell is always its order times
+! `scaleForQuadOrder` (default 2). [[obj_SetFE]] and
+! [[obj_GetMaxTotalQuadraturePoints]] set it. So `quadratureOrder`,
+! `quadratureIsOrder`, `quadratureNips` and `quadratureIsNips` have no
+! effect.
 ! @endnote
 !
 ! Examples
@@ -698,13 +722,13 @@ INTERFACE
     INTEGER(I4B), INTENT(IN), OPTIONAL :: quadratureType(:)
     !! quadrature type; see `QuadratureOpt_`; size 3 (x, y, z)
     INTEGER(I4B), INTENT(IN), OPTIONAL :: quadratureOrder(:)
-    !! quadrature accuracy; see `QuadratureOpt_`; size 3 (x, y, z)
+    !! no effect: `scaleForQuadOrder` decides the quadrature order
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: quadratureIsOrder
-    !! if true, the routine uses `quadratureOrder`
+    !! no effect, as `quadratureOrder`
     INTEGER(I4B), INTENT(IN), OPTIONAL :: quadratureNips(:)
-    !! number of quadrature points; see `QuadratureOpt_`; size 3 (x, y, z)
+    !! no effect: `scaleForQuadOrder` decides the quadrature order
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: quadratureIsNips
-    !! if true, the routine uses `quadratureNips`
+    !! no effect, as `quadratureNips`
     REAL(DFP), INTENT(IN), OPTIONAL :: quadratureAlpha(:)
     !! Jacobi alpha of the quadrature; see `QuadratureOpt_`; size 3
     !! (x, y, z)
@@ -739,11 +763,9 @@ END INTERFACE
 ! Each cell owns the complete Lagrange basis of its order. Inactive cells
 ! own no DOFs.
 !
-!@warning
-! With an inactive cell the cell orders shift: cell `ii` gets the order
-! of the `ii`-th active cell of `from`. Test 2 checks this case and
-! fails until it is fixed.
-!@endwarning
+! Changes:
+!   - 2026-12-21: Every active cell keeps its order when another cell is
+!     inactive.
 !
 ! Examples
 !
@@ -1236,16 +1258,16 @@ END INTERFACE
 ! Writes the degree of freedom numbers of one facet of an element into
 ! `ans`. A facet is a face of a 3D cell or an edge of a 2D cell.
 !
-! For H1 on a two-dimensional linear geometry, the routine writes the
-! vertex DOFs of the facet first. Then it writes the face-interior DOFs.
-! The vertex DOFs are mesh-local node numbers, as in
-! [[obj_GetConnectivity]].
+! For a continuous space the routine writes these DOFs in this order.
 !
-!@warning
-! For H1 on a 3D mesh the routine leaves out the edge DOFs of the face.
-! `GetFacetConnectivity_test_3` checks this case and fails until it is
-! fixed.
-!@endwarning
+! 1. The DOFs of the facet vertices. These are mesh-local node numbers, as
+!    in [[obj_GetConnectivity]].
+! 2. The DOFs inside the edges of the facet, for a 3D cell only. The edges
+!    follow the facet vertices: 1-2, 2-3, and so on.
+! 3. The DOFs inside the facet.
+!
+! The facet functions of the finite element have the same order. The other
+! nodes of a quadratic geometry own no DOF, so the routine leaves them out.
 !
 ! In a broken space, the routine writes the complete block of the owning
 ! cell for every local facet. A trace needs all DOFs of the cell.
@@ -1257,12 +1279,21 @@ END INTERFACE
 !   - 2026-10-30: Convert facet mesh node identifiers to vertex DOF numbers.
 !   - 2026-10-30: Support cell-owned DG numbering and local evaluation.
 !   - 2026-11-07: Choose the owning-cell block by `isBrokenSpace`.
+!   - 2026-12-21: Write the edge DOFs of a face of a 3D cell. Leave out
+!     the mid-side nodes of a quadratic geometry.
 !
 ! Examples
 !
 ! - [test 1](|classes|FEDOF/examples/GetFacetConnectivity_test_1.F90)
+!   facet of a quadrangle
 ! - [test 2](|classes|FEDOF/examples/GetFacetConnectivity_test_2.F90)
+!   broken spaces
 ! - [test 3](|classes|FEDOF/examples/GetFacetConnectivity_test_3.F90)
+!   faces of a hexahedron
+! - [test 4](|classes|FEDOF/examples/GetFacetConnectivity_test_4.F90)
+!   DOFs and functions of the faces of hexahedra and tetrahedra
+! - [test 5](|classes|FEDOF/examples/GetFacetConnectivity_test_5.F90)
+!   mesh of quadratic triangles
 !
 ! See also: [[obj_GetConnectivity]], [[obj_GetOrders]]
 
@@ -1273,9 +1304,8 @@ INTERFACE
     CLASS(FEDOF_), INTENT(INOUT) :: obj
     !! FEDOF object
     INTEGER(I4B), INTENT(INOUT) :: ans(:)
-    !! H1 vertex and face-interior DOFs (two-dimensional linear geometry),
-    !! or the owning-cell block of a broken space. The routine writes
-    !! `ans(1:tsize)`.
+    !! vertex, edge and face DOFs of the facet, or the owning-cell block
+    !! of a broken space. The routine writes `ans(1:tsize)`.
     INTEGER(I4B), INTENT(OUT) :: tsize
     !! number of entries written in `ans`
     INTEGER(I4B), INTENT(IN) :: globalElement
@@ -1940,12 +1970,15 @@ END INTERFACE
 ! date: 2024-05-19
 ! summary: Display the order of the cells
 !
-! Prints whether `cellOrder` exists. If it does, the routine also prints
-! its size and its entries.
+! Prints `msg`, then whether `cellOrder` exists. If it does, the routine
+! also prints its size and its entries.
 !
-! @note
-! The routine does not print `msg`. The argument is not used.
-! @endnote
+! Changes:
+!   - 2026-12-21: Print `msg` first.
+!
+! Examples
+!
+! - [test 1](|classes|FEDOF/examples/Display_test_1.F90)
 !
 ! See also: [[obj_Display]]
 
@@ -1954,7 +1987,7 @@ INTERFACE
     CLASS(FEDOF_), INTENT(INOUT) :: obj
     !! FEDOF object
     CHARACTER(*), INTENT(IN) :: msg
-    !! message; the routine does not print it
+    !! message to print first
     INTEGER(I4B), INTENT(IN), OPTIONAL :: unitno
     !! unit number of the output; default is the standard output
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: full
