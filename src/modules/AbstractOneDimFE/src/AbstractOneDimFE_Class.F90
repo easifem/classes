@@ -143,14 +143,6 @@ CONTAINS
   !! Get global element shape data for time element
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: &
     GetGlobalTimeFacetElemShapeData => obj_GetGlobalTimeFacetElemShapeData
-  PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: &
-    GetLocalShapeIntegral_ => obj_GetLocalShapeIntegral_
-  !! Integral of the shape functions from -1 to points of the reference
-  !! element
-  PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: &
-    GetGlobalShapeIntegral_ => obj_GetGlobalShapeIntegral_
-  !! Integral of the shape functions from the first vertex to points of
-  !! the physical element
   !! Get global element shape data for facet time element
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetParam => obj_GetParam
   !! Sets the parameters of finite element
@@ -1305,105 +1297,6 @@ INTERFACE
     !! Local shape data of the geometry.
     !! The routine builds it.
   END SUBROUTINE obj_GetGlobalTimeFacetElemShapeData
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                           GetLocalShapeIntegral_@GetMethods
-!----------------------------------------------------------------------------
-
-!> author: Shion Shimizu
-! date: 2026-12-21
-! summary: Integral of the shape functions on the reference element
-!
-! For each point `xi(i)` of the reference element `[-1, 1]` the routine
-! computes the integral of every shape function from `-1` to `xi(i)`:
-!
-! `ans(j, i) = INT_{-1}^{xi(i)} N_j(eta) d eta`
-!
-! It maps the quadrature points of the element (see
-! [[obj_GetQuadraturePoints]]) from `[-1, 1]` to `[-1, xi(i)]`. The result
-! is exact when the quadrature order is at least the order of the
-! element. The integral is 0 at `xi = -1`.
-!
-! The routine works for every child class, because it only calls
-! [[obj_GetQuadraturePoints]] and [[obj_GetLocalElemShapeData]]. It does
-! not allocate `ans`.
-!
-! In a debug build it checks that the element is initiated, that `xi`
-! is in `[-1, 1]` and that `ans` is large enough.
-!
-! Examples
-!
-! - [test 1](|classes|AbstractOneDimFE/examples/GetLocalShapeIntegral_test_1.F90)
-!
-! See also: [[obj_GetGlobalShapeIntegral_]]
-
-INTERFACE
-  MODULE SUBROUTINE obj_GetLocalShapeIntegral_(obj, xi, ans, nrow, ncol)
-    CLASS(AbstractOneDimFE_), INTENT(INOUT) :: obj
-    !! Finite element
-    REAL(DFP), INTENT(IN) :: xi(:)
-    !! Points of the reference element, in `[-1, 1]`
-    REAL(DFP), INTENT(INOUT) :: ans(:, :)
-    !! `ans(j, i)` is the integral of shape function `j` from `-1` to
-    !! `xi(i)`; the routine writes `ans(1:nrow, 1:ncol)`
-    INTEGER(I4B), INTENT(OUT) :: nrow
-    !! Number of shape functions
-    INTEGER(I4B), INTENT(OUT) :: ncol
-    !! Number of points, `SIZE(xi)`
-  END SUBROUTINE obj_GetLocalShapeIntegral_
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                          GetGlobalShapeIntegral_@GetMethods
-!----------------------------------------------------------------------------
-
-!> author: Shion Shimizu
-! date: 2026-12-21
-! summary: Integral of the shape functions on the physical element
-!
-! For each point `x(i)` of the element with the vertices `xij(1, 1)` and
-! `xij(1, 2)` the routine computes the integral of every shape function
-! from `xij(1, 1)` to `x(i)`:
-!
-! `ans(j, i) = INT_{xij(1, 1)}^{x(i)} N_j(s) ds`
-!
-! It maps `x` to the reference element, calls
-! [[obj_GetLocalShapeIntegral_]] and multiplies by the Jacobian
-! `(xij(1, 2) - xij(1, 1)) / 2`.
-!
-! The routine also serves a time element: `x` are times and `xij` holds
-! the start and the end time, for example the `coord` of the facet shape
-! data from [[obj_GetGlobalTimeFacetElemShapeData]].
-!
-! In a debug build it checks that the element has a nonzero length.
-! [[obj_GetLocalShapeIntegral_]] checks the rest; the points must lie in
-! the element.
-!
-! Examples
-!
-! - [test 1](|classes|AbstractOneDimFE/examples/GetGlobalShapeIntegral_test_1.F90)
-!
-! See also: [[obj_GetLocalShapeIntegral_]]
-
-INTERFACE
-  MODULE SUBROUTINE obj_GetGlobalShapeIntegral_(obj, x, xij, ans, nrow, &
-                                                ncol)
-    CLASS(AbstractOneDimFE_), INTENT(INOUT) :: obj
-    !! Finite element
-    REAL(DFP), INTENT(IN) :: x(:)
-    !! Points of the physical element
-    REAL(DFP), INTENT(IN) :: xij(:, :)
-    !! Nodal coordinates of the element; the routine uses the vertices
-    !! `xij(1, 1)` and `xij(1, 2)`
-    REAL(DFP), INTENT(INOUT) :: ans(:, :)
-    !! `ans(j, i)` is the integral of shape function `j` from `xij(1, 1)`
-    !! to `x(i)`; the routine writes `ans(1:nrow, 1:ncol)`
-    INTEGER(I4B), INTENT(OUT) :: nrow
-    !! Number of shape functions
-    INTEGER(I4B), INTENT(OUT) :: ncol
-    !! Number of points, `SIZE(x)`
-  END SUBROUTINE obj_GetGlobalShapeIntegral_
 END INTERFACE
 
 !----------------------------------------------------------------------------
