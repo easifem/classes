@@ -67,13 +67,10 @@ timefedofs(1)%ptr => timefedof
 CALL OK(timefedof%GetTotalDOF() .EQ. 2, "TimeFEDOF: two time DOFs")
 
 CALL u%Initiate( &
-  name="u", engine="NATIVE_SERIAL", storageFMT=DOF_FMT, &
-  spaceCompo=[2, 1], isSpaceCompo=math%yes, isSpaceCompoScalar=math%no, &
-  timeCompo=[2, 2], isTimeCompo=math%yes, isTimeCompoScalar=math%no, &
-  tPhysicalVarNames=2, physicalVarNames=["U", "T"], &
-  isPhysicalVarNames=math%yes, isPhysicalVarNamesScalar=math%no, &
-  tNodes=[6, 6], isTNodes=math%yes, isTNodesScalar=math%no, tSize=36, &
-  fedof=fedofs, geofedof=geofedofs, timefedof=timefedofs)
+  name="u", engine="NATIVE_SERIAL", storageFMT=DOF_FMT, spaceCompo=[2, 1], &
+  timeCompo=[2, 2], tPhysicalVarNames=2, physicalVarNames=["U", "T"], &
+  tNodes=[6, 6], tSize=36, fedof=fedofs, geofedof=geofedofs, &
+  timefedof=timefedofs)
 
 CALL DirichletBCImportFromToml(obj=dbc, dom=dom, tomlName="dbc", &
                                filename=tomlFileName)

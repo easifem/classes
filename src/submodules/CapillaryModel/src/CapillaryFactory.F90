@@ -16,19 +16,21 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 MODULE CapillaryFactory
-USE GlobalData, ONLY: I4B, DFP, LGT
-USE StringUtility, ONLY: UpperCase
 USE AbstractCapillaryModel_Class, ONLY: AbstractCapillaryModel_
-USE VanGenuchtenMualemModel_Class, ONLY: VanGenuchtenMualemModel_
-USE GardnerModel_Class, ONLY: GardnerModel_
 USE BaseType, ONLY: math => TypeMathOpt
 USE ExceptionHandler_Class, ONLY: e
+USE GardnerModel_Class, ONLY: GardnerModel_
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
+USE StringUtility, ONLY: UpperCase
+USE VanGenuchtenMualemModel_Class, ONLY: VanGenuchtenMualemModel_
 IMPLICIT NONE
 PRIVATE
 PUBLIC :: CapillaryModelFactory
 
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: modName = "CapillaryFactory.F90"
+CHARACTER(*), PARAMETER :: modName = "CapillaryFactory"
 #endif
 
 CONTAINS

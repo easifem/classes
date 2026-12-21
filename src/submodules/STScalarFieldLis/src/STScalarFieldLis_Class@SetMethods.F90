@@ -179,6 +179,11 @@ areal = Input(option=scale, default=math%one)
 
 tsize = (iend - istart) / stride + 1
 
+#ifdef DEBUG_VER
+CALL AssertError2((iend_value - istart_value) / stride_value + 1, tsize, &
+                  myName, "a=size of the range of VALUE, b=tsize")
+#endif
+
 CALL lis_vector_set_values8(code, istart, stride, tsize, VALUE, obj%lis_ptr, &
                             areal, istart_value, stride_value, ierr)
 
@@ -243,7 +248,7 @@ MODULE PROCEDURE obj_SetMultiple5
 CHARACTER(*), PARAMETER :: myName = "obj_SetMultiple5()"
 LOGICAL(LGT) :: isok
 #endif
-INTEGER(I4B) :: ierr, code, tsize, tsize2, iend_value2
+INTEGER(I4B) :: ierr, code, tsize, iend_value2
 LOGICAL(LGT) :: isLis, isNative, isAdd
 REAL(DFP) :: areal
 REAL(DFP), POINTER :: realvec(:)
@@ -257,6 +262,11 @@ isAdd = Input(option=addContribution, default=math%no)
 areal = Input(option=scale, default=math%one)
 tsize = (iend - istart) / stride + 1
 iend_value2 = istart_value + (tsize - 1) * stride_value
+
+#ifdef DEBUG_VER
+CALL AssertError2((iend_value - istart_value) / stride_value + 1, tsize, &
+                  myName, "a=size of the range of VALUE, b=tsize")
+#endif
 
 isNative = VALUE%engine%INDEX("NATIVE") .EQ. math%one_i
 isLis = VALUE%engine%INDEX("LIS") .EQ. math%one_i
@@ -314,7 +324,7 @@ ELSE
                   expandFactor=math%two_i)
   CALL VALUE%GetMultiple(istart=istart_value, iend=iend_value2, &
                          stride=stride_value, VALUE=obj%tempVec, &
-                         tsize=tsize2)
+                         tsize=tsize)
 
   CALL lis_vector_set_values8(code, istart, stride, tsize, obj%tempVec, &
                               obj%lis_ptr, areal, 1_I4B, 1_I4B, ierr)

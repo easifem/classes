@@ -4,8 +4,7 @@
 !
 ! GetNodeCoord returns the coordinates of all nodes, of the nodes of
 ! a mesh, of a list of nodes, or of one node. The number of rows is
-! always nsd. GetNodeCoordPointer returns a pointer to the node
-! coordinates of the domain.
+! always nsd.
 !
 ! The mesh very_small_quad4_mesh.h5 is the unit square: four
 ! Quadrangle4 elements (13 to 16), eight Line2 elements (5 to 12) on
@@ -92,16 +91,6 @@ BLOCK
                         dim=1_I4B)
   CALL OK(nrow .EQ. 2_I4B .AND. ncol .EQ. 8_I4B, &
           "nodes of the curve mesh without allocation")
-END BLOCK
-
-! Test 6: GetNodeCoordPointer
-BLOCK
-  REAL(DFP), POINTER :: ptr(:, :)
-  ptr => obj%GetNodeCoordPointer()
-  CALL OK(SIZE(ptr, 2) .EQ. 9_I4B, "GetNodeCoordPointer")
-  CALL OK(ALL(ABS(ptr(1:2, 4) - 1.0_DFP) .LT. tol), &
-          "GetNodeCoordPointer: node 4")
-  ptr => NULL()
 END BLOCK
 
 CALL obj%DEALLOCATE()

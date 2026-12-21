@@ -106,7 +106,10 @@ END PROCEDURE obj_Set1
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Set2
+#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_Set2()"
+#endif
+
 LOGICAL(LGT) :: add0, isnode
 REAL(DFP) :: scale0
 

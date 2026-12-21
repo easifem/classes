@@ -86,13 +86,9 @@ CALL AbstractNodeFieldInitiate( &
   obj=obj, name=name, engine=engine, fieldType=fieldType, comm=comm, &
   local_n=local_n, global_n=global_n, fedof=fedof, &
   storageFMT=obj%GetStorageFMT(), spaceCompo=dof_spaceCompo, &
-  isSpaceCompo=math%yes, isSpaceCompoScalar=math%yes, &
-  timeCompo=dof_timeCompo, isTimeCompo=math%yes, &
-  isTimeCompoScalar=math%yes, &
-  tPhysicalVarNames=dof_tPhysicalVarNames, physicalVarNames=dof_names, &
-  isPhysicalVarNames=math%yes, isPhysicalVarNamesScalar=math%yes, &
-  tSize=dof_tsize, tNodes=dof_tNodes, isTNodes=math%yes, &
-  isTNodesScalar=math%yes, geofedof=geofedof)
+  timeCompo=dof_timeCompo, tPhysicalVarNames=dof_tPhysicalVarNames, &
+  physicalVarNames=dof_names, tSize=dof_tsize, tNodes=dof_tNodes, &
+  geofedof=geofedof)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -128,26 +124,37 @@ MODULE PROCEDURE obj_ScalarFieldSafeAllocate1
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_ScalarFieldSafeAllocate1()"
 #endif
-LOGICAL(LGT) :: isalloc
-INTEGER(I4B) :: tsize
+
+TYPE(ScalarFieldPointer_), ALLOCATABLE :: temp(:)
+LOGICAL(LGT) :: isok
+INTEGER(I4B) :: ii, tsize
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-isalloc = ALLOCATED(obj)
-
-IF (.NOT. isalloc) THEN
+isok = ALLOCATED(obj)
+IF (.NOT. isok) THEN
   ALLOCATE (obj(newsize))
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+
   RETURN
 END IF
 
 tsize = SIZE(obj)
-
-IF (tsize .LT. newsize) THEN
-  CALL ScalarFieldDeallocate(obj)
-  ALLOCATE (obj(newsize))
+isok = tsize .LT. newsize
+IF (isok) THEN
+  ! grow the vector and keep its pointers; the fields are not changed
+  ALLOCATE (temp(newsize))
+  DO ii = 1, tsize
+    temp(ii)%ptr => obj(ii)%ptr
+  END DO
+  CALL MOVE_ALLOC(FROM=temp, TO=obj)
 END IF
 
 #ifdef DEBUG_VER

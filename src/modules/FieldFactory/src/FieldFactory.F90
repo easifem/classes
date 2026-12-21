@@ -31,31 +31,33 @@
 !
 ! The engine is `"NATIVE_SERIAL"` or `"LIS_OMP"`.
 ! The `"LIS_OMP"` engine gives the `Lis` child types.
-! Not every factory supports every engine.
-! See the docblock of each function.
+! Every factory supports both engines. The match ignores letter case.
+! For any other name the result is `NULL()`. A debug build also raises
+! an error.
 
 MODULE FieldFactory
-USE GlobalData, ONLY: I4B, LGT, DFP
-USE String_Class, ONLY: String
-USE FEDOF_Class, ONLY: FEDOF_, FEDOFPointer_
-USE ExceptionHandler_Class, ONLY: e
-USE AbstractNodeField_Class, ONLY: AbstractNodeField_
-
 USE AbstractMatrixField_Class, ONLY: AbstractMatrixField_
-USE MatrixField_Class, ONLY: MatrixField_, MatrixFieldPointer_
+USE AbstractNodeField_Class, ONLY: AbstractNodeField_
 USE BlockMatrixField_Class, ONLY: BlockMatrixField_
-
 USE BlockNodeField_Class, ONLY: BlockNodeField_
-USE ScalarField_Class, ONLY: ScalarField_, ScalarFieldPointer_
-USE STScalarField_Class, ONLY: STScalarField_, STScalarFieldPointer_
-USE VectorField_Class, ONLY: VectorField_, VectorFieldPointer_
-USE STVectorField_Class, ONLY: STVectorField_, STVectorFieldPointer_
+USE FEDOF_Class, ONLY: FEDOF_
+USE FEDOF_Class, ONLY: FEDOFPointer_
+USE GlobalData, ONLY: I4B
+USE MatrixField_Class, ONLY: MatrixField_
+USE MatrixField_Class, ONLY: MatrixFieldPointer_
+USE ScalarField_Class, ONLY: ScalarField_
+USE ScalarField_Class, ONLY: ScalarFieldPointer_
+USE STScalarField_Class, ONLY: STScalarField_
+USE STScalarField_Class, ONLY: STScalarFieldPointer_
+USE String_Class, ONLY: String
+USE STVectorField_Class, ONLY: STVectorField_
+USE STVectorField_Class, ONLY: STVectorFieldPointer_
+USE VectorField_Class, ONLY: VectorField_
+USE VectorField_Class, ONLY: VectorFieldPointer_
 
 IMPLICIT NONE
 
 PRIVATE
-
-CHARACTER(*), PARAMETER :: modName = "FieldFactory"
 
 PUBLIC :: AbstractMatrixFieldFactory
 PUBLIC :: MatrixFieldFactory
@@ -93,8 +95,14 @@ PUBLIC :: InitiateSTVectorFields
 ! The result is allocated but not initiated.
 ! The caller deallocates it.
 !
-! For any other combination, the function raises an error.
-! It then allocates a [[MatrixField_]].
+! @note
+! For any other combination, the result is `NULL()`.
+! A debug build also raises an error.
+! @endnote
+!
+! Changes:
+!   - 2026-12-20: An unknown name no longer gives a [[MatrixField_]], see
+!     easifem/classes#1312.
 !
 ! Examples
 !
@@ -131,7 +139,7 @@ END INTERFACE
 ! The caller deallocates it.
 !
 ! @note
-! For any other engine, the result stays unallocated.
+! For any other engine, the result is `NULL()`.
 ! A debug build also raises an error.
 ! @endnote
 !
@@ -167,8 +175,14 @@ END INTERFACE
 ! The result is allocated but not initiated.
 ! The caller deallocates it.
 !
-! For any other engine, the function raises an error.
-! It then allocates a [[BlockMatrixField_]].
+! @note
+! For any other engine, the result is `NULL()`.
+! A debug build also raises an error.
+! @endnote
+!
+! Changes:
+!   - 2026-12-20: An unknown engine no longer gives a
+!     [[BlockMatrixField_]], see easifem/classes#1312.
 !
 ! Examples
 !
@@ -194,27 +208,27 @@ END INTERFACE
 ! summary: Allocate a node field chosen by engine and data type
 !
 ! The function allocates a child of [[AbstractNodeField_]].
-! Only the engine `"NATIVE_SERIAL"` works.
-! Then `datatype` selects the type:
+! `datatype` selects the type. The engine `"LIS_OMP"` gives the `Lis`
+! child of that type.
 !
-! - `"SCALAR"`: [[ScalarField_]]
-! - `"ST_SCALAR"`: [[STScalarField_]]
-! - `"VECTOR"`: [[VectorField_]]
-! - `"ST_VECTOR"`: [[STVectorField_]]
-! - `"BLOCK"`: [[BlockNodeField_]]
+! - `"SCALAR"`: [[ScalarField_]] or [[ScalarFieldLis_]]
+! - `"ST_SCALAR"`: [[STScalarField_]] or [[STScalarFieldLis_]]
+! - `"VECTOR"`: [[VectorField_]] or [[VectorFieldLis_]]
+! - `"ST_VECTOR"`: [[STVectorField_]] or [[STVectorFieldLis_]]
+! - `"BLOCK"`: [[BlockNodeField_]] or [[BlockNodeFieldLis_]]
 !
-! The match is case sensitive.
+! The match ignores letter case.
 ! The result is allocated but not initiated.
 ! The caller deallocates it.
 !
 ! @note
-! The engine `"LIS_OMP"` raises an error here.
-! Use [[ScalarFieldFactory]], [[VectorFieldFactory]] and the related
-! functions to get the `Lis` types.
+! For any other engine or data type, the result is `NULL()`.
+! A debug build also raises an error.
 ! @endnote
 !
-! Other engines and unknown data types raise an error.
-! The result then stays unassociated.
+! Changes:
+!   - 2026-12-20: `"LIS_OMP"` is supported and the match ignores letter
+!     case, see easifem/classes#1311.
 !
 ! Examples
 !
@@ -223,7 +237,7 @@ END INTERFACE
 INTERFACE
   MODULE FUNCTION NodeFieldFactory(engine, datatype) RESULT(Ans)
     CHARACTER(*), INTENT(IN) :: engine
-    !! name of the engine, `"NATIVE_SERIAL"`
+    !! name of the engine, `"NATIVE_SERIAL"` or `"LIS_OMP"`
     CHARACTER(*), INTENT(IN) :: datatype
     !! `"SCALAR"`, `"ST_SCALAR"`, `"VECTOR"`, `"ST_VECTOR"` or `"BLOCK"`
     CLASS(AbstractNodeField_), POINTER :: ans
@@ -239,13 +253,23 @@ END INTERFACE
 ! date: 2021-08-26
 ! summary: Allocate a [[BlockNodeField_]] for an engine
 !
-! Only the engine `"NATIVE_SERIAL"` works.
-! The match is case sensitive.
+! The type of the result depends on `engine`:
+!
+! - `"NATIVE_SERIAL"`: [[BlockNodeField_]]
+! - `"LIS_OMP"`: [[BlockNodeFieldLis_]]
+!
+! The match ignores letter case.
 ! The result is allocated but not initiated.
 ! The caller deallocates it.
 !
-! Other engines, including `"LIS_OMP"`, raise an error.
-! The result then stays unallocated.
+! @note
+! For any other engine, the result is `NULL()`.
+! A debug build also raises an error.
+! @endnote
+!
+! Changes:
+!   - 2026-12-20: `"LIS_OMP"` is supported and the match ignores letter
+!     case, see easifem/classes#1311.
 !
 ! Examples
 !
@@ -254,7 +278,7 @@ END INTERFACE
 INTERFACE
   MODULE FUNCTION BlockNodeFieldFactory(engine) RESULT(Ans)
     CHARACTER(*), INTENT(IN) :: engine
-    !! name of the engine, `"NATIVE_SERIAL"`
+    !! name of the engine, `"NATIVE_SERIAL"` or `"LIS_OMP"`
     CLASS(BlockNodeField_), POINTER :: ans
     !! allocated field, not initiated
   END FUNCTION BlockNodeFieldFactory
@@ -278,7 +302,7 @@ END INTERFACE
 ! The caller deallocates it.
 !
 ! @note
-! For any other engine, the result stays unallocated.
+! For any other engine, the result is `NULL()`.
 ! A debug build also raises an error.
 ! @endnote
 !
@@ -308,10 +332,11 @@ END INTERFACE
 ! - `"NATIVE_SERIAL"`: [[VectorField_]]
 ! - `"LIS_OMP"`: [[VectorFieldLis_]]
 !
-! The match is case sensitive.
+! The match ignores letter case.
 ! The result is allocated but not initiated.
 ! The caller deallocates it.
-! Other engines raise an error.
+! For any other engine, the result is `NULL()`. A debug build also
+! raises an error.
 !
 ! @note
 ! With `"LIS_OMP"` the program must initialize LIS before it uses the
@@ -319,6 +344,8 @@ END INTERFACE
 ! @endnote
 !
 ! Changes:
+!   - 2026-12-20: The match ignores letter case, see
+!     easifem/classes#1311.
 !   - 2026-12-08: `"LIS_OMP"` is supported, see easifem/classes#717.
 !
 ! Examples
@@ -347,10 +374,11 @@ END INTERFACE
 ! - `"NATIVE_SERIAL"`: [[STScalarField_]]
 ! - `"LIS_OMP"`: [[STScalarFieldLis_]]
 !
-! The match is case sensitive.
+! The match ignores letter case.
 ! The result is allocated but not initiated.
 ! The caller deallocates it.
-! Other engines raise an error.
+! For any other engine, the result is `NULL()`. A debug build also
+! raises an error.
 !
 ! @note
 ! With `"LIS_OMP"` the program must initialize LIS before it uses the
@@ -358,6 +386,8 @@ END INTERFACE
 ! @endnote
 !
 ! Changes:
+!   - 2026-12-20: The match ignores letter case, see
+!     easifem/classes#1311.
 !   - 2026-12-08: `"LIS_OMP"` is supported, see easifem/classes#717.
 !
 ! Examples
@@ -386,10 +416,11 @@ END INTERFACE
 ! - `"NATIVE_SERIAL"`: [[STVectorField_]]
 ! - `"LIS_OMP"`: [[STVectorFieldLis_]]
 !
-! The match is case sensitive.
+! The match ignores letter case.
 ! The result is allocated but not initiated.
 ! The caller deallocates it.
-! Other engines raise an error.
+! For any other engine, the result is `NULL()`. A debug build also
+! raises an error.
 !
 ! @note
 ! With `"LIS_OMP"` the program must initialize LIS before it uses the
@@ -397,6 +428,8 @@ END INTERFACE
 ! @endnote
 !
 ! Changes:
+!   - 2026-12-20: The match ignores letter case, see
+!     easifem/classes#1311.
 !   - 2026-12-08: `"LIS_OMP"` is supported, see easifem/classes#717.
 !
 ! Examples
@@ -427,11 +460,16 @@ END INTERFACE
 ! This is a module routine. It is not a method of [[ScalarField_]].
 ! Use the generic name `InitiateScalarFields`.
 !
-! @warning
-! This routine is not implemented yet.
-! It does not touch `obj`.
-! A debug build raises an error.
-! @endwarning
+! The caller deallocates the fields and their pointers. In a debug build
+! an error is raised if a pointer is already associated or a size is
+! wrong.
+!
+! Changes:
+!   - 2026-12-20: The routine is implemented, see easifem/classes#1310.
+!
+! Examples
+!
+! - [test 1](|classes|FieldFactory/examples/InitiateScalarFields_test_1.F90)
 !
 ! See also: [[ScalarField_Initiate2]]
 
@@ -470,11 +508,16 @@ END INTERFACE InitiateScalarFields
 ! This is a module routine. It is not a method of [[ScalarField_]].
 ! Use the generic name `InitiateScalarFields`.
 !
-! @warning
-! This routine is not implemented yet.
-! It does not touch `obj`.
-! A debug build raises an error.
-! @endwarning
+! The caller deallocates the fields and their pointers. In a debug build
+! an error is raised if a pointer is already associated or a size is
+! wrong.
+!
+! Changes:
+!   - 2026-12-20: The routine is implemented, see easifem/classes#1310.
+!
+! Examples
+!
+! - [test 1](|classes|FieldFactory/examples/InitiateScalarFields_test_1.F90)
 !
 ! See also: [[ScalarField_Initiate1]]
 
@@ -514,11 +557,16 @@ END INTERFACE InitiateScalarFields
 ! This is a module routine. It is not a method of [[STScalarField_]].
 ! Use the generic name `InitiateSTScalarFields`.
 !
-! @warning
-! This routine is not implemented yet.
-! It does not touch `obj`.
-! A debug build raises an error.
-! @endwarning
+! The caller deallocates the fields and their pointers. In a debug build
+! an error is raised if a pointer is already associated or a size is
+! wrong.
+!
+! Changes:
+!   - 2026-12-20: The routine is implemented, see easifem/classes#1310.
+!
+! Examples
+!
+! - [test 1](|classes|FieldFactory/examples/InitiateSTScalarFields_test_1.F90)
 !
 ! See also: [[STScalarField_Initiate2]]
 
@@ -559,11 +607,16 @@ END INTERFACE InitiateSTScalarFields
 ! This is a module routine. It is not a method of [[STScalarField_]].
 ! Use the generic name `InitiateSTScalarFields`.
 !
-! @warning
-! This routine is not implemented yet.
-! It does not touch `obj`.
-! A debug build raises an error.
-! @endwarning
+! The caller deallocates the fields and their pointers. In a debug build
+! an error is raised if a pointer is already associated or a size is
+! wrong.
+!
+! Changes:
+!   - 2026-12-20: The routine is implemented, see easifem/classes#1310.
+!
+! Examples
+!
+! - [test 1](|classes|FieldFactory/examples/InitiateSTScalarFields_test_1.F90)
 !
 ! See also: [[STScalarField_Initiate1]]
 
@@ -605,11 +658,16 @@ END INTERFACE InitiateSTScalarFields
 ! This is a module routine. It is not a method of [[VectorField_]].
 ! Use the generic name `InitiateVectorFields`.
 !
-! @warning
-! This routine is not implemented yet.
-! It does not touch `obj`.
-! A debug build raises an error.
-! @endwarning
+! The caller deallocates the fields and their pointers. In a debug build
+! an error is raised if a pointer is already associated or a size is
+! wrong.
+!
+! Changes:
+!   - 2026-12-20: The routine is implemented, see easifem/classes#1310.
+!
+! Examples
+!
+! - [test 1](|classes|FieldFactory/examples/InitiateVectorFields_test_1.F90)
 !
 ! See also: [[VectorField_Initiate2]]
 
@@ -650,11 +708,16 @@ END INTERFACE InitiateVectorFields
 ! This is a module routine. It is not a method of [[VectorField_]].
 ! Use the generic name `InitiateVectorFields`.
 !
-! @warning
-! This routine is not implemented yet.
-! It does not touch `obj`.
-! A debug build raises an error.
-! @endwarning
+! The caller deallocates the fields and their pointers. In a debug build
+! an error is raised if a pointer is already associated or a size is
+! wrong.
+!
+! Changes:
+!   - 2026-12-20: The routine is implemented, see easifem/classes#1310.
+!
+! Examples
+!
+! - [test 1](|classes|FieldFactory/examples/InitiateVectorFields_test_1.F90)
 !
 ! See also: [[VectorField_Initiate1]]
 
@@ -696,11 +759,16 @@ END INTERFACE InitiateVectorFields
 ! This is a module routine. It is not a method of [[STVectorField_]].
 ! Use the generic name `InitiateSTVectorFields`.
 !
-! @warning
-! This routine is not implemented yet.
-! It does not touch `obj`.
-! A debug build raises an error.
-! @endwarning
+! The caller deallocates the fields and their pointers. In a debug build
+! an error is raised if a pointer is already associated or a size is
+! wrong.
+!
+! Changes:
+!   - 2026-12-20: The routine is implemented, see easifem/classes#1310.
+!
+! Examples
+!
+! - [test 1](|classes|FieldFactory/examples/InitiateSTVectorFields_test_1.F90)
 !
 ! See also: [[STVectorField_Initiate2]]
 
@@ -743,11 +811,16 @@ END INTERFACE InitiateSTVectorFields
 ! This is a module routine. It is not a method of [[STVectorField_]].
 ! Use the generic name `InitiateSTVectorFields`.
 !
-! @warning
-! This routine is not implemented yet.
-! It does not touch `obj`.
-! A debug build raises an error.
-! @endwarning
+! The caller deallocates the fields and their pointers. In a debug build
+! an error is raised if a pointer is already associated or a size is
+! wrong.
+!
+! Changes:
+!   - 2026-12-20: The routine is implemented, see easifem/classes#1310.
+!
+! Examples
+!
+! - [test 1](|classes|FieldFactory/examples/InitiateSTVectorFields_test_1.F90)
 !
 ! See also: [[STVectorField_Initiate1]]
 
@@ -791,11 +864,20 @@ END INTERFACE InitiateSTVectorFields
 ! This is a module routine. It is not a method of [[MatrixField_]].
 ! Use the generic name `InitiateMatrixFields`.
 !
-! @warning
-! This routine is not implemented yet.
-! It does not touch `obj`.
-! A debug build raises an error.
-! @endwarning
+! The caller deallocates the fields and their pointers. In a debug build
+! an error is raised if a pointer is already associated or a size is
+! wrong.
+!
+! The routine makes a temporary [[STVectorField_]] with `spaceCompo` and
+! `timeCompo`, and initiates the matrix from it. The rows and the columns
+! use the same degrees of freedom. The storage is always `"UNSYM"`.
+!
+! Changes:
+!   - 2026-12-20: The routine is implemented, see easifem/classes#1310.
+!
+! Examples
+!
+! - [test 1](|classes|FieldFactory/examples/InitiateMatrixFields_test_1.F90)
 !
 ! See also: [[MatrixField_Initiate2]]
 
@@ -808,7 +890,7 @@ INTERFACE
     TYPE(String), INTENT(IN) :: names(:)
     !! names of the fields, `SIZE(names)` must not exceed `SIZE(obj)`
     CHARACTER(*), INTENT(IN) :: matrixProps
-    !! matrix properties of all fields, see [[AbstractMatrixField_]]
+    !! matrix properties of all fields, only `"UNSYM"` is supported
     INTEGER(I4B), INTENT(IN) :: spaceCompo
     !! number of space components of all fields
     INTEGER(I4B), INTENT(IN) :: timeCompo
@@ -842,11 +924,20 @@ END INTERFACE InitiateMatrixFields
 ! This is a module routine. It is not a method of [[MatrixField_]].
 ! Use the generic name `InitiateMatrixFields`.
 !
-! @warning
-! This routine is not implemented yet.
-! It does not touch `obj`.
-! A debug build raises an error.
-! @endwarning
+! The caller deallocates the fields and their pointers. In a debug build
+! an error is raised if a pointer is already associated or a size is
+! wrong.
+!
+! The routine makes a temporary [[STVectorField_]] with `spaceCompo` and
+! `timeCompo`, and initiates the matrix from it. The rows and the columns
+! use the same degrees of freedom. The storage is always `"UNSYM"`.
+!
+! Changes:
+!   - 2026-12-20: The routine is implemented, see easifem/classes#1310.
+!
+! Examples
+!
+! - [test 1](|classes|FieldFactory/examples/InitiateMatrixFields_test_1.F90)
 !
 ! See also: [[MatrixField_Initiate1]]
 
@@ -859,7 +950,8 @@ INTERFACE
     TYPE(String), INTENT(IN) :: names(:)
     !! names of the fields, same size as `obj`
     TYPE(String), INTENT(IN) :: matrixProps(:)
-    !! matrix properties of each field, same size as `obj`
+    !! matrix properties of each field, only `"UNSYM"` is supported,
+    !! same size as `obj`
     INTEGER(I4B), INTENT(IN) :: spaceCompo(:)
     !! number of space components of each field, same size as `obj`
     INTEGER(I4B), INTENT(IN) :: timeCompo(:)
@@ -877,9 +969,5 @@ END INTERFACE
 INTERFACE InitiateMatrixFields
   MODULE PROCEDURE MatrixField_Initiate2
 END INTERFACE InitiateMatrixFields
-
-!----------------------------------------------------------------------------
-!
-!----------------------------------------------------------------------------
 
 END MODULE FieldFactory

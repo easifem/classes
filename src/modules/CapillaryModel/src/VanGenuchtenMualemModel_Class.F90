@@ -17,13 +17,13 @@
 !
 
 MODULE VanGenuchtenMualemModel_Class
-USE BaseType, ONLY: math => TypeMathOpt
-USE BaseType, ONLY: FEVariable_
-USE GlobalData, ONLY: DFP, I4B, LGT
-USE tomlf, ONLY: toml_table
-USE TxtFile_Class, ONLY: TxtFile_
-USE ExceptionHandler_Class, ONLY: e
 USE AbstractCapillaryModel_Class, ONLY: AbstractCapillaryModel_
+USE BaseType, ONLY: math => TypeMathOpt
+USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
+USE tomlf, ONLY: toml_table
 IMPLICIT NONE
 
 PRIVATE
@@ -54,29 +54,39 @@ PUBLIC :: VanGenuchtenMualemModelPointer_
 ! The model computes `mg` from `ng` as `mg = 1 - 1/ng`.
 ! The type adds no components to [[AbstractCapillaryModel_]].
 !
-! Formula:
+! Formula, for a suction `s > 0`:
 !   $$ s_e = \left[1 + (s/p_g)^{n_g}\right]^{-m_g} $$
 !   $$ s_w = (s_{max} - s_{min}) s_e + s_{min} $$
 !   $$ k_{rw} = s_e^{k} \left[1 - (1 - s_e^{1/m_g})^{m_g}\right]^2 $$
+!
+! A suction `s <= 0` is a fluid pressure `>= 0`: the soil is saturated,
+! so `s_e = 1`, `sw = smax` and `krw = 1`.
+!
+! Changes:
+!
+!   - 2026-12-20: A negative suction gives `sw = smax` and `krw = 1`.
+!     Before, it gave NaN for a non-integer `ng` (#1259).
 !
 ! Examples
 !
 ! - [test 1](|classes|CapillaryModel/examples/VanGenuchtenMualemGetValue_test_1.F90)
 ! - [test 2](|classes|CapillaryModel/examples/ImportFromToml_test_1.F90)
 !   reads the parameters from toml
+! - [test 3](|classes|CapillaryModel/examples/VanGenuchtenMualemGetValue_test_2.F90)
+!   negative suction and positive pressure
 !
 ! See also: [[AbstractCapillaryModel_]], [[GardnerModel_]]
 
 TYPE, EXTENDS(AbstractCapillaryModel_) :: VanGenuchtenMualemModel_
 CONTAINS
+  PROCEDURE, PUBLIC, PASS(obj) :: SetParamNames => obj_SetParamNames
+  !! Sets the names of the parameters
   PROCEDURE, PUBLIC, PASS(obj) :: GetValue1 => obj_GetValue1
   !! Gets `sw` and `krw` for one suction value
   PROCEDURE, PUBLIC, PASS(obj) :: GetValue2 => obj_GetValue2
   !! Gets `sw` and `krw` for a vector of suction values
   PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml1 => obj_ImportFromToml1
   !! Reads the model from a toml table
-  PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml2 => obj_ImportFromToml2
-  !! Reads the model from a toml file; not implemented yet
 END TYPE VanGenuchtenMualemModel_
 
 !----------------------------------------------------------------------------
@@ -105,14 +115,29 @@ END TYPE VanGenuchtenMualemModelPointer_
 !
 ! This routine computes the degree of saturation `sw` and the relative
 ! permeability `krw` of water for one suction value.
-! It uses the parameters in `params` and ignores those stored in `obj`.
+! It uses the parameters in `params` and ignores those stored in `obj`;
+! `GetValue` without `params` uses them, see
+! [[AbstractCapillaryModel_:GetValue5]].
+! In a debug build, fewer than 5 values in `params` raise an error.
 !
 ! If `isSuction` is false, `suction` holds the fluid pressure.
 ! The routine then uses `-suction` as the suction.
+! A suction `<= 0` (a fluid pressure `>= 0`) gives `sw = smax` and
+! `krw = 1`.
+!
+! Changes:
+!
+!   - 2026-12-20: A negative suction gives `sw = smax` and `krw = 1`.
+!     Before, it gave NaN for a non-integer `ng` (#1259).
+!   - 2026-12-20: Debug check of the size of `params` (#1263).
 !
 ! Examples
 !
 ! - [test 1](|classes|CapillaryModel/examples/VanGenuchtenMualemGetValue_test_1.F90)
+! - [test 2](|classes|CapillaryModel/examples/VanGenuchtenMualemGetValue_test_2.F90)
+!   negative suction and positive pressure
+! - [test 3](|classes|CapillaryModel/examples/GetValue_test_3.F90)
+!   stored parameters and too few parameters
 !
 ! See also: [[VanGenuchtenMualemModel_:GetValue2]]
 
@@ -145,14 +170,29 @@ END INTERFACE
 !
 ! This routine computes the degree of saturation `sw` and the relative
 ! permeability `krw` of water for each entry of `suction`.
-! It uses the parameters in `params` and ignores those stored in `obj`.
+! It uses the parameters in `params` and ignores those stored in `obj`;
+! `GetValue` without `params` uses them, see
+! [[AbstractCapillaryModel_:GetValue6]].
+! In a debug build, fewer than 5 values in `params` raise an error.
 !
 ! If `isSuction` is false, `suction` holds fluid pressures.
 ! The routine then uses `-suction` as the suction.
+! A suction `<= 0` (a fluid pressure `>= 0`) gives `sw = smax` and
+! `krw = 1`.
+!
+! Changes:
+!
+!   - 2026-12-20: A negative suction gives `sw = smax` and `krw = 1`.
+!     Before, it gave NaN for a non-integer `ng` (#1259).
+!   - 2026-12-20: Debug check of the size of `params` (#1263).
 !
 ! Examples
 !
 ! - [test 1](|classes|CapillaryModel/examples/VanGenuchtenMualemGetValue_test_1.F90)
+! - [test 2](|classes|CapillaryModel/examples/VanGenuchtenMualemGetValue_test_2.F90)
+!   negative suction and positive pressure
+! - [test 3](|classes|CapillaryModel/examples/GetValue_test_3.F90)
+!   stored parameters and too few parameters
 !
 ! See also: [[VanGenuchtenMualemModel_:GetValue1]]
 
@@ -177,6 +217,29 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
+!                                                       SetParamNames@Methods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-12-20
+! summary: Sets the names of the parameters
+!
+! Sets `paramNames(1:5)` to `ng`, `pg`, `smin`, `smax` and `k`, the
+! order of `params` in the van Genuchten-Mualem model. `Initiate` and
+! `ImportFromToml` call it.
+!
+! Examples
+!
+! - [test 1](|classes|CapillaryModel/examples/Initiate_test_1.F90)
+
+INTERFACE
+  MODULE SUBROUTINE obj_SetParamNames(obj)
+    CLASS(VanGenuchtenMualemModel_), INTENT(INOUT) :: obj
+    !! van Genuchten-Mualem model
+  END SUBROUTINE obj_SetParamNames
+END INTERFACE
+
+!----------------------------------------------------------------------------
 !                                                             ImportFromToml
 !----------------------------------------------------------------------------
 
@@ -187,7 +250,8 @@ END INTERFACE
 ! This routine reads the model parameters from a toml table.
 !
 ! 1. It deallocates `obj`.
-! 2. It sets the name to `"VanGenuchtenMualem"`.
+! 2. It sets the name to `"VanGenuchtenMualem"` and the number of
+!    parameters to 5, and calls `SetParamNames`.
 ! 3. It reads the keys `ng`, `pg`, `smin`, `smax` and `k` from `table`.
 !
 ! A key that is missing gets the value 0.
@@ -197,7 +261,8 @@ END INTERFACE
 ! - [test 1](|classes|CapillaryModel/examples/ImportFromToml_test_1.F90)
 !   reads the table `[vgm]` of the toml file
 !
-! See also: [[VanGenuchtenMualemModel_:ImportFromToml2]]
+! See also: [[AbstractCapillaryModel_:ImportFromToml2]], which reads
+! the table from a toml file and calls this routine.
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml1(obj, table)
@@ -206,40 +271,6 @@ INTERFACE
     TYPE(toml_table), INTENT(INOUT) :: table
     !! toml table that holds the keys `ng`, `pg`, `smin`, `smax`, `k`
   END SUBROUTINE obj_ImportFromToml1
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                                 ImportFromToml@TomlMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date:  2023-11-08
-! summary:  Import the model from a toml file
-!
-! This routine will read the model from a toml file.
-!
-! @warning
-! This routine is not implemented yet.
-! It does nothing, and raises an error in debug builds.
-! Use `ImportFromToml1` with a toml table instead.
-! @endwarning
-!
-! See also: [[VanGenuchtenMualemModel_:ImportFromToml1]]
-
-INTERFACE
-  MODULE SUBROUTINE obj_ImportFromToml2( &
-    obj, tomlName, afile, filename, printToml)
-    CLASS(VanGenuchtenMualemModel_), INTENT(INOUT) :: obj
-    !! capillary model
-    CHARACTER(*), INTENT(IN) :: tomlName
-    !! name of the toml table that holds the model
-    TYPE(TxtFile_), OPTIONAL, INTENT(INOUT) :: afile
-    !! toml file that is already open
-    CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
-    !! name of the toml file
-    LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! if true, prints the toml table; not used yet
-  END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 
 END MODULE VanGenuchtenMualemModel_Class

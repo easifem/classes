@@ -7,3 +7,9 @@ totalElements = 4
 domain = [0.0, 2.0]
 elemLength = 0.25
 # uniform elements: 8 elements of length 0.25
+
+[onedimDomain3]
+domain = [0.0, 2.0]
+totalElements = 4
+elemLength = [0.5, 0.25, 0.75, 0.5]
+# one length per element

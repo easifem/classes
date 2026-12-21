@@ -10,8 +10,11 @@
 !- GetMaxTotalNodeNumForBC returns the largest number of nodes of the
 !  BCs of u. The first call computes and stores it.
 !- SetMaxTotalNodeNumForBC(dbcVec) also takes the BCs of dbcVec.
+!- v reads its BCs a second time, from the table more. The stored value
+!  is computed again and counts the new BC with 5 nodes.
 
 PROGRAM main
+USE AbstractNodeField_Class, ONLY: AbstractNodeFieldReadBCFromToml
 USE BaseType, ONLY: math => TypeMathOpt
 USE DirichletBC_Class, ONLY: DirichletBCDeallocate
 USE DirichletBC_Class, ONLY: DirichletBCImportFromToml
@@ -21,12 +24,15 @@ USE FEDOF_Class, ONLY: FEDOF_
 USE FEDomain_Class, ONLY: FEDomain_
 USE ScalarField_Class, ONLY: ScalarField_
 USE Test_Method, ONLY: OK
+USE tomlf, ONLY: toml_get => get_value
+USE tomlf, ONLY: toml_table
+USE TomlUtility, ONLY: GetValue
 IMPLICIT NONE
 
 CHARACTER(*), PARAMETER :: bcFileName = "AbstractNodeField_bc_test.toml"
 TYPE(FEDomain_) :: dom
 TYPE(FEDOF_), TARGET :: fedof, geofedof
-TYPE(ScalarField_) :: u
+TYPE(ScalarField_) :: u, v
 TYPE(DirichletBCPointer_), ALLOCATABLE :: extDBC(:)
 
 CALL e%SetQuietMode(math%yes)
@@ -58,6 +64,24 @@ BLOCK
   CALL u%DEALLOCATE()
   CALL OK(.NOT. u%isMaxTotalNodeNumForBCSet, "DEALLOCATE: not set")
   CALL OK(u%maxTotalNodeNumForBC .EQ. 0, "DEALLOCATE: value is zero")
+END BLOCK
+
+! Test 4: boundary conditions added after the value is stored
+BLOCK
+  TYPE(toml_table), ALLOCATABLE :: table
+  TYPE(toml_table), POINTER :: node
+
+  CALL v%ImportFromToml(fedof=fedof, geofedof=geofedof, dom=dom, &
+                        filename=bcFileName, tomlName="u")
+  CALL OK(v%GetMaxTotalNodeNumForBC() .EQ. 3, "before the new BC")
+
+  CALL GetValue(table=table, filename=bcFileName)
+  node => NULL()
+  CALL toml_get(table, "more", node, requested=math%no)
+  CALL AbstractNodeFieldReadBCFromToml(obj=v, table=node)
+  CALL OK(v%GetMaxTotalNodeNumForBC() .EQ. 5, "after the new BC")
+  CALL v%DEALLOCATE()
+  node => NULL()
 END BLOCK
 
 CALL DirichletBCDeallocate(extDBC)

@@ -15,10 +15,14 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(AbstractDomain_Class) TomlMethods
+USE BaseType, ONLY: math => TypeMathOpt
 USE Display_Method, ONLY: Display
 USE Display_Method, ONLY: ToString
+USE GlobalData, ONLY: CHAR_LF
+USE InputUtility, ONLY: Input
 USE StringUtility, ONLY: GetExtension
 USE tomlf, ONLY: toml_get => get_value
+USE tomlf, ONLY: toml_serialize
 USE TomlUtility, ONLY: GetValue
 IMPLICIT NONE
 
@@ -117,6 +121,7 @@ CALL GetValue(table=table, key="group", VALUE=group, &
 
 CALL meshfile%Initiate(meshfilename%chars(), mode="READ")
 CALL meshfile%OPEN()
+CALL obj%DEALLOCATE()
 CALL obj%IMPORT(hdf5=meshfile, group=group%chars())
 CALL meshfile%DEALLOCATE()
 
@@ -140,9 +145,9 @@ END PROCEDURE obj_ImportFromToml1
 MODULE PROCEDURE obj_ImportFromToml2
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_ImportFromToml2()"
-LOGICAL(LGT) :: isok
 #endif
 
+LOGICAL(LGT) :: isok
 TYPE(toml_table), ALLOCATABLE :: table
 TYPE(toml_table), POINTER :: node
 INTEGER(I4B) :: origin, stat
@@ -165,7 +170,14 @@ CALL AssertError1(isok, myName, &
                   tomlName//" table in config.")
 #endif
 
+isok = Input(option=printToml, DEFAULT=math%no)
+IF (isok) THEN
+  CALL Display(toml_serialize(node), "toml config = "//CHAR_LF)
+END IF
+
 CALL obj%ImportFromToml(table=node)
+
+node => NULL()
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

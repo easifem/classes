@@ -4,8 +4,7 @@
 !
 ! VectorFieldSafeAllocate(obj, newsize) allocates obj with newsize
 ! entries if it is not allocated. If obj is smaller than newsize, it
-! calls VectorFieldDeallocate(obj) and allocates it again. Otherwise
-! obj is not changed.
+! grows and keeps its pointers. Otherwise obj is not changed.
 !
 ! VectorFieldDeallocate(obj) calls DEALLOCATE of each associated
 ! pointer, nullifies it and deallocates obj. The fields pointed to are
@@ -56,12 +55,13 @@ BLOCK
   CALL OK(u%IsInitiated(), "smaller newsize: u still initiated")
 END BLOCK
 
-! Test 3: newsize is larger, obj is deallocated and allocated again
+! Test 3: newsize is larger, obj grows and keeps its pointers
 BLOCK
   CALL VectorFieldSafeAllocate(fields, 3)
   CALL OK(SIZE(fields) .EQ. 3, "larger newsize: size")
-  CALL OK(.NOT. ASSOCIATED(fields(1)%ptr), "larger newsize: null pointer")
-  CALL OK(.NOT. u%IsInitiated(), "larger newsize: u deallocated")
+  CALL OK(ASSOCIATED(fields(1)%ptr, u), "larger newsize: pointer kept")
+  CALL OK(.NOT. ASSOCIATED(fields(3)%ptr), "larger newsize: null pointer")
+  CALL OK(u%IsInitiated(), "larger newsize: u still initiated")
 END BLOCK
 
 ! Test 4: VectorFieldDeallocate

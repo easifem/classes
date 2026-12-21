@@ -16,176 +16,104 @@
 !
 
 SUBMODULE(FEDomainConnectivity_Class) FacetMethods
+USE DomainConnectivity_Class, ONLY: DomainConnectivity_
 USE ReallocateUtility, ONLY: Reallocate
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: modName = &
-                           "FEDomainConnectivity_Class@FacetMethods.F90"
+  "FEDomainConnectivity_Class@FacetMethods.F90"
 #endif
 
 CONTAINS
 
 !----------------------------------------------------------------------------
-!
+!                                                            CopyFacetToCell
 !----------------------------------------------------------------------------
 
-! SUBROUTINE facet_to_cell_helper(obj, facetMesh, cellMesh, dim, entityNum, &
-!   & isMaster)
-!   CLASS(FEDomainConnectivity_), INTENT(INOUT) :: obj
-!   !! FEDomain connectivity data
-!   CLASS(AbstractMesh_), INTENT(INOUT) :: facetMesh
-!   !! Mesh of facet elements
-!   CLASS(AbstractMesh_), INTENT(INOUT) :: cellMesh
-!   !! Master mesh
-!   INTEGER(I4B), INTENT(IN) :: dim
-!   !! dim
-!   INTEGER(I4B), INTENT(IN) :: entityNum
-!   !! entityNum
-!   LOGICAL(LGT), INTENT(IN) :: isMaster
-!   !! if true then cell Mesh is master cell
-!   !! if false then cell mesh is slave cell
-!
-!   ! INTEGER(I4B) :: iface, icell, ii, tfacet, cellGlobalNum, &
-!   !   & localFacetID, jj
-!   ! INTEGER(I4B), ALLOCATABLE :: nptrs(:), pt2elem(:), &
-!   !   & cellNptrs(:), facetNptrs(:)
-!   ! CHARACTER(*), PARAMETER :: myName = "facet_to_cell_helper()"
-!   !
-!   ! ii = 0
-!   !
-!   ! IF (.NOT. ALLOCATED(cellMesh%facetElements)) THEN
-!   !   CALL e%raiseError(modName//'::'//myName//' - '// &
-!   !     & 'AbstractMesh_::cellMesh%facetElements should be allocated!')
-!   !   RETURN
-!   ! END IF
-!   !
-!   ! tfacet = SIZE(cellMesh%facetElements)
-!   !
-!   ! DO iface = facetMesh%minElemNum, facetMesh%maxElemNum
-!   !   IF (.NOT. facetMesh%isElementPresent(globalElement=iface)) CYCLE
-!   !   nptrs = facetMesh%getConnectivity(globalElement=iface)
-!   !
-!   !   ! It is important that all nodes of a facet element are present
-!   !   ! in the cellMesh.
-!   !
-!   !   ii = ii + 1
-!   !
-!   !   obj%facetToCell(ii)%facetID = iface
-!   !
-!   !   IF (.NOT. cellMesh%isAllNodePresent(nptrs)) CYCLE
-!   !
-!   !   ! Get the element in Cell mesh surrounding this node
-!   !
-!   !   pt2elem = cellMesh%getNodetoElements(globalNode=nptrs)
-!   !
-!   !   DO icell = 1, SIZE(pt2elem)
-!   !
-!   !     cellNptrs = cellMesh%getConnectivity(globalElement=pt2elem(icell))
-!   !
-!   !     IF (nptrs.IN.cellNptrs) THEN
-!   !
-!   !       cellGlobalNum = pt2elem(icell)
-!   !
-!   !       localFacetID = 0
-!   !
-!   !       DO jj = 1, tfacet
-!   !
-!   !         facetNptrs = cellMesh%getFacetConnectivity(&
-!   !           & globalElement=cellGlobalNum, &
-!   !           & iface=jj)
-!   !
-!   !         IF (nptrs.in.facetNptrs) THEN
-!   !           localFacetID = jj
-!   !           EXIT
-!   !         END IF
-!   !
-!   !       END DO
-!   !
-!   !       IF (localFacetID .EQ. 0) THEN
-!   !         CALL e%raiseError(modName//'::'//myName//' - '// &
-!   !           & 'No local facet found')
-!   !       END IF
-!   !
-!   !       IF (isMaster) THEN
-!   !         obj%facetToCell(ii)%GlobalCellData(1, 1) = cellGlobalNum
-!   !         obj%facetToCell(ii)%GlobalCellData(2, 1) = localFacetID
-!   !         obj%facetToCell(ii)%GlobalCellData(3:4, 1) = [dim, entityNum]
-!   !       ELSE
-!   !         obj%facetToCell(ii)%GlobalCellData(1, 2) = cellGlobalNum
-!   !         obj%facetToCell(ii)%GlobalCellData(2, 2) = localFacetID
-!   !         obj%facetToCell(ii)%GlobalCellData(3:4, 2) = [dim, entityNum]
-!   !       END IF
-!   !
-!   !       EXIT
-!   !
-!   !     END IF
-!   !
-!   !   END DO
-!   ! END DO
-!   !
-!   ! IF (ALLOCATED(nptrs)) DEALLOCATE (nptrs)
-!   ! IF (ALLOCATED(pt2elem)) DEALLOCATE (pt2elem)
-!   ! IF (ALLOCATED(cellNptrs)) DEALLOCATE (cellNptrs)
-!   ! IF (ALLOCATED(facetNptrs)) DEALLOCATE (facetNptrs)
-!
-! END SUBROUTINE facet_to_cell_helper
+! Copy the facet to cell data of a DomainConnectivity_ object, which finds
+! the cells of the facets.
+
+SUBROUTINE CopyFacetToCell(obj, source, isMaster, isSlave)
+  CLASS(FEDomainConnectivity_), INTENT(INOUT) :: obj
+  !! connectivity object to fill
+  TYPE(DomainConnectivity_), INTENT(IN) :: source
+  !! object with the facet to cell data
+  LOGICAL(LGT), INTENT(IN) :: isMaster, isSlave
+  !! if true, the master (slave) cells are copied
+
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "CopyFacetToCell()"
+  LOGICAL(LGT) :: isok
+#endif
+  INTEGER(I4B) :: ii, tsize
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+  tsize = source%GetTotalFacet()
+
+  IF (.NOT. obj%isFacetToCell) THEN
+    ALLOCATE (obj%facetToCell(tsize))
+    obj%isFacetToCell = .TRUE.
+  END IF
+
+#ifdef DEBUG_VER
+  isok = SIZE(obj%facetToCell) .EQ. tsize
+  CALL AssertError1(isok, myName, &
+                    "facetToCell belongs to another facet mesh")
+#endif
+
+  DO ii = 1, tsize
+    obj%facetToCell(ii)%facetID = source%GlobalFacetID(ii)
+
+    IF (isMaster) THEN
+      obj%facetToCell(ii)%GlobalCellData(1, 1) = source%MasterCellNumber(ii)
+      obj%facetToCell(ii)%GlobalCellData(2, 1) = source%MasterFacetLocalID(ii)
+      obj%facetToCell(ii)%GlobalCellData(3:4, 1) = source%MasterDimTag(ii)
+    END IF
+
+    IF (isSlave) THEN
+      obj%facetToCell(ii)%GlobalCellData(1, 2) = source%SlaveCellNumber(ii)
+      obj%facetToCell(ii)%GlobalCellData(2, 2) = source%SlaveFacetLocalID(ii)
+      obj%facetToCell(ii)%GlobalCellData(3:4, 2) = source%SlaveDimTag(ii)
+    END IF
+  END DO
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
+END SUBROUTINE CopyFacetToCell
 
 !----------------------------------------------------------------------------
-!
+!                                                    InitiateFacetToCellData
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_InitiateFacetToCellData1
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_InitiateFacetToCellData1()"
+  CHARACTER(*), PARAMETER :: myName = "obj_InitiateFacetToCellData1()"
 #endif
+  TYPE(DomainConnectivity_) :: source
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
 #endif
+
+  CALL source%InitiateFacetToCellData(facetMesh=facetFEMesh, &
+                                      cellMesh=cellFEMesh, dim=dim, &
+                                      isMaster=isMaster)
+  CALL CopyFacetToCell(obj=obj, source=source, isMaster=isMaster, &
+                       isSlave=.NOT. isMaster)
+  CALL source%DEALLOCATE()
 
 #ifdef DEBUG_VER
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
 #endif
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
-#endif
-
-!
-! INTEGER(I4B) :: tfacet
-! CHARACTER(*), PARAMETER :: myName = "obj_InitiateFacetToCellData1"
-! LOGICAL(LGT) :: isVar
-!
-! CALL e%raiseInformation(modName//'::'//myName//' - '// &
-!   & '[START] InitiateFacetToCellData()')
-!
-! CALL cellMesh%GetParam(isNodeToElementsInitiated=isVar)
-!
-! IF (.NOT. isVar) THEN
-!   CALL e%raiseInformation(modName//'::'//myName//' - '// &
-!     & "In cellMesh node to elements data is not initiated, &
-!     & calling cellMesh%InitiateNodeToElements()")
-!   CALL cellMesh%InitiateNodeToElements()
-! END IF
-!
-! IF (obj%isFacetToCell) THEN
-!   CALL e%raiseInformation(modName//"::"//myName//" - "// &
-!     & "It seems, obj%facetToCell data is already initiated")
-!   RETURN
-! END IF
-!
-! tfacet = facetMesh%getTotalElements()
-! ALLOCATE (obj%facetToCell(tfacet))
-! obj%isFacetToCell = .TRUE.
-! CALL display("Calling facet_to_cell_helper()", unitno=stdout)
-!
-! CALL facet_to_cell_helper(obj, facetMesh, cellMesh, dim, entityNum,&
-!  isMaster)
-!
 END PROCEDURE obj_InitiateFacetToCellData1
 
 !----------------------------------------------------------------------------
@@ -194,238 +122,71 @@ END PROCEDURE obj_InitiateFacetToCellData1
 
 MODULE PROCEDURE obj_InitiateFacetToCellData2
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_InitiateFacetToCellData2()"
+  CHARACTER(*), PARAMETER :: myName = "obj_InitiateFacetToCellData2()"
 #endif
+  TYPE(DomainConnectivity_) :: source
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
 #endif
+
+  ! the data is already there
+  IF (obj%isFacetToCell) THEN
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
+    RETURN
+  END IF
+
+  CALL source%InitiateFacetToCellData(facetMesh=facetFEMesh, &
+                                      masterDomain=masterFEDomain, &
+                                      slaveDomain=slaveFEDomain)
+  CALL CopyFacetToCell(obj=obj, source=source, isMaster=.TRUE., &
+                       isSlave=.TRUE.)
+  CALL source%DEALLOCATE()
 
 #ifdef DEBUG_VER
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
 #endif
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
-#endif
-
-! INTEGER(I4B) :: dim_facet, icellMesh, tCellMesh, tface, nsd
-! CLASS(AbstractMesh_), POINTER :: meshptr
-! LOGICAL(LGT) :: isVar
-!
-! CALL e%raiseInformation(modName//'::'//myName//' - '// &
-!   & '[START] InitiateFacetToCellData()')
-!
-! IF (obj%isFacetToCell) THEN
-!   CALL e%raiseInformation(modName//"::"//myName//" - "// &
-!     & "It seems, obj%facetToCell data is already initiated")
-!   RETURN
-! END IF
-!
-! meshptr => NULL()
-! dim_facet = facetMesh%getXidimension()
-! nsd = masterFEDomain%getNSD()
-!
-! IF (dim_facet .GE. nsd) THEN
-! CALL e%raiseError(modName//'::'//myName//' - '// &
-! 'xidimension of facet mesh is >= to spatial dimension of masterFEDomain')
-! END IF
-!
-! tface = facetMesh%getTotalElements()
-! ! IF (ALLOCATED(obj%facetToCell)) DEALLOCATE (obj%facetToCell)
-! ALLOCATE (obj%facetToCell(tface))
-! obj%isFacetToCell = .TRUE.
-!
-! ! Handling masterCell
-!
-! tCellMesh = masterFEDomain%getTotalMesh(dim=dim_facet + 1)
-!
-! DO icellMesh = 1, tCellMesh
-!
-!   meshptr => masterFEDomain%getMeshPointer(dim=dim_facet + 1, &
-!     & entityNum=icellMesh)
-!
-!   CALL meshptr%GetParam(isNodeToElementsInitiated=isVar)
-!
-!   IF (.NOT. isVar) THEN
-!     CALL e%raiseInformation(modName//'::'//myName//' - '// &
-!       & "In cellMesh node to elements data is not initiated, &
-!       & calling cellMesh%InitiateNodeToElements()")
-!     CALL meshptr%InitiateNodeToElements()
-!   END IF
-!
-!   CALL facet_to_cell_helper(obj=obj, &
-!     & facetMesh=facetMesh, &
-!     & cellMesh=meshptr, &
-!     & dim=dim_facet + 1, &
-!     & entityNum=icellMesh, &
-!     & isMaster=.TRUE.)
-!
-! END DO
-!
-! ! Handling slaveCell
-!
-! tCellMesh = slaveFEDomain%getTotalMesh(dim=dim_facet + 1)
-!
-! DO icellMesh = 1, tCellMesh
-!
-!   meshptr => slaveFEDomain%getMeshPointer(dim=dim_facet + 1, &
-!     & entityNum=icellMesh)
-!
-!   CALL facet_to_cell_helper( &
-!     & obj=obj, &
-!     & facetMesh=facetMesh, &
-!     & cellMesh=meshptr, &
-!     & dim=dim_facet + 1, &
-!     & entityNum=icellMesh, &
-!     & isMaster=.FALSE.)
-!
-! END DO
-!
-! NULLIFY (meshptr)
-!
-! CALL e%raiseInformation(modName//'::'//myName//' - '// &
-!   & '[END] InitiateFacetToCellData()')
 END PROCEDURE obj_InitiateFacetToCellData2
 
 !----------------------------------------------------------------------------
-!
+!                                                    InitiateFacetToCellData
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_InitiateFacetToCellData3
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_InitiateFacetToCellData3()"
+  CHARACTER(*), PARAMETER :: myName = "obj_InitiateFacetToCellData3()"
 #endif
+  TYPE(DomainConnectivity_) :: source
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
 #endif
+
+  ! the data is already there
+  IF (obj%isFacetToCell) THEN
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
+    RETURN
+  END IF
+
+  CALL source%InitiateFacetToCellData(facetMesh=facetFEMesh, &
+                                      cellMesh=cellFEMesh, dim=dim)
+  CALL CopyFacetToCell(obj=obj, source=source, isMaster=.TRUE., &
+                       isSlave=.TRUE.)
+  CALL source%DEALLOCATE()
 
 #ifdef DEBUG_VER
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
 #endif
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
-#endif
-
-! INTEGER(I4B) :: iface, icell, ii, colID, tface, tfacet, &
-! & cellGlobalNum, localFacetID, jj
-! INTEGER(I4B), ALLOCATABLE :: nptrs(:), pt2elem(:), &
-!   & cellNptrs(:), facetNptrs(:)
-! LOGICAL(LGT) :: isVar
-!
-! CALL e%raiseInformation(modName//'::'//myName//' - '// &
-!   & '[START] InitiateFacetToCellData()')
-!
-! IF (.NOT. ALLOCATED(cellMesh%facetElements)) THEN
-!   CALL e%raiseError(modName//'::'//myName//' - '// &
-!     & 'AbstractMesh_::cellMesh%facetElements should be allocated!')
-! ELSE
-!   tfacet = SIZE(cellMesh%facetElements)
-! END IF
-!
-! CALL cellMesh%GetParam(isNodeToElementsInitiated=isVar)
-!
-! IF (.NOT. isVar) THEN
-!   CALL e%raiseInformation(modName//'::'//myName//' - '// &
-!     & "In cellMesh node to elements data is not initiated, &
-!     & calling cellMesh%InitiateNodeToElements()")
-!   CALL cellMesh%InitiateNodeToElements()
-! END IF
-!
-! IF (obj%isFacetToCell) THEN
-!   CALL e%raiseInformation(modName//"::"//myName//" - "// &
-!     & "It seems, obj%facetToCell data is already initiated")
-!   RETURN
-! END IF
-!
-! tface = facetMesh%getTotalElements()
-! ALLOCATE (obj%facetToCell(tface))
-!
-! ii = 0
-!
-! DO iface = facetMesh%minElemNum, facetMesh%maxElemNum
-!   IF (.NOT. facetMesh%isElementPresent(globalElement=iface)) CYCLE
-!   nptrs = facetMesh%getConnectivity(globalElement=iface)
-!
-!   ! It is important that all nodes of a facet element are present
-!   ! in the cellMesh.
-!
-!   ii = ii + 1
-!
-!   obj%facetToCell(ii)%facetID = iface
-!
-!   IF (.NOT. cellMesh%isAllNodePresent(nptrs)) CYCLE
-!
-!   ! Get the element in Cell mesh surrounding this node
-!
-!   pt2elem = cellMesh%getNodetoElements(globalNode=nptrs)
-!
-!   colID = 0
-!
-!   DO icell = 1, SIZE(pt2elem)
-!
-!     cellGlobalNum = pt2elem(icell)
-!
-!     cellNptrs = cellMesh%getConnectivity(globalElement=cellGlobalNum)
-!
-!     IF (nptrs.IN.cellNptrs) THEN
-!
-!       localFacetID = 0
-!
-!       DO jj = 1, tfacet
-!
-!         facetNptrs = cellMesh%getFacetConnectivity(&
-!           & globalElement=cellGlobalNum, &
-!           & iface=jj)
-!
-!         IF (nptrs.in.facetNptrs) THEN
-!           localFacetID = jj
-!           EXIT
-!         END IF
-!
-!       END DO
-!
-!       IF (localFacetID .EQ. 0) THEN
-!         CALL e%raiseError(modName//'::'//myName//' - '// &
-!           & 'No local facet found')
-!       END IF
-!
-!       colID = colID + 1
-!
-!       IF (colID .GT. 2) THEN
-!         CALL e%raiseError(modName//"::"//myName//" - "// &
-!           & "It seems the facet element has more than 2 cell element")
-!       ELSE
-!         obj%facetToCell(ii)%GlobalCellData(1, colID) = cellGlobalNum
-!         obj%facetToCell(ii)%GlobalCellData(2, colID) = localFacetID
-!         obj%facetToCell(ii)%GlobalCellData(3:4, colID) = [dim, entityNum]
-!       END IF
-!     END IF
-!
-!   END DO
-!
-!   IF (colID .EQ. 0) THEN
-!     CALL e%raiseError(modName//"::"//myName//" - "// &
-!       & "It seems the facet element has no cell element")
-!   END IF
-!
-! END DO
-!
-! IF (ALLOCATED(nptrs)) DEALLOCATE (nptrs)
-! IF (ALLOCATED(pt2elem)) DEALLOCATE (pt2elem)
-! IF (ALLOCATED(cellNptrs)) DEALLOCATE (cellNptrs)
-! IF (ALLOCATED(facetNptrs)) DEALLOCATE (facetNptrs)
-!
-! CALL e%raiseInformation(modName//'::'//myName//' - '// &
-!   & '[END] InitiateFacetToCellData()')
 END PROCEDURE obj_InitiateFacetToCellData3
 
 !----------------------------------------------------------------------------
@@ -434,178 +195,34 @@ END PROCEDURE obj_InitiateFacetToCellData3
 
 MODULE PROCEDURE obj_InitiateFacetToCellData4
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_InitiateFacetToCellData4()"
+  CHARACTER(*), PARAMETER :: myName = "obj_InitiateFacetToCellData4()"
 #endif
+  TYPE(DomainConnectivity_) :: source
 
 #ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
 #endif
+
+  ! the data is already there
+  IF (obj%isFacetToCell) THEN
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
+    RETURN
+  END IF
+
+  CALL source%InitiateFacetToCellData(facetMesh=facetFEMesh, &
+                                      cellDomain=cellFEDomain)
+  CALL CopyFacetToCell(obj=obj, source=source, isMaster=.TRUE., &
+                       isSlave=.TRUE.)
+  CALL source%DEALLOCATE()
 
 #ifdef DEBUG_VER
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
 #endif
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
-#endif
-
-! INTEGER(I4B) :: dim_facet, icellMesh, tCellMesh, tface, ii, iface, icell, &
-! & nsd, tfacet, cellGlobalNum, localFacetID, jj
-! CLASS(AbstractMesh_), POINTER :: cellMesh
-! INTEGER(I4B), ALLOCATABLE :: colID(:), nptrs(:), pt2elem(:), &
-!   & cellNptrs(:), facetNptrs(:)
-! LOGICAL(LGT) :: isVar
-!
-! CALL e%raiseInformation(modName//'::'//myName//' - '// &
-!   & '[START] InitiateFacetToCellData()')
-!
-! IF (obj%isFacetToCell) THEN
-!   CALL e%raiseInformation(modName//"::"//myName//" - "// &
-!     & "It seems, obj%facetToCell data is already initiated")
-!   RETURN
-! END IF
-!
-! cellMesh => NULL()
-! dim_facet = facetMesh%getXidimension()
-! nsd = cellFEDomain%getNSD()
-!
-! IF (dim_facet .GE. nsd) THEN
-!   CALL e%raiseError(modName//'::'//myName//' - '// &
-!   & 'xidimension of facet mesh is >= to spatial dimension of cellFEDomain')
-! END IF
-!
-! tface = facetMesh%getTotalElements()
-! ! IF (ALLOCATED(obj%facetToCell)) DEALLOCATE (obj%facetToCell)
-! ALLOCATE (obj%facetToCell(tface))
-!
-! ALLOCATE (colID(tface))
-! colID = 0
-! !
-! ! Handling masterCell
-! !
-! tCellMesh = cellFEDomain%getTotalMesh(dim=dim_facet + 1)
-!
-! DO icellMesh = 1, tCellMesh
-!
-!   cellMesh => cellFEDomain%getMeshPointer(dim=dim_facet + 1, &
-!     & entityNum=icellMesh)
-!
-!   !
-!   ! Check if the mesh is not empty
-!   !
-!   IF (.NOT. ASSOCIATED(cellMesh)) THEN
-!     CALL e%raiseError(modName//'::'//myName//' - '// &
-!     & 'AbstractMesh_::cellMesh is not associated!')
-!   END IF
-!
-!   IF (cellMesh%getTotalElements() .EQ. 0) CYCLE
-!
-!   IF (.NOT. ALLOCATED(cellMesh%facetElements)) THEN
-!     CALL e%raiseError(modName//'::'//myName//' - '// &
-!       & 'AbstractMesh_::cellMesh%facetElements should be allocated!')
-!   ELSE
-!     tfacet = SIZE(cellMesh%facetElements)
-!   END IF
-!
-!   CALL cellMesh%GetParam(isNodeToElementsInitiated=isVar)
-!
-!   IF (.NOT. isVar) THEN
-!     CALL e%raiseInformation(modName//'::'//myName//' - '// &
-!       & "In cellMesh node to elements data is not initiated, &
-!       & calling cellMesh%InitiateNodeToElements()")
-!     CALL cellMesh%InitiateNodeToElements()
-!   END IF
-!
-!   ii = 0
-!
-!   DO iface = facetMesh%minElemNum, facetMesh%maxElemNum
-!
-!     IF (.NOT. facetMesh%isElementPresent(globalElement=iface)) CYCLE
-!     nptrs = facetMesh%getConnectivity(globalElement=iface)
-!
-!     ! It is important that all nodes of a facet element are present
-!     ! in the cellMesh.
-!
-!     ii = ii + 1
-!
-!     obj%facetToCell(ii)%facetID = iface
-!
-!     IF (.NOT. cellMesh%isAllNodePresent(nptrs)) CYCLE
-!
-!     ! Get the element in Cell mesh surrounding this node
-!
-!     pt2elem = cellMesh%getNodetoElements(globalNode=nptrs)
-!
-!     ! colID = 0
-!
-!     DO icell = 1, SIZE(pt2elem)
-!
-!       cellGlobalNum = pt2elem(icell)
-!       cellNptrs = cellMesh%getConnectivity(globalElement=cellGlobalNum)
-!
-!       IF (nptrs.IN.cellNptrs) THEN
-!
-!         localFacetID = 0
-!
-!         DO jj = 1, tfacet
-!
-!           facetNptrs = cellMesh%getFacetConnectivity(&
-!             & globalElement=cellGlobalNum, &
-!             & iface=jj)
-!
-!           IF (nptrs.in.facetNptrs) THEN
-!             localFacetID = jj
-!             EXIT
-!           END IF
-!
-!         END DO
-!
-!         IF (localFacetID .EQ. 0) THEN
-!           CALL e%raiseError(modName//'::'//myName//' - '// &
-!             & 'No local facet found')
-!         END IF
-!
-!         colID(ii) = colID(ii) + 1
-!
-!         IF (colID(ii) .GT. 2) THEN
-!           CALL e%raiseError(modName//"::"//myName//" - "// &
-!             & "It seems the facet element = "//TOSTRING(iface)// &
-!             & " has more than 2 cell element")
-!         ELSE
-!           obj%facetToCell(ii)%GlobalCellData(1, colID(ii)) = &
-!             & cellGlobalNum
-!           obj%facetToCell(ii)%GlobalCellData(2, colID(ii)) = &
-!             & localFacetID
-!           obj%facetToCell(ii)%GlobalCellData(3:4, colID(ii)) = &
-!             & [dim_facet + 1, icellMesh]
-!         END IF
-!       END IF
-!
-!     END DO
-!
-!     IF (colID(ii) .EQ. 0) THEN
-!       CALL e%raiseWarning(modName//"::"//myName//" - "// &
-!         & "It seems the facet element = "//TOSTRING(iface)// &
-!         & " has no cell element"// &
-!       & " . Nptrs of facet = "//tostring(nptrs))
-!     END IF
-!
-!   END DO
-!
-! END DO
-!
-! NULLIFY (cellMesh)
-! IF (ALLOCATED(colID)) DEALLOCATE (colID)
-! IF (ALLOCATED(nptrs)) DEALLOCATE (nptrs)
-! IF (ALLOCATED(pt2elem)) DEALLOCATE (pt2elem)
-! IF (ALLOCATED(cellNptrs)) DEALLOCATE (cellNptrs)
-! IF (ALLOCATED(facetNptrs)) DEALLOCATE (facetNptrs)
-!
-! CALL e%raiseInformation(modName//'::'//myName//' - '// &
-!   & '[END] InitiateFacetToCellData()')
 END PROCEDURE obj_InitiateFacetToCellData4
 
 !----------------------------------------------------------------------------
@@ -808,7 +425,7 @@ INTEGER(I4B) :: tsize
 tsize = obj%GetTotalFacet()
 
 CALL Reallocate(ans, tsize)
-CALL obj%GetSlaveCellNumber(ans)
+CALL obj%GetSlaveFacetLocalID(VALUE=ans)
 
 END PROCEDURE obj_SlaveFacetLocalID3
 
@@ -850,18 +467,14 @@ END PROCEDURE obj_MasterDimTag2
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_MasterDimTag3
-INTEGER(I4B) :: ii, tsize
+INTEGER(I4B) :: tsize
 
 tsize = obj%GetTotalFacet()
-ii = 0
-IF (ALLOCATED(obj%facetToCell)) THEN
-  ii = 2
-END IF
 
 IF (isTranspose) THEN
-  CALL Reallocate(ans, tsize, ii)
+  CALL Reallocate(ans, tsize, 2_I4B)
 ELSE
-  CALL Reallocate(ans, ii, tsize)
+  CALL Reallocate(ans, 2_I4B, tsize)
 END IF
 
 CALL obj%GetMasterDimTag(isTranspose=isTranspose, VALUE=ans)
@@ -920,17 +533,14 @@ END PROCEDURE obj_SlaveDimTag2
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SlaveDimTag3
-INTEGER(I4B) :: ii, tsize
+INTEGER(I4B) :: tsize
 
-ii = 0
 tsize = obj%GetTotalFacet()
 
 IF (isTranspose) THEN
-  CALL Reallocate(ans, tsize, ii)
-
+  CALL Reallocate(ans, tsize, 2_I4B)
 ELSE
-  CALL Reallocate(ans, ii, tsize)
-
+  CALL Reallocate(ans, 2_I4B, tsize)
 END IF
 
 CALL obj%GetSlaveDimTag(isTranspose=isTranspose, VALUE=ans)

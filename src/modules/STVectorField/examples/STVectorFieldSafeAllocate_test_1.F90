@@ -3,8 +3,8 @@
 ! summary: Allocate and deallocate a vector of STVectorFieldPointer_
 !
 !- STVectorFieldSafeAllocate(obj, newsize) allocates obj with newsize
-!  if it is not allocated, reallocates it if it is smaller than newsize,
-!  and does nothing otherwise,
+!  if it is not allocated, makes it larger if it is smaller than newsize
+!  (its pointers are kept), and does nothing otherwise,
 !- STVectorFieldDeallocate(obj) deallocates the fields that the
 !  pointers point to, nullifies the pointers and deallocates obj.
 
@@ -49,13 +49,15 @@ BLOCK
   CALL OK(ASSOCIATED(vec(1)%ptr, u), "SafeAllocate smaller: ptr kept")
 END BLOCK
 
-! Test 3: a larger newsize reallocates
+! Test 3: a larger newsize keeps the pointers
 BLOCK
-  vec(1)%ptr => NULL()
   CALL STVectorFieldSafeAllocate(vec, 4)
   CALL OK(SIZE(vec) .EQ. 4, "SafeAllocate larger: size 4")
-  CALL OK(.NOT. ASSOCIATED(vec(1)%ptr), &
-          "SafeAllocate larger: ptr not associated")
+  CALL OK(ASSOCIATED(vec(1)%ptr, u), "SafeAllocate larger: ptr kept")
+  CALL OK(.NOT. ASSOCIATED(vec(4)%ptr), &
+          "SafeAllocate larger: new ptr not associated")
+  CALL OK(u%IsInitiated(), "SafeAllocate larger: field kept")
+  vec(1)%ptr => NULL()
 END BLOCK
 
 ! Test 4: Deallocate frees the fields and the vector

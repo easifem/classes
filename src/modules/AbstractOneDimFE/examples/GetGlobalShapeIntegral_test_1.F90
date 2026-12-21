@@ -14,7 +14,8 @@
 !
 ! - Lagrange order 1 on [2, 5], against the exact integrals,
 ! - hierarchical order 2 on the time element [0.5, 0.9]: it is
-!   (dt / 2) times GetLocalShapeIntegral_ at the mapped points.
+!   (dt / 2) times GetLocalShapeIntegral_ at the mapped points,
+! - isMapped = .TRUE. with the mapped points gives the same integrals.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
@@ -58,7 +59,7 @@ BLOCK
   TYPE(OneDimHierarchicalFE_) :: fe
   REAL(DFP), PARAMETER :: tn = 0.5_DFP, tn1 = 0.9_DFP
   REAL(DFP), PARAMETER :: t(4) = [0.5_DFP, 0.6_DFP, 0.75_DFP, 0.9_DFP]
-  REAL(DFP) :: times(1, 2), ans(3, 4), ref(3, 4), xi(4)
+  REAL(DFP) :: times(1, 2), ans(3, 4), ref(3, 4), mapped(3, 4), xi(4)
 
   CALL fe%Initiate(baseContinuity="H1", baseInterpolation="Hierarchy", &
                    order=2_I4B, quadratureType=ipopt%GaussLegendre, &
@@ -74,6 +75,12 @@ BLOCK
   CALL OK(ALL(ABS(ans - 0.5_DFP * (tn1 - tn) * ref) .LT. tol), &
           "time element: (dt / 2) times the local integral")
   CALL OK(ALL(ABS(ans(:, 1)) .LT. tol), "time element: zero at tn")
+
+  CALL fe%GetGlobalShapeIntegral_(x=xi, xij=times, ans=mapped, &
+                                  nrow=nrow, ncol=ncol, isMapped=.TRUE.)
+  CALL OK(nrow .EQ. 3 .AND. ncol .EQ. 4, "isMapped: nrow, ncol")
+  CALL OK(ALL(ABS(mapped - ans) .LT. tol), &
+          "isMapped: same integrals as the physical points")
   CALL fe%DEALLOCATE()
 END BLOCK
 

@@ -73,7 +73,8 @@ CALL toml_get(table, tomlName, array, origin=origin, &
 isok = ASSOCIATED(array)
 
 IF (.NOT. isok) THEN
-  ALLOCATE (obj(0))
+  isok = ALLOCATED(obj)
+  IF (.NOT. isok) ALLOCATE (obj(0))
 
 #ifdef DEBUG_VER
   CALL e%RaiseDebug(modName//'::'//myName//' - '// &

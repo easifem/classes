@@ -16,10 +16,10 @@
 !
 
 SUBMODULE(VectorField_Class) PointNBCMethods
-USE Display_Method, ONLY: ToString
-USE ReallocateUtility, ONLY: Reallocate
-USE NeumannBC_Class, ONLY: NeumannBC_
 USE BaseType, ONLY: math => TypeMathOpt
+USE Display_Method, ONLY: ToString
+USE NeumannBC_Class, ONLY: NeumannBC_
+USE ReallocateUtility, ONLY: Reallocate
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -48,6 +48,17 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+tbc = obj%GetTotalPointNBC()
+isok = tbc .GT. 0
+
+IF (.NOT. isok) THEN
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] No point Neumann BC found.')
+#endif
+  RETURN
+END IF
+
 ncol = 1
 nrow = obj%GetMaxTotalNodeNumForBC()
 
@@ -55,8 +66,6 @@ CALL Reallocate(obj%nodalValue, nrow, ncol, isExpand=math%yes, &
                 expandFactor=expandFactor)
 CALL Reallocate(obj%nodeNum, nrow, isExpand=math%yes, &
                 expandFactor=expandFactor)
-
-tbc = SIZE(obj%nbc_point)
 
 DO ibc = 1, tbc
   nbcptr => obj%nbc_point(ibc)%ptr

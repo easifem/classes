@@ -103,10 +103,6 @@ CONTAINS
 
   PROCEDURE, PUBLIC, PASS(obj) :: GetMeshPointer => obj_GetMeshPointer1
   !! Get a pointer to a mesh of the domain
-  PROCEDURE, PASS(obj) :: GetLocalNodeNumber1 => obj_GetLocalNodeNumber1
-  !! Get the local number of a global node
-  PROCEDURE, PASS(obj) :: GetLocalNodeNumber2 => obj_GetLocalNodeNumber2
-  !! Get the local numbers of global nodes
   PROCEDURE, PASS(obj) :: GetLocalElemNumber1 => obj_GetLocalElemNumber1
   !! Get the local numbers of global elements
   PROCEDURE, PASS(obj) :: GetLocalElemNumber2 => obj_GetLocalElemNumber2
@@ -368,7 +364,8 @@ END INTERFACE
 !
 ! The domain keeps one mesh for each dimension.
 ! That mesh holds all entities of the dimension.
-! The pointer is not associated if the domain has no such mesh.
+! The pointer is null if the domain has no such mesh, also for `dim` outside
+! the range 0 to 3.
 !
 ! @note
 ! The domain owns the meshes. Do not deallocate the pointer. It becomes
@@ -378,6 +375,7 @@ END INTERFACE
 ! Changes:
 !   - 2026-10-23: Removed the unused `entityNum`, `globalElement` and
 !     `islocal` arguments
+!   - 2026-12-20: The pointer is null for `dim` outside the range 0 to 3
 !
 ! Returns:
 !   ans : `CLASS(AbstractMesh_)`, pointer - pointer to the mesh
@@ -398,77 +396,6 @@ INTERFACE
     CLASS(AbstractMesh_), POINTER :: ans
     !! pointer to the mesh
   END FUNCTION obj_GetMeshPointer1
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                             GetLocalNodeNumber@GetMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2021-09-21
-! summary: Get the local number of a global node
-!
-! Returns the local node number of a global node number.
-! It asks the mesh that `obj%mesh` points to, which is the mesh of
-! dimension `nsd`.
-! If `islocal` is true, the mesh returns `globalNode` unchanged.
-!
-! Returns:
-!   ans : INTEGER(I4B) - local node number
-!
-! Examples
-!
-! - [test 1](|classes|FEDomain/examples/GetLocalNodeNumber_test_1.F90)
-!
-! See also: [[AbstractDomain_:GetLocalNodeNumber]],
-! [[obj_GetLocalNodeNumber2]]
-
-INTERFACE
-  MODULE FUNCTION obj_GetLocalNodeNumber1(obj, globalNode, islocal) &
-    RESULT(ans)
-    CLASS(FEDomain_), INTENT(IN) :: obj
-    !! domain object
-    INTEGER(I4B), INTENT(IN) :: globalNode
-    !! global node number, or local node number if `islocal` is true
-    LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, `globalNode` already holds a local number and the mesh
-    !! returns it unchanged. Default is false.
-    INTEGER(I4B) :: ans
-    !! local node number
-  END FUNCTION obj_GetLocalNodeNumber1
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                              getLocalNodeNumber@GetMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2021-09-21
-! summary: Get the local numbers of global nodes
-!
-! Returns the local node numbers of a list of global node numbers.
-! It asks the mesh that `obj%mesh` points to, which is the mesh of
-! dimension `nsd`.
-! If `islocal` is true, the mesh returns `globalNode` unchanged.
-!
-! Returns:
-!   `ans(SIZE(globalNode))` : INTEGER(I4B) - local node numbers
-!
-! See also: [[obj_GetLocalNodeNumber1]]
-
-INTERFACE
-  MODULE FUNCTION obj_GetLocalNodeNumber2(obj, globalNode, islocal) &
-    RESULT(ans)
-    CLASS(FEDomain_), INTENT(IN) :: obj
-    !! domain object
-    INTEGER(I4B), INTENT(IN) :: globalNode(:)
-    !! global node numbers, or local node numbers if `islocal` is true
-    LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
-    !! if true, `globalNode` already holds local numbers and the mesh
-    !! returns them unchanged. Default is false.
-    INTEGER(I4B) :: ans(SIZE(globalNode))
-    !! local node numbers
-  END FUNCTION obj_GetLocalNodeNumber2
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -756,11 +683,14 @@ END INTERFACE
 ! The argument `tsize` returns the number of entries written.
 !
 ! @note
-! The routine does nothing if `dim` is outside the range 0 to 3.
+! In debug builds the routine raises an error if the domain has no mesh of
+! dimension `dim`.
 ! @endnote
 !
 ! Changes:
 !   - 2026-10-23: Removed the unused `entityNum` argument
+!   - 2026-12-20: Debug builds raise an error if the mesh does not exist.
+!     Before, the program crashed.
 !
 ! Examples
 !
@@ -809,11 +739,14 @@ END INTERFACE
 ! the number of entries written in each array.
 !
 ! @note
-! The routine does nothing if `dim` is outside the range 0 to 3.
+! In debug builds the routine raises an error if the domain has no mesh of
+! dimension `dim`.
 ! @endnote
 !
 ! Changes:
 !   - 2026-10-23: Removed the unused `entityNum` argument
+!   - 2026-12-20: Debug builds raise an error if the mesh does not exist.
+!     Before, the program crashed.
 !
 ! Examples
 !
@@ -874,6 +807,15 @@ END INTERFACE
 !    entity.
 ! 3. Otherwise, it counts the vertex nodes of the whole mesh.
 !
+! @note
+! In debug builds the routine raises an error if the domain has no mesh of
+! dimension `dim`.
+! @endnote
+!
+! Changes:
+!   - 2026-12-20: Debug builds raise an error if the mesh does not exist.
+!     Before, the program crashed.
+!
 ! Returns:
 !   ans : INTEGER(I4B) - number of vertex nodes
 !
@@ -919,8 +861,15 @@ END INTERFACE
 ! It uses the mesh of dimension `dim`, or of dimension `nsd` if `dim` is
 ! absent.
 !
+! @note
+! In debug builds the routine raises an error if the domain has no mesh of
+! dimension `dim`.
+! @endnote
+!
 ! Changes:
 !   - 2026-10-23: Removed the unused `entityNum` argument
+!   - 2026-12-20: Debug builds raise an error if the mesh does not exist.
+!     Before, the program crashed.
 !
 ! Returns:
 !   ans : INTEGER(I4B) - number of vertex nodes of the elements

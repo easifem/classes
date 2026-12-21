@@ -401,8 +401,9 @@ MODULE PROCEDURE obj_MatrixFieldAllocate1
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_MatrixFieldAllocate1()"
 #endif
+TYPE(MatrixFieldPointer_), ALLOCATABLE :: temp(:)
 LOGICAL(LGT) :: isok
-INTEGER(I4B) :: tsize
+INTEGER(I4B) :: ii, tsize
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -426,8 +427,12 @@ tsize = SIZE(obj)
 
 isok = tsize .LT. newsize
 IF (isok) THEN
-  CALL MatrixFieldDeallocate(obj)
-  ALLOCATE (obj(newsize))
+  ! grow the vector and keep its pointers; the fields are not changed
+  ALLOCATE (temp(newsize))
+  DO ii = 1, tsize
+    temp(ii)%ptr => obj(ii)%ptr
+  END DO
+  CALL MOVE_ALLOC(FROM=temp, TO=obj)
 END IF
 
 #ifdef DEBUG_VER

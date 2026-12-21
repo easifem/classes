@@ -20,7 +20,6 @@ USE DOF_Method, ONLY: GetIndex_
 USE DOF_Method, ONLY: GetNodeLoc
 USE DOF_Method, ONLY: GetNodeLoc_
 USE DOF_Method, ONLY: OPERATOR(.tDOF.)
-USE InputUtility, ONLY: Input
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -130,8 +129,9 @@ MODULE PROCEDURE obj_Set4
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_Set4()"
 #endif
-INTEGER(I4B) :: indx(128), ii, tsize, idof(128)
-REAL(DFP) :: areal(128)
+INTEGER(I4B) :: ii, tsize
+INTEGER(I4B), ALLOCATABLE :: indx(:), idof(:)
+REAL(DFP), ALLOCATABLE :: areal(:)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -145,18 +145,20 @@ CALL AssertError1(obj%IsInitiated(), myName, &
 
 #include "./localNodeError.F90"
 
-areal = VALUE
-
 tsize = obj%dof .tDOF. ivar
-idof(1:tsize) = Arange(1_I4B, tsize)
+ALLOCATE (indx(tsize), idof(tsize), areal(tsize))
+areal = VALUE
+idof = Arange(1_I4B, tsize)
 
 DO ii = 1, SIZE(globalNode)
   CALL GetNodeLoc_(obj=obj%dof, nodenum=globalNode(ii), ivar=ivar, &
-                   idof=idof(1:tsize), ans=indx, tsize=tsize)
+                   idof=idof, ans=indx, tsize=tsize)
 
   CALL obj%SetMultiple(VALUE=areal(1:tsize), indx=indx(1:tsize), &
                        scale=scale, addContribution=addContribution)
 END DO
+
+DEALLOCATE (indx, idof, areal)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -496,6 +498,8 @@ CALL AssertError1(obj%IsInitiated(), myName, &
 
 #endif
 
+#include "./localNodeError.F90"
+
 indx = GetNodeLoc(obj=obj%dof, nodenum=globalNode, ivar=ivar, &
                   spaceCompo=spaceCompo, timeCompo=timeCompo)
 
@@ -528,6 +532,8 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 CALL AssertError1(obj%IsInitiated(), myName, &
                   'BlockNodeField_::obj is not initiated')
 #endif
+
+#include "./localNodeError.F90"
 
 CALL GetNodeLoc_(obj=obj%dof, ivar=ivar, spaceCompo=spaceCompo, &
                  timeCompo=timeCompo, nodenum=globalNode, ans=indx, &
@@ -565,6 +571,8 @@ CALL AssertError1(obj%isInitiated(), myName, &
                   'BlockNodeField_::obj is not initiated')
 #endif
 
+#include "./localNodeError.F90"
+
 CALL GetNodeLoc_(obj=obj%dof, ivar=ivar, spaceCompo=spaceCompo, &
                  timeCompo=timeCompo, nodenum=globalNode, ans=indx, &
                  tsize=tsize)
@@ -588,8 +596,6 @@ MODULE PROCEDURE obj_Set17
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_Set17()"
 #endif
-REAL(DFP) :: areal
-LOGICAL(LGT) :: abool
 INTEGER(I4B) :: tsize
 
 #ifdef DEBUG_VER
@@ -612,17 +618,12 @@ CALL AssertError2(obj%SIZE(), VALUE%SIZE(), myName, &
                   'a=obj%SIZE(), b=VALUE%SIZE()')
 #endif
 
-abool = Input(option=addContribution, default=.FALSE.)
-
-! scale is used only when the values are added
-areal = 1.0_DFP
-IF (abool) areal = Input(option=scale, default=1.0_DFP)
-
 ! SetMultiple works between engines (native, LIS, ...)
 tsize = obj%SIZE()
 CALL obj%SetMultiple(istart=1_I4B, iend=tsize, stride=1_I4B, VALUE=VALUE, &
                      istart_value=1_I4B, iend_value=tsize, &
-                     stride_value=1_I4B, scale=areal, addContribution=abool)
+                     stride_value=1_I4B, scale=scale, &
+                     addContribution=addContribution)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

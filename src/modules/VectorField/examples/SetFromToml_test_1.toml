@@ -4,6 +4,7 @@
 # has 6 x 2 = 12 values.
 #
 # [constValue]  : constant value 3.5, used for all components
+# [vectorValue] : constant vector (1, -2)
 # [defaultValue]: constant, no value key, so the value is 0
 # [userFunc]    : lua vector function Velocity, f = (x + 2y, 3 - x)
 
@@ -42,6 +43,10 @@ quadratureType = "GaussLegendre"
 [constValue]
 nodalValueType = "Constant"
 value = 3.5
+
+[vectorValue]
+nodalValueType = "Constant"
+value = [1.0, -2.0]
 
 [defaultValue]
 nodalValueType = "Constant"

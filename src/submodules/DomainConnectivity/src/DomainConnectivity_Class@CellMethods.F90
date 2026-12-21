@@ -16,7 +16,13 @@
 !
 
 SUBMODULE(DomainConnectivity_Class) CellMethods
-! USE BaseMethod
+USE BaseType, ONLY: math => TypeMathOpt
+USE BaseType, ONLY: TypeMeshOpt
+USE ElemData_Class, ONLY: ElemData_
+USE ElemData_Class, ONLY: Elemdata_meshID
+USE IntegerUtility, ONLY: OPERATOR(.IN.)
+USE ReallocateUtility, ONLY: Reallocate
+USE ReferenceElement_Method, ONLY: TotalNodesInElement
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -27,13 +33,30 @@ CHARACTER(*), PARAMETER :: modName = &
 CONTAINS
 
 !----------------------------------------------------------------------------
-!
+!                                                           CellToCellHelper
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE dc_InitiateCellToCellData1
+! Find the cell of mesh2 with the same topology and the same vertices, for
+! each cell of mesh1. Only the vertices are compared, so the order of the
+! two cells can be different.
+
+SUBROUTINE CellToCellHelper(obj, mesh1, mesh2, dim2)
+  CLASS(DomainConnectivity_), INTENT(INOUT) :: obj
+  !! Domain connectivity data, nodeToNode, cellToCell and
+  !! cellToCellExtraData are allocated
+  CLASS(AbstractMesh_), INTENT(INOUT) :: mesh1, mesh2
+  !! meshes of domain1 and domain2
+  INTEGER(I4B), INTENT(IN) :: dim2
+  !! dimension of mesh2
+
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "dc_InitiateCellToCellData1()"
+  CHARACTER(*), PARAMETER :: myName = "CellToCellHelper()"
 #endif
+  INTEGER(I4B) :: iel, jj, cell1, cell2, topo1, topo2, tnodes, tvertices, &
+    tcells, con1(TypeMeshOpt%maxNNE), con2(TypeMeshOpt%maxNNE)
+  INTEGER(I4B), ALLOCATABLE :: cells(:)
+  TYPE(ElemData_), POINTER :: elemdata
+  LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
@@ -41,132 +64,75 @@ MODULE PROCEDURE dc_InitiateCellToCellData1
 #endif
 
 #ifdef DEBUG_VER
-  CALL e%RaiseError(modName // '::' // myName // ' - ' // &
-                    '[WIP ERROR] :: This routine is under development')
+  isok = SIZE(obj%nodeToNode) .GE. mesh1%GetMaxNodeNumber()
+  CALL AssertError1(isok, myName, &
+                    "nodeToNode does not have all nodes of the first mesh")
 #endif
 
-! CLASS(AbstractMesh_), POINTER :: mesh1 => NULL()
-! ! mesh1 in domain1 (low order mesh)
-! CLASS(AbstractMesh_), POINTER :: mesh2 => NULL()
-! ! mesh2 in domain2 (high order mesh)
-! CLASS(ReferenceElement_), POINTER :: refelem1 => NULL()
-! ! reference element in mesh1
-! CLASS(ReferenceElement_), POINTER :: refelem2 => NULL()
-! ! refelem in mesh2
-! INTEGER(I4B) :: ii, order1, order2, iel1, iel2, maxElem, minElem
-! ! some counters and indices
-! INTEGER(I4B), ALLOCATABLE :: nptrs1(:)
-! ! node number in mesh1
-! INTEGER(I4B), ALLOCATABLE :: nptrs2(:), nptrs(:)
-! ! node number in mesh2
-! INTEGER(I4B), ALLOCATABLE :: elem2(:)
-! ! element numbers in mesh2
-! INTEGER(I4B), POINTER :: nodeToNode(:)
-! !> main
-! !> check
-! IF (.NOT. obj%isNodeToNode) &
-!   & CALL e%raiseError(modName//"::"//myName//" - "// &
-!   & 'NodeToNode data is not initiated!')
-! !> check
-! IF (obj%isCellToCell) THEN
-!   CALL e%raiseWarning(modName//"::"//myName//" - "// &
-!     & "It seems, obj%cellToCell data is already initiated")
-! END IF
-! !> get mesh pointer
-! mesh1 => domain1%GetMeshPointer(dim=dim1, entityNum=entityNum1)
-! mesh2 => domain2%GetMeshPointer(dim=dim2, entityNum=entityNum2)
-! ! TODO
-! ! is it possible to have bounds of obj%cellToCell from
-! ! mesh1%GetMinElemNumber() to mesh1%GetMaxElemNumber(), it will save the space
-! minElem = mesh1%GetMinElemNumber()
-! maxElem = mesh1%GetMaxElemNumber()
-! CALL Reallocate(obj%cellToCell, maxElem)
-! CALL Reallocate(obj%cellToCellExtraData, 2, maxElem)
-! obj%isCellToCell = .TRUE.
-!
-! refelem1 => mesh1%getRefElemPointer()
-! refelem2 => mesh2%getRefElemPointer()
-!
-! IF (ElementTopology(refelem1) .NE. ElementTopology(refelem2)) &
-!     & CALL e%raiseError(modName//"::"//myName//" - "// &
-!     & 'Topology of mesh element is not the same.')
-!
-! order1 = elementOrder(refelem1)
-! order2 = elementOrder(refelem2)
-! !>
-! ! NOTE
-! ! The size of nptrs1 and nptrs2 are the same.
-! ! When order1 > order2, some of the entries in nptrs2
-! ! will be zero. In this case size(nptrs2) .gt. size(nptrs)
-! !
-! ! when order1 < order2, then size(nptrs) .gt. size(nptrs2)
-! ! in this case we should use (nptrs2 .in nptrs)
-! !
-! nodeToNode => obj%getNodeToNodePointer()
-! IF (order1 .GE. order2) THEN
-!   DO iel1 = minElem, maxElem
-!     IF (.NOT. mesh1%isElementPresent(globalElement=iel1)) CYCLE
-!     nptrs1 = mesh1%getConnectivity(globalElement=iel1)
-!     nptrs2 = nodeToNode(nptrs1)
-!     !> Now we get the list of all elements in mesh2 which are
-!     ! connected/contains node number in nptrs2
-!     elem2 = mesh2%getNodeToElements(GlobalNode=nptrs2)
-!     !> now we are ready to search iel2 in elem2 which
-!     ! contains all nptrs2
-!     DO ii = 1, SIZE(elem2)
-!       iel2 = elem2(ii)
-!       nptrs = mesh2%getConnectivity(globalElement=iel2)
-!       IF (nptrs.in.nptrs2) THEN
-!         obj%cellToCell(iel1) = iel2
-!         obj%cellToCellExtraData(1, iel1) = dim2
-!         obj%cellToCellExtraData(2, iel1) = entityNum2
-!         EXIT
-!       END IF
-!     END DO
-!   END DO
-! ELSE
-!   DO iel1 = minElem, maxElem
-!     IF (.NOT. mesh1%isElementPresent(globalElement=iel1)) CYCLE
-!     nptrs1 = mesh1%getConnectivity(globalElement=iel1)
-!     nptrs2 = nodeToNode(nptrs1)
-!     !> Now we get the list of all elements in mesh2 which are
-!     ! connected/contains node number in nptrs2
-!     elem2 = mesh2%getNodeToElements(GlobalNode=nptrs2)
-!     !> now we are ready to search iel2 in elem2 which
-!     ! contains all nptrs2
-!     DO ii = 1, SIZE(elem2)
-!       iel2 = elem2(ii)
-!       nptrs = mesh2%getConnectivity(globalElement=iel2)
-!       IF (nptrs2.in.nptrs) THEN
-!         obj%cellToCell(iel1) = iel2
-!         obj%cellToCellExtraData(1, iel1) = dim2
-!         obj%cellToCellExtraData(2, iel1) = entityNum2
-!         EXIT
-!       END IF
-!     END DO
-!   END DO
-! END IF
-! !> cleanup
-! NULLIFY (mesh1, mesh2, refelem1, refelem2)
-! IF (ALLOCATED(nptrs1)) DEALLOCATE (nptrs1)
-! IF (ALLOCATED(nptrs2)) DEALLOCATE (nptrs2)
-! IF (ALLOCATED(nptrs)) DEALLOCATE (nptrs)
-! IF (ALLOCATED(elem2)) DEALLOCATE (elem2)
+  ! GetMaxNodeToElements also initiates the node to elements data
+  ALLOCATE (cells(mesh2%GetMaxNodeToElements()))
+
+  cell1loop: DO iel = 1, mesh1%GetTotalElements()
+
+    cell1 = mesh1%GetGlobalElemNumber(iel)
+    topo1 = mesh1%GetElemTopology(globalElement=iel, islocal=math%yes)
+    tvertices = TotalNodesInElement(topo1)
+
+    ! the vertices are the first nodes of a cell
+    CALL mesh1%GetConnectivity_(globalElement=iel, ans=con1, tsize=tnodes, &
+                                islocal=math%yes)
+
+    ! con1 has now the nodes of domain2
+    con1(1:tvertices) = obj%nodeToNode(con1(1:tvertices))
+    isok = ALL(con1(1:tvertices) .GT. 0)
+    IF (.NOT. isok) CYCLE cell1loop
+
+    ! tcells is zero if the node is not in mesh2
+    CALL mesh2%GetNodeToElements_(ans=cells, tsize=tcells, &
+                                  globalNode=con1(1), islocal=math%no)
+
+    cell2loop: DO jj = 1, tcells
+
+      cell2 = cells(jj)
+      topo2 = mesh2%GetElemTopology(globalElement=cell2, islocal=math%no)
+      IF (topo1 .NE. topo2) CYCLE cell2loop
+
+      CALL mesh2%GetConnectivity_(globalElement=cell2, ans=con2, &
+                                  tsize=tnodes, islocal=math%no)
+
+      isok = con2(1:tvertices) .IN. con1(1:tvertices)
+      IF (.NOT. isok) CYCLE cell2loop
+
+      elemdata => mesh2%GetElemDataPointer(globalElement=cell2, &
+                                           islocal=math%no)
+      obj%cellToCell(cell1) = cell2
+      obj%cellToCellExtraData(1, cell1) = dim2
+      obj%cellToCellExtraData(2, cell1) = Elemdata_meshID(elemdata)
+      EXIT cell2loop
+
+    END DO cell2loop
+
+  END DO cell1loop
+
+  NULLIFY (elemdata)
+  DEALLOCATE (cells)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
                           '[END] ')
 #endif
-END PROCEDURE dc_InitiateCellToCellData1
+END SUBROUTINE CellToCellHelper
 
 !----------------------------------------------------------------------------
-!
+!                                                     InitiateCellToCellData
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE dc_InitiateCellToCellData2
+MODULE PROCEDURE obj_InitiateCellToCellData1
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "dc_InitiateCellToCellData2()"
+  CHARACTER(*), PARAMETER :: myName = "obj_InitiateCellToCellData1()"
 #endif
+  CLASS(AbstractMesh_), POINTER :: mesh1, mesh2
+  INTEGER(I4B) :: tsize
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
@@ -174,154 +140,100 @@ MODULE PROCEDURE dc_InitiateCellToCellData2
 #endif
 
 #ifdef DEBUG_VER
-  CALL e%RaiseError(modName // '::' // myName // ' - ' // &
-                    '[WIP ERROR] :: This routine is under development')
+  IF (obj%isCellToCell) THEN
+    CALL e%RaiseWarning(modName // '::' // myName // ' - ' // &
+                        'cellToCell is already initiated')
+  END IF
 #endif
 
-! CLASS(AbstractMesh_), POINTER :: mesh1 => NULL()
-! ! mesh1 in domain1 (low order mesh)
-! CLASS(AbstractMesh_), POINTER :: mesh2 => NULL()
-! ! mesh2 in domain2 (high order mesh)
-! CLASS(ReferenceElement_), POINTER :: refelem1 => NULL()
-! ! reference element in mesh1
-! CLASS(ReferenceElement_), POINTER :: refelem2 => NULL()
-! ! refelem in mesh2
-! INTEGER(I4B) :: ii, jj, nsd, order1, order2, iel1, iel2, dimEntity(2)
-! ! some counters and indices
-! INTEGER(I4B), ALLOCATABLE :: nptrs1(:)
-! ! node number in mesh1
-! INTEGER(I4B), ALLOCATABLE :: nptrs2(:), nptrs(:)
-! ! node number in mesh2
-! INTEGER(I4B), ALLOCATABLE :: elem2(:)
-! ! element numbers in mesh2
-! INTEGER(I4B), POINTER :: nodeToNode(:)
-! !
-! ! main
-! !
-! !
-! ! check
-! !
-! IF (.NOT. domain1%isInit()) &
-!   & CALL e%raiseError(modName//"::"//myName//" - "// &
-!   & "Domain-1 is not initiated, first initiate")
-! !
-! ! check
-! !
-! IF (.NOT. domain2%isInit()) &
-!   & CALL e%raiseError(modName//"::"//myName//" - "// &
-!   & "Domain-2 is not initiated, first initiate")
-! !
-! ! check
-! !
-! IF (.NOT. obj%isNodeToNode) &
-!     & CALL e%raiseError(modName//"::"//myName//" - "// &
-!     & 'NodeToNode data is not initiated!')
-! !
-! ! check
-! !
-! IF (obj%isCellToCell) &
-!   & CALL e%raiseWarning(modName//"::"//myName//" - "// &
-!   & "It seems, obj%cellToCell data is already initiated")
-! !
-! ! TODO is it possible to have bounds of obj%cellToCell from
-! !      domain1%GetMinElemNumber() to domain1%GetMaxElemNumber(),
-! !      it will save the space
-! !
-! CALL Reallocate(obj%cellToCell, domain1%GetMaxElemNumber())
-! CALL Reallocate(obj%cellToCellExtraData, 2, domain1%GetMaxElemNumber())
-! obj%isCellToCell = .TRUE.
-! nsd = domain1%getNSD()
-! !
-! !
-! !
-! nodeToNode => obj%getNodeToNodePointer()
-! !
-! ! get mesh pointer
-! !
-! DO iel1 = domain1%GetMinElemNumber(), domain1%GetMaxElemNumber()
-!   !
-!   IF (.NOT. domain1%isElementPresent(globalElement=iel1)) CYCLE
-!   !
-!   mesh1 => domain1%GetMeshPointer(globalElement=iel1)
-!   refelem1 => mesh1%getRefElemPointer()
-!   !
-!   ! If the mesh is made of point elements then skip it
-!   !
-!   IF (refelem1%xidimension .EQ. 0) CYCLE
-!   !
-!   ! NOTE if the reference element is not a cell then
-!   !      skip it. We want to consider only the
-!   !      cells, i.e xidim == dim
-!   !
-!   ! Commented: IF (refelem1%xidimension .NE. nsd) CYCLE
-!   !
-!   order1 = elementOrder(refelem1)
-!   nptrs1 = mesh1%getConnectivity(globalElement=iel1)
-!   nptrs2 = nodeToNode(nptrs1)
-!   !
-!   ! Now we get the list of all elements in domain2
-!   ! which are connected/contains node number in nptrs2
-!   !
-!   ! NOTE some of these elements in elem2 may not be cell
-!   !      elements, i.e. xidim .ne. nsd
-!   !      we should skip such elements.
-!   !
-!   elem2 = domain2%getNodeToElements(GlobalNode=nptrs2)
-!   !
-!   ! now we are ready to search iel2 in elem2 which
-!   ! contains all nptrs2
-!   !
-!   DO ii = 1, SIZE(elem2)
-!     iel2 = elem2(ii)
-!     dimEntity = domain2%GetDimEntityNum(globalElement=iel2)
-!     mesh2 => domain2%GetMeshPointer( &
-!       & dim=dimEntity(1), &
-!       & entityNum=dimEntity(2))
-!     refelem2 => mesh2%getRefElemPointer()
-!     !
-!     ! skip if refelem2%xidim .ne. refelem1%xidim
-!     !
-!     IF (refelem2%xidimension .NE. refelem1%xidimension) CYCLE
-!     IF (ElementTopology(refelem1) .NE. ElementTopology(refelem2)) CYCLE
-!     !
-!     order2 = elementOrder(refelem2)
-!     nptrs = mesh2%getConnectivity(globalElement=iel2)
-!     !
-!     IF (order1 .GE. order2) THEN
-!       IF (nptrs.in.nptrs2) THEN
-!         obj%cellToCell(iel1) = iel2
-!         obj%cellToCellExtraData(:, iel1) = dimEntity
-!         EXIT
-!       END IF
-!     ELSE
-!       IF (nptrs2.in.nptrs) THEN
-!         obj%cellToCell(iel1) = iel2
-!         obj%cellToCellExtraData(:, iel1) = dimEntity
-!         EXIT
-!       END IF
-!     END IF
-!   END DO
-! END DO
-! ! cleanup
-! NULLIFY (mesh1, mesh2, refelem1, refelem2)
-! IF (ALLOCATED(nptrs1)) DEALLOCATE (nptrs1)
-! IF (ALLOCATED(nptrs2)) DEALLOCATE (nptrs2)
-! IF (ALLOCATED(nptrs)) DEALLOCATE (nptrs)
-! IF (ALLOCATED(elem2)) DEALLOCATE (elem2)
+  IF (.NOT. obj%isNodeToNode) THEN
+    CALL obj%InitiateNodeToNodeData(domain1=domain1, domain2=domain2, &
+                                    dim1=dim1, dim2=dim2)
+  END IF
+
+  mesh1 => domain1%GetMeshPointer(dim=dim1)
+  mesh2 => domain2%GetMeshPointer(dim=dim2)
+
+  tsize = mesh1%GetMaxElemNumber()
+  CALL Reallocate(obj%cellToCell, tsize)
+  CALL Reallocate(obj%cellToCellExtraData, 2_I4B, tsize)
+  obj%isCellToCell = .TRUE.
+
+  CALL CellToCellHelper(obj=obj, mesh1=mesh1, mesh2=mesh2, dim2=dim2)
+
+  NULLIFY (mesh1, mesh2)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
                           '[END] ')
 #endif
-END PROCEDURE dc_InitiateCellToCellData2
+END PROCEDURE obj_InitiateCellToCellData1
+
+!----------------------------------------------------------------------------
+!                                                     InitiateCellToCellData
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_InitiateCellToCellData2
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_InitiateCellToCellData2()"
+#endif
+  CLASS(AbstractMesh_), POINTER :: mesh1, mesh2
+  INTEGER(I4B) :: tsize, idim
+  LOGICAL(LGT) :: isok
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+  IF (obj%isCellToCell) THEN
+    CALL e%RaiseWarning(modName // '::' // myName // ' - ' // &
+                        'cellToCell is already initiated')
+  END IF
+#endif
+
+  IF (.NOT. obj%isNodeToNode) THEN
+    CALL obj%InitiateNodeToNodeData(domain1=domain1, domain2=domain2)
+  END IF
+
+  tsize = domain1%GetMaxElemNumber()
+  CALL Reallocate(obj%cellToCell, tsize)
+  CALL Reallocate(obj%cellToCellExtraData, 2_I4B, tsize)
+  obj%isCellToCell = .TRUE.
+
+  ! points are skipped
+  dimloop: DO idim = 1, domain1%GetNSD()
+
+    mesh1 => domain1%GetMeshPointer(dim=idim)
+    mesh2 => domain2%GetMeshPointer(dim=idim)
+
+    isok = ASSOCIATED(mesh1) .AND. ASSOCIATED(mesh2)
+    IF (.NOT. isok) CYCLE dimloop
+
+    isok = (mesh1%GetTotalElements() .GT. 0) .AND. &
+           (mesh2%GetTotalElements() .GT. 0)
+    IF (.NOT. isok) CYCLE dimloop
+
+    CALL CellToCellHelper(obj=obj, mesh1=mesh1, mesh2=mesh2, dim2=idim)
+
+  END DO dimloop
+
+  NULLIFY (mesh1, mesh2)
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
+END PROCEDURE obj_InitiateCellToCellData2
 
 !----------------------------------------------------------------------------
 !                                                       GetCellToCellPointer
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE dc_GetCellToCellPointer
+MODULE PROCEDURE obj_GetCellToCellPointer
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "dc_GetCellToCellPointer()"
+  CHARACTER(*), PARAMETER :: myName = "obj_GetCellToCellPointer()"
 #endif
 
 #ifdef DEBUG_VER
@@ -329,21 +241,47 @@ MODULE PROCEDURE dc_GetCellToCellPointer
                           '[START] ')
 #endif
 
-  ans => obj%cellTocell
+  ans => NULL()
+  IF (ALLOCATED(obj%cellToCell)) ans => obj%cellToCell
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
                           '[END] ')
 #endif
-END PROCEDURE dc_GetCellToCellPointer
+END PROCEDURE obj_GetCellToCellPointer
 
 !----------------------------------------------------------------------------
 !                                                            GetDimEntityNum
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE dc_GetDimEntityNum
+MODULE PROCEDURE obj_GetDimEntityNum
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_GetDimEntityNum()"
+  LOGICAL(LGT) :: isok
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+  isok = ALLOCATED(obj%cellToCellExtraData)
+  CALL AssertError1(isok, myName, &
+                    "No cell to cell data, call InitiateCellToCellData")
+
+  isok = (globalElement .GE. 1) .AND. &
+         (globalElement .LE. SIZE(obj%cellToCellExtraData, 2))
+  CALL AssertError1(isok, myName, "globalElement is out of bounds")
+#endif
+
   ans = obj%cellToCellExtraData(1:2, globalElement)
-END PROCEDURE dc_GetDimEntityNum
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
+END PROCEDURE obj_GetDimEntityNum
 
 !----------------------------------------------------------------------------
 !                                                              Include Error

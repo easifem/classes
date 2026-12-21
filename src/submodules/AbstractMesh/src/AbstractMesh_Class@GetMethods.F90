@@ -21,14 +21,12 @@ USE GlobalData, ONLY: MaxDFP, MinDFP
 USE ReallocateUtility, ONLY: Reallocate
 USE IntegerUtility, ONLY: RemoveDuplicates
 USE IntegerUtility, ONLY: RemoveDuplicates_
-USE AppendUtility, ONLY: Append
 USE BoundingBox_Method, ONLY: BoundingBoxCenter => Center
 USE BoundingBox_Method, ONLY: BoundingBoxGetRadiusSqr => GetRadiusSqr
 USE BoundingBox_Method, ONLY: BoundingBoxIsInside => IsInside
 USE BoundingBox_Method, ONLY: BoundingBoxInitiate => Initiate
 USE InputUtility, ONLY: Input
-USE Display_Method, ONLY: Display, ToString
-USE ReferenceElement_Method, ONLY: GetEdgeConnectivity
+USE Display_Method, ONLY: ToString
 USE ReferenceElement_Method, ONLY: GetFaceConnectivity
 USE ReferenceElement_Method, ONLY: ElementOrder
 USE ReferenceElement_Method, ONLY: TotalEntities
@@ -70,7 +68,6 @@ USE NodeData_Class, ONLY: NodeData_GetTotalGlobalElements
 USE NodeData_Class, ONLY: NodeData_GetGlobalElements
 USE NodeData_Class, ONLY: NodeData_GetTotalGlobalNodes
 USE NodeData_Class, ONLY: NodeData_GetGlobalNodes
-USE NodeData_Class, ONLY: NodeData_GetGlobalNodes2
 USE NodeData_Class, ONLY: NodeData_GetExtraGlobalNodes
 USE NodeData_Class, ONLY: NodeData_GetTotalExtraGlobalNodes
 USE NodeData_Class, ONLY: NodeData_GetNodeCoord
@@ -84,7 +81,7 @@ INTEGER(I4B), PARAMETER :: MaxNodesInElement = TypeMeshOpt%maxNNE
 INTEGER(I4B), PARAMETER :: MAX_VTK_NODES = 1331
 
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: modName = "AbstractMesh_Classs@GetMethods.F90"
+CHARACTER(*), PARAMETER :: modName = "AbstractMesh_Class@GetMethods.F90"
 #endif
 
 CONTAINS
@@ -392,6 +389,7 @@ MODULE PROCEDURE obj_GetElemNum1
 #endif
 
   INTEGER(I4B) :: tsize
+  INTEGER(I4B), ALLOCATABLE :: tempAns(:)
   LOGICAL(LGT) :: islocal0
 
 #ifdef DEBUG_VER
@@ -400,11 +398,15 @@ MODULE PROCEDURE obj_GetElemNum1
 #endif
 
   tsize = obj%GetTotalElements()
-  ALLOCATE(ans(tsize))
+  ALLOCATE(tempAns(tsize))
   islocal0 = math%no
   IF (PRESENT(islocal)) islocal0 = islocal
 
-  CALL obj%GetElemNum_(ans=ans, tsize=tsize, islocal=islocal0)
+  CALL obj%GetElemNum_(ans=tempAns, tsize=tsize, islocal=islocal0)
+
+  ! tempAns has room for the inactive elements too, ans has only the active
+  ALLOCATE(ans(tsize))
+  ans(1:tsize) = tempAns(1:tsize)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
@@ -451,24 +453,28 @@ MODULE PROCEDURE obj_GetElemNum1_
   CHARACTER(*), PARAMETER :: myName = "obj_GetElemNum1_()"
 #endif
 
-  INTEGER(I4B) :: ii
+  INTEGER(I4B) :: ii, tElements
+  LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
                           '[START] ')
 #endif
 
-  tsize = obj%GetTotalElements()
-  IF (islocal) THEN
-    DO ii = 1, tsize
-      ans(ii) = Elemdata_localElemNum(obj%elementData(ii)%ptr)
-    END DO
+  tElements = obj%GetTotalElements()
+  tsize = 0
 
-  ELSE
-    DO ii = 1, tsize
-      ans(ii) = Elemdata_globalElemNum(obj%elementData(ii)%ptr)
-    END DO
-  END IF
+  elemloop: DO ii = 1, tElements
+    isok = obj%IsElementActive(globalElement=ii, islocal=math%yes)
+    IF (.NOT. isok) CYCLE elemloop
+
+    tsize = tsize + 1
+    IF (islocal) THEN
+      ans(tsize) = Elemdata_localElemNum(obj%elementData(ii)%ptr)
+    ELSE
+      ans(tsize) = Elemdata_globalElemNum(obj%elementData(ii)%ptr)
+    END IF
+  END DO elemloop
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
@@ -1023,8 +1029,6 @@ MODULE PROCEDURE obj_GetBoundaryNptrs
     IF (nodeType .NE. INTERNAL_NODE) THEN
       dummy = dummy + 1
       ans(dummy) = NodeData_GetGlobalNodeNum(obj%nodeData(ii)%ptr)
-      ! ans(dummy) = obj%nodeData(ii)%ptr%globalNodeNum
-
     END IF
   END DO
 
@@ -1144,7 +1148,6 @@ MODULE PROCEDURE obj_GetNodeMask
 
     tsize = SIZE(obj%nodeData)
     DO CONCURRENT(ii=1:tsize)
-      ! jj = obj%nodeData(ii)%ptr%globalNodeNum
       jj = NodeData_GetGlobalNodeNum(obj%nodeData(ii)%ptr)
       mask(jj) = math%yes
     END DO
@@ -1160,7 +1163,6 @@ MODULE PROCEDURE obj_GetNodeMask
 
   tsize = SIZE(obj%nodeData)
   DO CONCURRENT(ii=1:tsize)
-    ! jj = obj%nodeData(ii)%ptr%globalNodeNum
     jj = NodeData_GetGlobalNodeNum(obj%nodeData(ii)%ptr)
     kk = local_nptrs(jj)
     mask(kk) = math%yes
@@ -2306,7 +2308,6 @@ MODULE PROCEDURE obj_GetglobalNodeNumber2
   END IF
 #endif
 
-! ans = obj%nodeData(localNode)%ptr%globalNodeNum
   ans = NodeData_GetGlobalNodeNum(obj%nodeData(localNode)%ptr)
 
 #ifdef DEBUG_VER
@@ -2347,7 +2348,7 @@ END PROCEDURE obj_GetglobalElemNumber1
 MODULE PROCEDURE obj_GetglobalElemNumber2
 
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "obj_GetglobalNodeNumber2()"
+  CHARACTER(*), PARAMETER :: myName = "obj_GetglobalElemNumber2()"
   LOGICAL(LGT) :: problem
 #endif
 
@@ -2480,7 +2481,6 @@ MODULE PROCEDURE obj_GetNodeToElements1
   IF (.NOT. obj%isNodeToElementsInitiated) CALL obj%InitiateNodeToElements()
 
   ii = obj%GetLocalNodeNumber(globalNode, islocal=islocal)
-  ! ans = obj%nodeData(ii)%ptr%globalElements
 
   tsize = NodeData_GetTotalGlobalElements(obj%nodeData(ii)%ptr)
   ALLOCATE(ans(tsize))
@@ -3736,6 +3736,8 @@ MODULE PROCEDURE obj_GetParam
 
   IF (PRESENT(uid)) uid = obj%uid
 
+  IF (PRESENT(xidim)) xidim = obj%xidim
+
   IF (PRESENT(tElements_topology_wise)) THEN
     tElements_topology_wise = obj%tElements_topology_wise
   END IF
@@ -3769,6 +3771,12 @@ MODULE PROCEDURE obj_GetParam
   IF (PRESENT(maxY)) maxY = obj%maxY
 
   IF (PRESENT(maxZ)) maxZ = obj%maxZ
+
+  IF (PRESENT(x)) x = obj%x
+
+  IF (PRESENT(y)) y = obj%y
+
+  IF (PRESENT(z)) z = obj%z
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
@@ -4492,7 +4500,7 @@ MODULE PROCEDURE obj_GetVtkUnstructuredGridData
   CHARACTER(*), PARAMETER :: myName = "obj_GetVtkUnstructuredGridData()"
   LOGICAL(LGT) :: isok
 #endif
-  INTEGER(I4B), ALLOCATABLE :: cellcon(:), vtkindx(:)
+  INTEGER(I4B), ALLOCATABLE :: cellcon(:), localcon(:), vtkindx(:)
   INTEGER(I4B) :: ii, jj, nrow, ncol, maxnne, nne, tsize, icell, &
     elemtype, nPoints, nCells
   INTEGER(INT8) :: vtktype
@@ -4514,6 +4522,7 @@ MODULE PROCEDURE obj_GetVtkUnstructuredGridData
 
   maxnne = obj%GetMaxNNE()
   CALL Reallocate(cellcon, maxnne)
+  CALL Reallocate(localcon, maxnne)
   CALL Reallocate(vtkindx, MAX(maxnne, MAX_VTK_NODES))
   CALL Reallocate(connectivity, maxnne * nCells)
   CALL Reallocate(offsets, nCells + 1)
@@ -4545,10 +4554,10 @@ MODULE PROCEDURE obj_GetVtkUnstructuredGridData
     CALL obj%GetConnectivity_(globalElement=ii, islocal=math%yes, &
                               ans=cellcon, tsize=jj)
     CALL obj%GetLocalNodeNumber_(globalNode=cellcon(1:jj), &
-                                 ans=cellcon(1:jj), islocal=math%no)
+                                 ans=localcon(1:jj), islocal=math%no)
 
     DO jj = 1, nne
-      connectivity(tsize + jj) = cellcon(vtkindx(jj)) - 1
+      connectivity(tsize + jj) = localcon(vtkindx(jj)) - 1
     END DO
 
     tsize = tsize + nne
@@ -4561,7 +4570,7 @@ MODULE PROCEDURE obj_GetVtkUnstructuredGridData
   offsets = offsets(1:icell + 1)
   types = types(1:icell)
 
-  DEALLOCATE(cellcon, vtkindx)
+  DEALLOCATE(cellcon, localcon, vtkindx)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &

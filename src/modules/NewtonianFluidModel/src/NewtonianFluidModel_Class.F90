@@ -58,6 +58,9 @@ CHARACTER(*), PARAMETER :: modName = "NewtonianFluidModel_CLASS"
 ! The viscosity does not depend on the stress or the strain rate.
 ! Its default value is 0.
 !
+! Use [[NewtonianFluidModel_:Initiate]] (or `ImportFromToml`) to set the
+! name and the viscosity and to initiate the model.
+!
 ! @todo
 ! The dynamic viscosity of a real fluid depends on the temperature.
 ! Add this to the class for non-isothermal flow.
@@ -72,6 +75,8 @@ CONTAINS
 
   ! CONSTRUCTOR:
   ! @ConstructorMethods
+  PROCEDURE, PUBLIC, PASS(obj) :: Initiate => obj_Initiate
+  !! Initiate the model with its name and dynamic viscosity
   PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => obj_Deallocate
   FINAL :: obj_FINAL
 
@@ -127,6 +132,42 @@ TYPE :: NewtonianFluidModelPointer_
 END TYPE NewtonianFluidModelPointer_
 
 !----------------------------------------------------------------------------
+!                                                 Initiate@ConstructorMethods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-12-21
+! summary: Initiate the Newtonian fluid model
+!
+! This routine sets the name and the dynamic viscosity of the model,
+! and marks the model as initiated. It deallocates `obj` first, so a
+! second call replaces the data.
+!
+! The default name is `"NewtonianFluidModel"`, a name that
+! [[MaterialFactory:FluidMechanicsModelFactory]] accepts.
+!
+! Changes:
+!   - 2026-12-21: New method. Before, the model could be initiated only
+!     with `SetIsInitiated` (#1257).
+!
+! Examples
+!
+! - [test 1](|classes|NewtonianFluidModel/examples/Initiate_test_1.F90)
+!
+! See also: [[NewtonianFluidModel_:Deallocate]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_Initiate(obj, dynamicViscosity, name)
+    CLASS(NewtonianFluidModel_), INTENT(INOUT) :: obj
+    !! the Newtonian fluid model
+    REAL(DFP), INTENT(IN) :: dynamicViscosity
+    !! dynamic viscosity of the fluid
+    CHARACTER(*), OPTIONAL, INTENT(IN) :: name
+    !! name of the model; default "NewtonianFluidModel"
+  END SUBROUTINE obj_Initiate
+END INTERFACE
+
+!----------------------------------------------------------------------------
 !                                               Deallocate@ConstructorMethods
 !----------------------------------------------------------------------------
 
@@ -177,14 +218,27 @@ END INTERFACE
 ! date: 2021-10-02
 ! summary: Initiate the Newtonian fluid model from an HDF5 file
 !
-! This routine is not finished yet.
-! It does not read any data from `hdf5`.
-! In debug builds it raises an error.
+! This routine reads the two datasets that
+! [[NewtonianFluidModel_:Export]] writes into the group `group`.
 !
-! @todo
-! Read the name and the dynamic viscosity from `group`, as
-! [[NewtonianFluidModel_:Export]] writes them.
-! @endtodo
+! 1. `name` holds the name of the model.
+! 2. `dynamicViscosity` holds the dynamic viscosity.
+!
+! It deallocates `obj` first, so the data of an initiated model is
+! replaced. Afterwards the model is initiated.
+!
+! In debug builds it checks that the file is open with read permission.
+! A group without the two datasets is a user error: a debug build raises
+! an error and returns, with `obj` not initiated. A release build does
+! not check it.
+!
+! Changes:
+!   - 2026-12-21: The routine reads the model. Before, it was a stub
+!     that read nothing (#1256).
+!
+! Examples
+!
+! - [test 1](|classes|NewtonianFluidModel/examples/Import_test_1.F90)
 !
 ! See also: [[NewtonianFluidModel_:Export]]
 
@@ -390,11 +444,15 @@ END INTERFACE
 ! This routine sets the dynamic viscosity of the model.
 ! If `dynamicViscosity` is absent, the model does not change.
 !
+! It does not initiate the model. Use [[NewtonianFluidModel_:Initiate]]
+! for that.
+!
 ! Examples
 !
 ! - [test 1](|classes|NewtonianFluidModel/examples/SetParam_test_1.F90)
 !
-! See also: [[NewtonianFluidModel_:GetParam]]
+! See also: [[NewtonianFluidModel_:GetParam]],
+! [[NewtonianFluidModel_:Initiate]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetParam(obj, dynamicViscosity)
@@ -415,6 +473,9 @@ END INTERFACE
 !
 ! This routine sets the dynamic viscosity to `DATA(1)`.
 ! It ignores the other entries of `DATA`.
+!
+! It does not initiate the model. Use [[NewtonianFluidModel_:Initiate]]
+! for that.
 !
 ! Examples
 !
@@ -439,13 +500,17 @@ END INTERFACE
 ! date: 2026-12-13
 ! summary: Copies the current model data into an array
 !
-! This routine writes the dynamic viscosity of the model into `DATA(1)`.
-! It does not change the model.
+! This routine writes the dynamic viscosity of the model into `DATA(1)`
+! and returns `tsize = 1`. It does not change the model.
 !
 ! @note
 ! The model has no data to recompute. This routine copies the data,
-! like [[NewtonianFluidModel_:GetData]], but it leaves `tsize` unset.
+! like [[NewtonianFluidModel_:GetData]].
 ! @endnote
+!
+! Changes:
+!   - 2026-12-21: `tsize` is set to 1. Before, it was left undefined
+!     (#1255).
 !
 ! Examples
 !
@@ -460,7 +525,7 @@ INTERFACE
     REAL(DFP), INTENT(INOUT) :: DATA(:)
     !! receives the dynamic viscosity in `DATA(1)`, SIZE(DATA) >= 1
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! not set by this routine
+    !! number of values written in `DATA`, always 1
   END SUBROUTINE obj_UpdateData
 END INTERFACE
 
@@ -472,12 +537,35 @@ END INTERFACE
 ! date:  2023-11-08
 ! summary: Reads the model from a toml table
 !
-! This routine is not finished. It does not read anything.
-! In a debug build, it raises an error.
+! This routine reads the model from `table`, which has these keys.
 !
-! @todo
-! Read the dynamic viscosity from `table`.
-! @endtodo
+! - `name` (optional): the name of the model. Default
+!   `"NewtonianFluidModel"`, a name that
+!   [[MaterialFactory:FluidMechanicsModelFactory]] accepts.
+! - `dynamicViscosity` (required): the dynamic viscosity.
+!
+! ```toml
+! [fluid.newtonianFluidModel]
+! name = "newtonianFluidModel"
+! dynamicViscosity = 1.0e-3
+! ```
+!
+! It deallocates `obj` first, so the data of an initiated model is
+! replaced. Afterwards the model is initiated.
+!
+! A table without `dynamicViscosity` is a user error: a debug build
+! raises an error and returns, with `obj` not initiated. A release build
+! does not check it; the dynamic viscosity is then 0.
+!
+! Changes:
+!   - 2026-12-21: The routine reads the model. Before, it was a stub
+!     that read nothing (#1256).
+!
+! Examples
+!
+! - [test 1](|classes|NewtonianFluidModel/examples/ImportFromToml_test_1.F90)
+!
+! See also: [[AbstractMaterialModel_:ImportFromToml2]]
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml1(obj, table)

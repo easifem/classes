@@ -2,8 +2,8 @@
 ! date: 2026-12-13
 ! summary: Set the showTime option
 !
-! With showTime true, a debug build prints the time of some domain
-! operations, for example InitiateKdtree. The domain is not changed.
+! SetShowTime stores an option for child classes. It does not change the
+! meshes of the domain.
 !
 ! The mesh very_small_quad4_mesh.h5 is the unit square with nine
 ! nodes.
@@ -32,7 +32,6 @@ CALL obj%Initiate(hdf5=meshfile, group="")
 ! Test 1: switch showTime on and off
 BLOCK
   CALL obj%SetShowTime(math%yes)
-  CALL obj%InitiateKdtree()
   CALL obj%SetShowTime(math%no)
   CALL OK(obj%IsInitiated(), "domain is not changed")
   CALL OK(obj%GetTotalNodes() .EQ. 9_I4B, "number of nodes")

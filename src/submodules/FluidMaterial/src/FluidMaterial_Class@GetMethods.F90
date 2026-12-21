@@ -27,23 +27,21 @@ CONTAINS
 MODULE PROCEDURE obj_GetFluidMaterialPointer
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_GetFluidMaterialPointer()"
-#endif
-
 LOGICAL(LGT) :: isok
 INTEGER(I4B) :: tsize
+#endif
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-tsize = SIZE(obj)
-
 #ifdef DEBUG_VER
+tsize = SIZE(obj)
 isok = materialNo .LE. tsize
 CALL AssertError1(isok, myName, &
-     'materialNo = '//Tostring(materialNo)//' is greater than total &
-     &materials = '//Tostring(tsize))
+                  'materialNo = '//Tostring(materialNo)// &
+                  ' is greater than total materials = '//Tostring(tsize))
 #endif
 
 ans => NULL()

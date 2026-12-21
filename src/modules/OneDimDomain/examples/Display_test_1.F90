@@ -65,6 +65,16 @@ BLOCK
           "Display: nodeCoord allocated")
 END BLOCK
 
+! Test 5: without a message
+BLOCK
+  INTEGER(I4B) :: unitNo
+  OPEN (NEWUNIT=unitNo, FILE=filename, STATUS="REPLACE", ACTION="WRITE")
+  CALL obj%Display(unitno=unitNo)
+  CLOSE (unitNo)
+  CALL OK(FindLine(filename, "isElemLengthUniform:") .GT. 0, &
+          "Display: without a message")
+END BLOCK
+
 CALL obj%DEALLOCATE()
 
 BLOCK

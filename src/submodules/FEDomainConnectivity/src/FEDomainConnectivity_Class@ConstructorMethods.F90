@@ -30,7 +30,7 @@ CONTAINS
 
 MODULE PROCEDURE obj_Deallocate1
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "obj_Deallocate()"
+  CHARACTER(*), PARAMETER :: myName = "obj_Deallocate1()"
 #endif
 
 #ifdef DEBUG_VER
@@ -38,14 +38,13 @@ MODULE PROCEDURE obj_Deallocate1
                           '[START] ')
 #endif
 
-  obj%isInitiated = .FALSE.
   obj%isFacetToCell = .FALSE.
   obj%isNodeToNode = .FALSE.
   obj%isCellToCell = .FALSE.
   IF (ALLOCATED(obj%nodeToNode)) DEALLOCATE(obj%nodeToNode)
   IF (ALLOCATED(obj%cellToCell)) DEALLOCATE(obj%cellToCell)
+  IF (ALLOCATED(obj%cellToCellExtraData)) DEALLOCATE(obj%cellToCellExtraData)
   IF (ALLOCATED(obj%facetToCell)) DEALLOCATE(obj%facetToCell)
-  IF (ALLOCATED(obj%elemToElem)) DEALLOCATE(obj%elemToElem)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
@@ -63,15 +62,6 @@ MODULE PROCEDURE obj_Deallocate2
 #endif
 #include "../../include/deallocate_vector.F90"
 
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
-                          '[START] ')
-#endif
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
-                          '[END] ')
-#endif
 END PROCEDURE obj_Deallocate2
 
 !----------------------------------------------------------------------------
@@ -85,15 +75,6 @@ MODULE PROCEDURE obj_Deallocate3
 
 #include "../../include/deallocate_vector_ptr.F90"
 
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
-                          '[START] ')
-#endif
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
-                          '[END] ')
-#endif
 END PROCEDURE obj_Deallocate3
 
 !----------------------------------------------------------------------------

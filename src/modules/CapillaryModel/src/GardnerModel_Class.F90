@@ -17,13 +17,13 @@
 !
 
 MODULE GardnerModel_Class
-USE BaseType, ONLY: math => TypeMathOpt
-USE BaseType, ONLY: FEVariable_
-USE GlobalData, ONLY: DFP, I4B, LGT
-USE tomlf, ONLY: toml_table
-USE TxtFile_Class, ONLY: TxtFile_
-USE ExceptionHandler_Class, ONLY: e
 USE AbstractCapillaryModel_Class, ONLY: AbstractCapillaryModel_
+USE BaseType, ONLY: math => TypeMathOpt
+USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
+USE tomlf, ONLY: toml_table
 IMPLICIT NONE
 
 PRIVATE
@@ -61,14 +61,14 @@ PUBLIC :: GardnerModelPointer_
 
 TYPE, EXTENDS(AbstractCapillaryModel_) :: GardnerModel_
 CONTAINS
+  PROCEDURE, PUBLIC, PASS(obj) :: SetParamNames => obj_SetParamNames
+  !! Sets the names of the parameters
   PROCEDURE, PUBLIC, PASS(obj) :: GetValue1 => obj_GetValue1
   !! Gets `sw` and `krw` for one suction
   PROCEDURE, PUBLIC, PASS(obj) :: GetValue2 => obj_GetValue2
   !! Gets `sw` and `krw` for a vector of suctions
   PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml1 => obj_ImportFromToml1
   !! Reads the model from a toml table
-  PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml2 => obj_ImportFromToml2
-  !! Reads the model from a toml file (not finished)
 END TYPE GardnerModel_
 
 !----------------------------------------------------------------------------
@@ -98,13 +98,21 @@ END TYPE GardnerModelPointer_
 ! `krw` of water for one value of suction.
 !
 ! The routine reads `pe`, `pg`, `smin` and `smax` from `params(1:4)`.
-! It does not use the parameters stored in `obj`.
+! It does not use the parameters stored in `obj`; `GetValue` without
+! `params` does, see [[AbstractCapillaryModel_:GetValue5]].
+! In a debug build, fewer than 4 values in `params` raise an error.
+!
+! Changes:
+!
+!   - 2026-12-20: Debug check of the size of `params` (#1263).
 !
 ! Examples
 !
 ! - [test 1](|classes|CapillaryModel/examples/GardnerGetValue_test_1.F90)
 ! - [test 1](|classes|CapillaryModel/examples/ImportFromToml_test_1.F90)
 !   with parameters read from toml
+! - [test 3](|classes|CapillaryModel/examples/GetValue_test_3.F90)
+!   stored parameters and too few parameters
 !
 ! See also: [[GardnerModel_Class:obj_GetValue2]]
 
@@ -138,16 +146,24 @@ END INTERFACE
 ! `krw` of water for a vector of suctions.
 !
 ! The routine reads `pe`, `pg`, `smin` and `smax` from `params(1:4)`.
-! It does not use the parameters stored in `obj`.
+! It does not use the parameters stored in `obj`; `GetValue` without
+! `params` does, see [[AbstractCapillaryModel_:GetValue6]].
+! In a debug build, fewer than 4 values in `params` raise an error.
 !
 ! @note
 ! `sw` and `krw` must have at least `SIZE(suction)` entries. The routine
 ! does not allocate them.
 ! @endnote
 !
+! Changes:
+!
+!   - 2026-12-20: Debug check of the size of `params` (#1263).
+!
 ! Examples
 !
 ! - [test 1](|classes|CapillaryModel/examples/GardnerGetValue_test_1.F90)
+! - [test 3](|classes|CapillaryModel/examples/GetValue_test_3.F90)
+!   stored parameters and too few parameters
 !
 ! See also: [[GardnerModel_Class:obj_GetValue1]]
 
@@ -171,6 +187,29 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
+!                                                       SetParamNames@Methods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-12-20
+! summary: Sets the names of the parameters
+!
+! Sets `paramNames(1:4)` to `pe`, `pg`, `smin` and `smax`, the order of
+! `params` in the Gardner model. `Initiate` and `ImportFromToml` call
+! it.
+!
+! Examples
+!
+! - [test 1](|classes|CapillaryModel/examples/Initiate_test_1.F90)
+
+INTERFACE
+  MODULE SUBROUTINE obj_SetParamNames(obj)
+    CLASS(GardnerModel_), INTENT(INOUT) :: obj
+    !! Gardner model
+  END SUBROUTINE obj_SetParamNames
+END INTERFACE
+
+!----------------------------------------------------------------------------
 !                                                             ImportFromToml
 !----------------------------------------------------------------------------
 
@@ -181,7 +220,8 @@ END INTERFACE
 ! Reads the four parameters of the Gardner model from a toml table.
 !
 ! 1. It deallocates `obj`.
-! 2. It sets `obj%name` to `"Gardner"` and `obj%totalParameters` to 4.
+! 2. It sets `obj%name` to `"Gardner"` and `obj%totalParameters` to 4,
+!    and calls `SetParamNames`.
 ! 3. It reads the keys `pe`, `pg`, `smin` and `smax` into `obj%params`.
 !
 ! A key that is missing gets the value 0. In a debug build, a missing
@@ -191,7 +231,8 @@ END INTERFACE
 !
 ! - [test 1](|classes|CapillaryModel/examples/ImportFromToml_test_1.F90)
 !
-! See also: [[GardnerModel_Class:obj_ImportFromToml2]]
+! See also: [[AbstractCapillaryModel_:ImportFromToml2]], which reads
+! the table from a toml file and calls this routine.
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml1(obj, table)
@@ -200,39 +241,6 @@ INTERFACE
     TYPE(toml_table), INTENT(INOUT) :: table
     !! toml table with the keys `pe`, `pg`, `smin` and `smax`
   END SUBROUTINE obj_ImportFromToml1
-END INTERFACE
-
-!----------------------------------------------------------------------------
-!                                                 ImportFromToml@TomlMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date:  2023-11-08
-! summary: Import the Gardner model from a toml file
-!
-! Reads the Gardner model from the table `tomlName` of a toml file.
-!
-! @note
-! This routine is not finished. It sets nothing and raises an error in
-! a debug build. Use `ImportFromToml` with a toml table instead.
-! @endnote
-!
-! See also: [[GardnerModel_Class:obj_ImportFromToml1]]
-
-INTERFACE
-  MODULE SUBROUTINE obj_ImportFromToml2( &
-    obj, tomlName, afile, filename, printToml)
-    CLASS(GardnerModel_), INTENT(INOUT) :: obj
-    !! Gardner model
-    CHARACTER(*), INTENT(IN) :: tomlName
-    !! name of the toml table that holds the model
-    TYPE(TxtFile_), OPTIONAL, INTENT(INOUT) :: afile
-    !! toml file that is already open
-    CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
-    !! name of the toml file
-    LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! if true, prints the toml table; not used yet
-  END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 
 END MODULE GardnerModel_Class

@@ -194,20 +194,36 @@ MODULE PROCEDURE obj_SetFEDOF
 CHARACTER(*), PARAMETER :: myName = "obj_SetFEDOF()"
 #endif
 
+TYPE(FEDOFPointer_), ALLOCATABLE :: rows(:), rowGeos(:), cols(:), colGeos(:)
+
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
+
+! The arguments can be the arrays of obj, so copy them before obj is
+! nullified. An absent column argument takes the row value (square
+! matrix).
+IF (PRESENT(rowFedofs)) CALL CopyFEDOFPointer(rowFedofs, rows)
+IF (PRESENT(rowGeoFedofs)) CALL CopyFEDOFPointer(rowGeoFedofs, rowGeos)
+
+IF (PRESENT(colFedofs)) THEN
+  CALL CopyFEDOFPointer(colFedofs, cols)
+ELSE IF (ALLOCATED(rows)) THEN
+  CALL CopyFEDOFPointer(rows, cols)
+END IF
+
+IF (PRESENT(colGeoFedofs)) THEN
+  CALL CopyFEDOFPointer(colGeoFedofs, colGeos)
+ELSE IF (ALLOCATED(rowGeos)) THEN
+  CALL CopyFEDOFPointer(rowGeos, colGeos)
+END IF
 
 CALL NullifyFEDOF(obj)
 
 ! rows
 IF (PRESENT(rowFedof)) obj%rowFedof => rowFedof
 IF (PRESENT(rowGeoFedof)) obj%rowGeoFedof => rowGeoFedof
-IF (PRESENT(rowFedofs)) CALL CopyFEDOFPointer(rowFedofs, obj%rowFedofs)
-IF (PRESENT(rowGeoFedofs)) THEN
-  CALL CopyFEDOFPointer(rowGeoFedofs, obj%rowGeoFedofs)
-END IF
 
 ! columns, the default is the row value (square matrix)
 IF (PRESENT(colFedof)) THEN
@@ -222,17 +238,11 @@ ELSE
   obj%colGeoFedof => obj%rowGeoFedof
 END IF
 
-IF (PRESENT(colFedofs)) THEN
-  CALL CopyFEDOFPointer(colFedofs, obj%colFedofs)
-ELSE IF (ALLOCATED(obj%rowFedofs)) THEN
-  CALL CopyFEDOFPointer(obj%rowFedofs, obj%colFedofs)
-END IF
-
-IF (PRESENT(colGeoFedofs)) THEN
-  CALL CopyFEDOFPointer(colGeoFedofs, obj%colGeoFedofs)
-ELSE IF (ALLOCATED(obj%rowGeoFedofs)) THEN
-  CALL CopyFEDOFPointer(obj%rowGeoFedofs, obj%colGeoFedofs)
-END IF
+! an unallocated local array leaves the component unallocated
+CALL MOVE_ALLOC(FROM=rows, TO=obj%rowFedofs)
+CALL MOVE_ALLOC(FROM=rowGeos, TO=obj%rowGeoFedofs)
+CALL MOVE_ALLOC(FROM=cols, TO=obj%colFedofs)
+CALL MOVE_ALLOC(FROM=colGeos, TO=obj%colGeoFedofs)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -495,6 +505,11 @@ elemLoop: DO iel = 1, tElements
                                     ans=xij, nrow=xij_nrow, ncol=xij_ncol, &
                                     order=cellOrder, ipType=ipType)
 
+#ifdef DEBUG_VER
+  CALL AssertError3(xij_ncol, SIZE(xij, 2), myName, &
+                    "a=total VTK points of the cell, b=SIZE(xij, 2),")
+#endif
+
   CALL QuadraturePoint_Initiate(obj=quad, points=xij(1:4, 1:xij_ncol))
 
   CALL feptr%GetLocalElemShapeData(elemsd=elemsd, quad=quad)
@@ -507,6 +522,16 @@ elemLoop: DO iel = 1, tElements
   CALL rowFedof%GetConnectivity_(ans=rowFecon, &
                                  tsize=rowFecon_size, opt="A", &
                                  globalElement=iel, islocal=math%yes)
+
+! the rows must be the VTK points and the columns the shape functions
+#ifdef DEBUG_VER
+  CALL AssertError2(elemsd%nips, rowFecon_size, myName, &
+                    "a=total VTK points of the cell, "// &
+                    "b=total dofs of the cell in rowFedof,")
+  CALL AssertError2(elemsd%nns, colFecon_size, myName, &
+                    "a=total shape functions of the cell, "// &
+                    "b=total dofs of the cell in colFedof,")
+#endif
 
   VALUE(1:rowFecon_size, 1:colFecon_size) = &
     TRANSPOSE(elemsd%N(1:elemsd%nns, 1:elemsd%nips))

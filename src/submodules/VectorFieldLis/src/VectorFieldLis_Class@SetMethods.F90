@@ -179,6 +179,11 @@ areal = Input(option=scale, default=math%one)
 
 tsize = (iend - istart) / stride + 1
 
+#ifdef DEBUG_VER
+CALL AssertError2((iend_value - istart_value) / stride_value + 1, tsize, &
+                  myName, "a=size of the range of VALUE, b=tsize")
+#endif
+
 CALL lis_vector_set_values8(code, istart, stride, tsize, VALUE, obj%lis_ptr, &
                             areal, istart_value, stride_value, ierr)
 
@@ -243,7 +248,7 @@ MODULE PROCEDURE obj_SetMultiple5
 CHARACTER(*), PARAMETER :: myName = "obj_SetMultiple5()"
 LOGICAL(LGT) :: isok
 #endif
-INTEGER(I4B) :: ierr, code, tsize, tsize2, iend_value2
+INTEGER(I4B) :: ierr, code, tsize, iend_value2
 LOGICAL(LGT) :: isLis, isNative, isAdd
 REAL(DFP) :: areal
 REAL(DFP), POINTER :: realvec(:)
@@ -257,6 +262,11 @@ isAdd = Input(option=addContribution, default=math%no)
 areal = Input(option=scale, default=math%one)
 tsize = (iend - istart) / stride + 1
 iend_value2 = istart_value + (tsize - 1) * stride_value
+
+#ifdef DEBUG_VER
+CALL AssertError2((iend_value - istart_value) / stride_value + 1, tsize, &
+                  myName, "a=size of the range of VALUE, b=tsize")
+#endif
 
 isNative = VALUE%engine%INDEX("NATIVE") .EQ. math%one_i
 isLis = VALUE%engine%INDEX("LIS") .EQ. math%one_i
@@ -314,7 +324,7 @@ ELSE
                   expandFactor=math%two_i)
   CALL VALUE%GetMultiple(istart=istart_value, iend=iend_value2, &
                          stride=stride_value, VALUE=obj%tempVec, &
-                         tsize=tsize2)
+                         tsize=tsize)
 
   CALL lis_vector_set_values8(code, istart, stride, tsize, obj%tempVec, &
                               obj%lis_ptr, areal, 1_I4B, 1_I4B, ierr)
@@ -390,36 +400,36 @@ MODULE PROCEDURE obj_Set13
 CHARACTER(*), PARAMETER :: myName = "obj_Set13()"
 #endif
 
-INTEGER(I4B) :: ierr
-REAL(DFP), POINTER :: realvec(:)
+INTEGER(I4B) :: tsize
+
+#ifdef DEBUG_VER
+LOGICAL(LGT) :: isok
+#endif
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-SELECT TYPE (VALUE)
-
-TYPE IS (VectorField_)
-  ! copy all values of the native field into the LIS vector
-  realvec => VALUE%GetPointer()
-  CALL obj%SetMultiple(istart=1, iend=obj%SIZE(), stride=1, &
-                       VALUE=realvec)
-  realvec => NULL()
-
-TYPE is (VectorFieldLis_)
-  CALL lis_vector_copy(VALUE%lis_ptr, obj%lis_ptr, ierr)
-
 #ifdef DEBUG_VER
-  CALL CHKERR(ierr)
+isok = obj%IsInitiated()
+CALL AssertError1(isok, myName, "VectorFieldLis_::obj not initiated")
+
+isok = VALUE%IsInitiated()
+CALL AssertError1(isok, myName, "VectorField_::VALUE not initiated")
 #endif
 
-CLASS DEFAULT
+tsize = obj%SIZE()
+
 #ifdef DEBUG_VER
-  CALL AssertError1(math%no, myName, &
-                    "Unknown type for VectorField_::value")
+CALL AssertError2(tsize, VALUE%SIZE(), myName, &
+                  "a=obj%SIZE(), b=VALUE%SIZE()")
 #endif
-END SELECT
+
+! SetMultiple works between engines (native, LIS, ...)
+CALL obj%SetMultiple(istart=1_I4B, iend=tsize, stride=1_I4B, VALUE=VALUE, &
+                     istart_value=1_I4B, iend_value=tsize, &
+                     stride_value=1_I4B)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

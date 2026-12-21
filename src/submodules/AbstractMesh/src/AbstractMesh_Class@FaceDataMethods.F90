@@ -18,10 +18,6 @@
 SUBMODULE(AbstractMesh_Class) FaceDataMethods
 USE BaseType, ONLY: TypeRefelemOpt
 USE BaseType, ONLY: math => TypeMathOpt
-USE FaceData_Class, ONLY: FaceData_
-USE FaceData_Class, ONLY: FaceData_Pointer
-USE FaceData_Class, ONLY: Initiate
-USE FaceDataBinaryTree_Class, ONLY: FaceDataBinaryTree_
 USE GlobalData, ONLY: INT8
 USE ReallocateUtility, ONLY: Reallocate
 USE ReferenceElement_Method, ONLY: RefElemGetGeoParam
@@ -43,7 +39,7 @@ CONTAINS
 
 MODULE PROCEDURE obj_InitiateFaceConnectivity
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_IntiiateFaceConnectivity()"
+CHARACTER(*), PARAMETER :: myName = "obj_InitiateFaceConnectivity()"
 #endif
 
 #ifdef DEBUG_VER
@@ -190,8 +186,13 @@ SUBROUTINE InitiateFaceConnectivity2D(obj)
 END SUBROUTINE InitiateFaceConnectivity2D
 
 !----------------------------------------------------------------------------
-!
+!                                               InitiateFaceConnectivity3D
 !----------------------------------------------------------------------------
+
+! The faces are found with buckets, as in InitiateFaceConnectivity2D. The
+! key of a bucket is the first node of the sorted face. Two faces are the
+! same if the other three sorted nodes are equal too, see faceNodes. The
+! last one is zero for a triangle face.
 
 SUBROUTINE InitiateFaceConnectivity3D(obj)
   CLASS(AbstractMesh_), INTENT(INOUT) :: obj
@@ -202,12 +203,11 @@ SUBROUTINE InitiateFaceConnectivity3D(obj)
 #endif
   INTEGER(I4B) :: tElements, iel, elemType, tFaces, &
     localFaces(4_I4B, TypeRefelemOpt%maxFaces), face0(4), sorted_face(4), &
-    tNodes, tsize1, tsize2, iface, faceElemType(TypeRefelemOpt%maxFaces), &
-    tFaceNodes(TypeRefelemOpt%maxFaces), aint, faceOrient(3_I4B)
+    tNodes, iface, faceElemType(TypeRefelemOpt%maxFaces), aint, &
+    faceOrient(3_I4B), faceId, totalFaces
+  INTEGER(I4B), ALLOCATABLE :: head(:), nextFace(:), faceNodes(:, :)
+  !! buckets of faces, see the comment above
   LOGICAL(LGT) :: isok
-  TYPE(FaceDataBinaryTree_) :: faceTree
-  TYPE(FaceData_) :: faceValue
-  TYPE(FaceData_), POINTER :: facePtr
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
@@ -230,7 +230,11 @@ SUBROUTINE InitiateFaceConnectivity3D(obj)
 
   tElements = obj%GetTotalElements()
 
-  CALL faceTree%Initiate()
+  ! every face of every element is a new face in the worst case
+  CALL Reallocate(head, obj%maxNptrs)
+  CALL Reallocate(nextFace, tElements * TypeRefelemOpt%maxFaces)
+  CALL Reallocate(faceNodes, 3_I4B, tElements * TypeRefelemOpt%maxFaces)
+  totalFaces = 0
 
   obj%isFaceConnectivityInitiated = .TRUE.
 
@@ -243,20 +247,26 @@ SUBROUTINE InitiateFaceConnectivity3D(obj)
 
     CALL RefElemGetGeoParam(elemType=elemType, tFaces=tFaces, tNodes=tNodes, &
                             faceCon=localFaces, faceOpt=1_I4B, &
-                            faceElemType=faceElemType, &
-                            tFaceNodes=tFaceNodes, order=1_I4B)
+                            faceElemType=faceElemType, order=1_I4B)
 
     CALL Reallocate(obj%elementData(iel)%ptr%globalFaces, tFaces)
     CALL Reallocate(obj%elementData(iel)%ptr%faceOrient, 3_I4B, tFaces)
 
     DO iface = 1, tFaces
 
-      aint = tFaceNodes(iface)
+      ! number of vertices; tFaceNodes of RefElemGetGeoParam also counts the
+      ! other nodes of a face of higher order
+      isok = IsQuadrangle(faceElemType(iface))
+      aint = 3
+      IF (isok) aint = 4
 
       face0(1:aint) = &
         obj%elementData(iel)%ptr%globalNodes(localFaces(1:aint, iface))
 
-      isok = IsQuadrangle(faceElemType(iface))
+      ! a triangle face sets only three nodes and two orientation entries
+      sorted_face(4) = 0
+      faceOrient(3) = 0
+
       IF (isok) THEN
         CALL FaceShapeMetaData_Quadrangle(face=face0(1:aint), &
                                           sorted_face=sorted_face(1:aint), &
@@ -267,31 +277,36 @@ SUBROUTINE InitiateFaceConnectivity3D(obj)
                                         faceOrient=faceOrient)
       END IF
 
-      facePtr => FaceData_Pointer(sorted_face)
-
-      tsize1 = faceTree%SIZE()
-      CALL faceTree%Insert(facePtr)
-      tsize2 = faceTree%SIZE()
-
       obj%elementData(iel)%ptr%faceOrient(:, iface) = &
         INT(faceOrient, KIND=INT8)
-      obj%tFaces = tsize2
 
-      IF (tsize1 .NE. tsize2) THEN
-        obj%elementData(iel)%ptr%globalFaces(iface) = tsize2
-        facePtr%id = tsize2
-      ELSE
-        CALL Initiate(faceValue, sorted_face)
-        facePtr => faceTree%GetValuePointer(faceValue)
-        obj%elementData(iel)%ptr%globalFaces(iface) = facePtr%id
+      ! search the bucket of the first node
+      faceId = head(sorted_face(1))
+      bucketloop: DO
+        IF (faceId .EQ. 0) EXIT bucketloop
+        isok = ALL(faceNodes(1:3, faceId) .EQ. sorted_face(2:4))
+        IF (isok) EXIT bucketloop
+        faceId = nextFace(faceId)
+      END DO bucketloop
+
+      ! new face
+      IF (faceId .EQ. 0) THEN
+        totalFaces = totalFaces + 1
+        faceId = totalFaces
+        faceNodes(1:3, faceId) = sorted_face(2:4)
+        nextFace(faceId) = head(sorted_face(1))
+        head(sorted_face(1)) = faceId
       END IF
+
+      obj%elementData(iel)%ptr%globalFaces(iface) = faceId
 
     END DO
 
   END DO loop1
 
-  CALL faceTree%DEALLOCATE()
-  facePtr => NULL()
+  obj%tFaces = totalFaces
+
+  DEALLOCATE (head, nextFace, faceNodes)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &

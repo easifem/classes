@@ -20,8 +20,6 @@
 ! summary: This submodule contains methods for domain object
 
 SUBMODULE(AbstractDomain_Class) ConstructorMethods
-USE ReallocateUtility, ONLY: Reallocate
-USE Kdtree2_Module, ONLY: Kdtree2_Destroy
 USE BaseType, ONLY: math => TypeMathOpt
 IMPLICIT NONE
 
@@ -87,41 +85,12 @@ MODULE PROCEDURE obj_Deallocate
   obj%tEntitiesForNodes = 0
   obj%tEntitiesForElements = 0
   obj%tEntities(0:3) = 0
-  IF (ALLOCATED(obj%nodeCoord)) DEALLOCATE(obj%nodeCoord)
-  CALL obj%DeallocateKdtree()
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
                           '[END] ')
 #endif
 END PROCEDURE obj_Deallocate
-
-!----------------------------------------------------------------------------
-!                                                           DeallocateKdtree
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE obj_DeallocateKdtree
-#ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "obj_DeallocateKdtree()"
-#endif
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
-                          '[START] ')
-#endif
-
-  IF (ASSOCIATED(obj%kdtree)) THEN
-    CALL Kdtree2_Destroy(obj%kdtree)
-    obj%kdtree => NULL()
-  END IF
-
-  IF (ALLOCATED(obj%kdresult)) DEALLOCATE(obj%kdresult)
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
-                          '[END] ')
-#endif
-END PROCEDURE obj_DeallocateKdtree
 
 !----------------------------------------------------------------------------
 !

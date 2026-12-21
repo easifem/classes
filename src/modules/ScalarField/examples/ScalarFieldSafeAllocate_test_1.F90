@@ -11,8 +11,7 @@
 !
 ! - an unallocated vector gets size newsize,
 ! - a large enough vector is not changed, its pointers stay,
-! - a too small vector is deallocated and allocated again with newsize,
-!   and the field it pointed to is deallocated,
+! - a too small vector grows to newsize, and its pointers stay,
 ! - ScalarFieldDeallocate deallocates the fields and the vector,
 ! - ScalarFieldDeallocate does nothing on an unallocated vector.
 
@@ -62,12 +61,13 @@ BLOCK
   CALL OK(u%IsInitiated(), "SafeAllocate: u still initiated")
 END BLOCK
 
-! Test 3: too small vector is allocated again
+! Test 3: too small vector grows and keeps its pointers
 BLOCK
   CALL ScalarFieldSafeAllocate(obj=vec, newsize=3)
   CALL OK(SIZE(vec) .EQ. 3, "SafeAllocate: size 3")
-  CALL OK(.NOT. ASSOCIATED(vec(1)%ptr), "SafeAllocate: new pointers")
-  CALL OK(.NOT. u%IsInitiated(), "SafeAllocate: u deallocated")
+  CALL OK(ASSOCIATED(vec(1)%ptr, u), "SafeAllocate grow: pointer kept")
+  CALL OK(.NOT. ASSOCIATED(vec(3)%ptr), "SafeAllocate grow: new pointer")
+  CALL OK(u%IsInitiated(), "SafeAllocate grow: u still initiated")
 END BLOCK
 
 ! Test 4: ScalarFieldDeallocate

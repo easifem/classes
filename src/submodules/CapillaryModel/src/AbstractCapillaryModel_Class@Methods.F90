@@ -19,10 +19,16 @@
 SUBMODULE(AbstractCapillaryModel_Class) Methods
 USE Display_Method, ONLY: Display
 USE Display_Method, ONLY: ToString
+USE FEVariable_Method, ONLY: FEVariable_Copy => Copy
+USE GlobalData, ONLY: CHAR_LF
+USE InputUtility, ONLY: Input
+USE tomlf, ONLY: toml_get => get_value
+USE tomlf, ONLY: toml_serialize
+USE TomlUtility, ONLY: GetValue
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: modName="AbstractCapillaryModel_Class@Methods.F90"
+CHARACTER(*), PARAMETER :: modName = "AbstractCapillaryModel_Class"
 #endif
 
 CONTAINS
@@ -34,6 +40,7 @@ CONTAINS
 MODULE PROCEDURE obj_Initiate
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_Initiate()"
+LOGICAL(LGT) :: isok
 #endif
 
 #ifdef DEBUG_VER
@@ -41,16 +48,43 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+CALL obj%DEALLOCATE()
+
 #ifdef DEBUG_VER
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
+isok = (totalParameters .GE. 0) .AND. &
+       (totalParameters .LE. SIZE(params)) .AND. &
+       (totalParameters .LE. MAX_CAPILLARY_PARAMETERS)
+IF (.NOT. isok) THEN
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+                    '[ARG ERROR] :: totalParameters = '// &
+                    ToString(totalParameters)//' must be in [0, '// &
+                    ToString(MIN(SIZE(params), MAX_CAPILLARY_PARAMETERS)) &
+                    //'], SIZE(params) = '//ToString(SIZE(params)))
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+  RETURN
+END IF
 #endif
+
+obj%name = modelName
+obj%totalParameters = totalParameters
+obj%params(1:totalParameters) = params(1:totalParameters)
+CALL obj%SetParamNames()
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_Initiate
+
+!----------------------------------------------------------------------------
+!                                                               SetParamNames
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_SetParamNames
+! the abstract model has no parameter names
+obj%paramNames(1:obj%totalParameters) = ""
+END PROCEDURE obj_SetParamNames
 
 !----------------------------------------------------------------------------
 !                                                                 Deallocate
@@ -161,56 +195,6 @@ END PROCEDURE obj_GetParameters
 !                                                                   GetValue
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE obj_GetValue1
-#ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_GetValue1()"
-#endif
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ')
-#endif
-
-#ifdef DEBUG_VER
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
-#endif
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
-#endif
-END PROCEDURE obj_GetValue1
-
-!----------------------------------------------------------------------------
-!                                                                   GetValue
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE obj_GetValue2
-#ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_GetValue2()"
-#endif
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ')
-#endif
-
-#ifdef DEBUG_VER
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
-#endif
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
-#endif
-END PROCEDURE obj_GetValue2
-
-!----------------------------------------------------------------------------
-!                                                                   GetValue
-!----------------------------------------------------------------------------
-
 MODULE PROCEDURE obj_GetValue3
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_GetValue3()"
@@ -221,14 +205,14 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+! sw and krw get the fields of suction. Copy reallocates val only if
+! its capacity is smaller than suction%len.
+CALL FEVariable_Copy(sw, suction)
+CALL FEVariable_Copy(krw, suction)
+
 CALL obj%GetValue(params=params, suction=suction%val(1:suction%len), &
-                  isSuction=isSuction, sw=sw%val, krw=krw%val)
-sw%tshape = suction%tshape
-krw%tshape = suction%tshape
-sw%s(1:suction%tshape) = suction%s(1:suction%tshape)
-krw%s(1:krw%tshape) = suction%s(1:suction%tshape)
-sw%len = suction%len
-krw%len = suction%len
+                  isSuction=isSuction, sw=sw%val(1:sw%len), &
+                  krw=krw%val(1:krw%len))
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -250,7 +234,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-CALL obj%GetValue(params=params%val, suction=suction, &
+CALL obj%GetValue(params=params%val(1:params%len), suction=suction, &
                   isSuction=isSuction, sw=sw, krw=krw)
 
 #ifdef DEBUG_VER
@@ -260,12 +244,12 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_GetValue4
 
 !----------------------------------------------------------------------------
-!                                                             ImportFromToml
+!                                                                   GetValue
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE obj_ImportFromToml1
+MODULE PROCEDURE obj_GetValue5
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_ImportFromToml1()"
+CHARACTER(*), PARAMETER :: myName = "obj_GetValue5()"
 #endif
 
 #ifdef DEBUG_VER
@@ -273,16 +257,60 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-#ifdef DEBUG_VER
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
-#endif
+CALL obj%GetValue(params=obj%params(1:obj%totalParameters), &
+                  suction=suction, isSuction=isSuction, sw=sw, krw=krw)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
-END PROCEDURE obj_ImportFromToml1
+END PROCEDURE obj_GetValue5
+
+!----------------------------------------------------------------------------
+!                                                                   GetValue
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetValue6
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetValue6()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+CALL obj%GetValue(params=obj%params(1:obj%totalParameters), &
+                  suction=suction, isSuction=isSuction, sw=sw, krw=krw)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_GetValue6
+
+!----------------------------------------------------------------------------
+!                                                                   GetValue
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetValue7
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetValue7()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+CALL obj%GetValue(params=obj%params(1:obj%totalParameters), &
+                  suction=suction, isSuction=isSuction, sw=sw, krw=krw)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_GetValue7
 
 !----------------------------------------------------------------------------
 !                                                             ImportFromToml
@@ -293,15 +321,41 @@ MODULE PROCEDURE obj_ImportFromToml2
 CHARACTER(*), PARAMETER :: myName = "obj_ImportFromToml2()"
 #endif
 
+TYPE(toml_table), ALLOCATABLE :: table
+TYPE(toml_table), POINTER :: node
+INTEGER(I4B) :: origin, stat
+
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+CALL GetValue(table=table, afile=afile, filename=filename)
+
+node => NULL()
+CALL toml_get(table, tomlName, node, origin=origin, requested=math%no, &
+              stat=stat)
+
 #ifdef DEBUG_VER
-CALL e%RaiseError(modName//'::'//myName//' - '// &
-                  '[WIP ERROR] :: This routine is under development')
+IF (.NOT. ASSOCIATED(node)) THEN
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+                    '[CONFIG ERROR] :: cannot find the table ['// &
+                    tomlName//'] in the toml file')
+  DEALLOCATE (table)
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+  RETURN
+END IF
 #endif
+
+IF (Input(default=math%no, option=printToml)) THEN
+  CALL Display(toml_serialize(node), "toml config = "//CHAR_LF)
+END IF
+
+CALL obj%ImportFromToml(table=node)
+
+NULLIFY (node)
+DEALLOCATE (table)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

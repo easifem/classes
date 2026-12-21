@@ -20,11 +20,15 @@
 
 SUBMODULE(MatrixFieldLis_Class) MatVecMethods
 USE BaseType, ONLY: math => TypeMathOpt
-USE GlobalData, ONLY: INT64
 USE InputUtility, ONLY: Input
 IMPLICIT NONE
 
 #include "lisf.h"
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = &
+                           "MatrixFieldLis_Class@MatVecMethods.F90"
+#endif
 
 CONTAINS
 

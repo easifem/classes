@@ -23,7 +23,6 @@ USE BoundingBox_Method, ONLY: BoundingBox_Display => Display
 USE Display_Method, ONLY: Display
 USE Display_Method, ONLY: ToString
 USE IntVector_Method, ONLY: Intvector_Display => Display
-USE IntVector_Method, ONLY: ASSIGNMENT(=)
 USE IntVector_Method, ONLY: isAllocated
 IMPLICIT NONE
 
@@ -64,54 +63,6 @@ CALL Display(obj%ms(1), "isSelectionByMeshID : ", unitNo=unitNo)
 CALL Display(obj%ms(2), "isSelectionByElemNum : ", unitNo=unitNo)
 CALL Display(obj%ms(3), "isSelectionByNodeNum : ", unitNo=unitNo)
 CALL Display(obj%ms(4), "isSelectionByBox : ", unitNo=unitNo)
-
-bool1 = IsAllocated(obj%pointMeshID)
-CALL Display(bool1, "pointMeshID ALLOCATED :", unitNo=unitNo)
-
-bool1 = IsAllocated(obj%curveMeshID)
-CALL Display(bool1, "curveMeshID ALLOCATED :", unitNo=unitNo)
-
-bool1 = IsAllocated(obj%surfaceMeshID)
-CALL Display(bool1, "surfaceMeshID ALLOCATED :", unitNo=unitNo)
-
-bool1 = IsAllocated(obj%volumeMeshID)
-CALL Display(bool1, "volumeMeshID ALLOCATED :", unitNo=unitNo)
-
-bool1 = IsAllocated(obj%pointElemNum)
-CALL Display(bool1, "pointElemNum ALLOCATED :", unitNo=unitNo)
-
-bool1 = IsAllocated(obj%curveElemNum)
-CALL Display(bool1, "curveElemNum ALLOCATED :", unitNo=unitNo)
-
-bool1 = IsAllocated(obj%surfaceElemNum)
-CALL Display(bool1, "surfaceElemNum ALLOCATED :", unitNo=unitNo)
-
-bool1 = IsAllocated(obj%volumeElemNum)
-CALL Display(bool1, "volumeElemNum ALLOCATED :", unitNo=unitNo)
-
-bool1 = IsAllocated(obj%pointNodeNum)
-CALL Display(bool1, "pointNodeNum ALLOCATED :", unitNo=unitNo)
-
-bool1 = IsAllocated(obj%curveNodeNum)
-CALL Display(bool1, "curveNodeNum ALLOCATED :", unitNo=unitNo)
-
-bool1 = IsAllocated(obj%surfaceNodeNum)
-CALL Display(bool1, "surfaceNodeNum ALLOCATED :", unitNo=unitNo)
-
-bool1 = IsAllocated(obj%volumeNodeNum)
-CALL Display(bool1, "volumeNodeNum ALLOCATED :", unitNo=unitNo)
-
-bool1 = ALLOCATED(obj%pointBox)
-CALL Display(bool1, "pointBox ALLOCATED :", unitNo=unitNo)
-
-bool1 = ALLOCATED(obj%curveBox)
-CALL Display(bool1, "curveBox ALLOCATED :", unitNo=unitNo)
-
-bool1 = ALLOCATED(obj%surfaceBox)
-CALL Display(bool1, "surfaceBox ALLOCATED :", unitNo=unitNo)
-
-bool1 = ALLOCATED(obj%volumeBox)
-CALL Display(bool1, "volumeBox ALLOCATED :", unitNo=unitNo)
 
 bool1 = IsAllocated(obj%pointMeshID)
 CALL Display(bool1, "pointMeshID ALLOCATED :", unitNo=unitNo)
@@ -188,6 +139,12 @@ CALL Display(bool1, "volumeNodeNum ALLOCATED :", unitNo=unitNo)
 IF (bool1) THEN
   CALL Intvector_Display(obj%volumeNodeNum, "VolumeNodeNum : ", &
                          unitNo=unitNo)
+END IF
+
+bool1 = IsAllocated(obj%nodeNum)
+CALL Display(bool1, "nodeNum ALLOCATED :", unitNo=unitNo)
+IF (bool1) THEN
+  CALL Intvector_Display(obj%nodeNum, "NodeNum : ", unitNo=unitNo)
 END IF
 
 bool1 = ALLOCATED(obj%pointBox)

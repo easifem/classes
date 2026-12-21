@@ -88,8 +88,7 @@ elemloop: DO iel = 1, telements
   isok = .NOT. obj%isElementActive(globalElement=iel, islocal=.TRUE.)
   IF (isok) CYCLE elemloop
   CALL GetFacetDataFromElemData(elementData=obj%elementData(iel)%ptr, &
-                                facetData=obj%facetData, masks=masks, &
-                                nsd=obj%nsd)
+                                facetData=obj%facetData, masks=masks)
 END DO elemloop
 
 IF (ALLOCATED(masks)) DEALLOCATE (masks)
