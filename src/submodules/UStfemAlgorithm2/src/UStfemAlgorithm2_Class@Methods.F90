@@ -66,6 +66,9 @@ CASE DEFAULT
   CALL InitiateUStfem_mt(obj=obj, facetElemsd=facetElemsd)
 END SELECT
 
+CALL GetQPCoeffs(obj=obj, elemsd=elemsd, facetElemsd=facetElemsd)
+CALL obj%SetTestQP(elemsd=elemsd)
+
 CALL obj%MakeZeros()
 
 #ifdef DEBUG_VER
@@ -73,6 +76,33 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_Initiate
+
+!----------------------------------------------------------------------------
+!                                                                 GetQPCoeffs
+!----------------------------------------------------------------------------
+
+! disQP and velQP at the time quadrature points. The unknowns sol are
+! the nodal displacements: u(t_q) = T_q . sol. The velocity is the
+! projection used for vel: v(t_q) = T_q . kt_inv (mt sol - Tn u0).
+SUBROUTINE GetQPCoeffs(obj, elemsd, facetElemsd)
+  TYPE(UStfemAlgorithm2_), INTENT(INOUT) :: obj
+  TYPE(ElemShapeData_), INTENT(IN) :: elemsd, facetElemsd
+
+  REAL(DFP) :: temp(obj%nrow), ktInvMt(obj%nrow, obj%nrow)
+  INTEGER(I4B) :: nnt, ii
+
+  nnt = obj%nrow
+  temp = MATMUL(obj%kt_inv, facetElemsd%N(1:nnt, 1))
+  ktInvMt = MATMUL(obj%kt_inv, obj%mt)
+
+  obj%disQP = math%zero
+  obj%velQP = math%zero
+  DO ii = 1, obj%nips
+    obj%disQP(4:nnt + 3, ii) = elemsd%N(1:nnt, ii)
+    obj%velQP(1, ii) = -DOT_PRODUCT(elemsd%N(1:nnt, ii), temp)
+    obj%velQP(4:nnt + 3, ii) = MATMUL(elemsd%N(1:nnt, ii), ktInvMt)
+  END DO
+END SUBROUTINE GetQPCoeffs
 
 !----------------------------------------------------------------------------
 !                                                          InitiateUStfem_It

@@ -118,6 +118,14 @@ CALL GetScaledCoeffs(obj=obj, facetElemsd=facetElemsd)
 
 CALL GetUpdateCoeffs(obj=obj, facetElemsd=facetElemsd)
 
+! u(t_q) = at(q) u0 + bt(:, q) . sol, v(t_q) = T_q . sol
+obj%disQP = math%zero
+obj%disQP(1, 1:nips) = obj%at(1:nips)
+obj%disQP(4:nnt + 3, 1:nips) = obj%bt(1:nnt, 1:nips)
+obj%velQP = math%zero
+obj%velQP(4:nnt + 3, 1:nips) = elemsd%N(1:nnt, 1:nips)
+CALL obj%SetTestQP(elemsd=elemsd)
+
 CALL obj%MakeZeros()
 
 #ifdef DEBUG_VER
