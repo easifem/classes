@@ -16,21 +16,18 @@
 !
 
 SUBMODULE(PorousMaterial_Class) TomlMethods
-USE MeshSelection_Class, ONLY: MeshSelectionReallocate
-USE Display_Method, ONLY: ToString
-USE Display_Method, ONLY: Display
-USE MaterialFactory, ONLY: PoroMechanicsModelFactory
-USE MaterialFactory, ONLY: PorousMaterialFactory
-USE CapillaryFactory, ONLY: CapillaryModelFactory
-USE TomlUtility, ONLY: GetValue
-USE tomlf, ONLY: toml_get => get_value
 USE AbstractMaterial_Class, ONLY: AbstractMaterialImportFromToml
-USE StringUtility, ONLY: StringDeallocate => DEALLOCATE
 USE BaseType, ONLY: math => TypeMathOpt
+USE CapillaryFactory, ONLY: CapillaryModelFactory
+USE MaterialFactory, ONLY: PoroMechanicsModelFactory
+USE MeshSelection_Class, ONLY: MeshSelectionReallocate
+USE StringUtility, ONLY: StringDeallocate => DEALLOCATE
+USE tomlf, ONLY: toml_get => get_value
+USE TomlUtility, ONLY: GetValue
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: modName = "PorousMaterial_Class@TomlMethods.F90"
+CHARACTER(*), PARAMETER :: modName = "PorousMaterial_Class"
 #endif
 
 CONTAINS
@@ -163,16 +160,18 @@ DO ii = 1, mysize
   CALL toml_get(table, materialNames(ii)%chars(), node, &
                 origin=origin, requested=math%no, stat=stat)
 
-  isok = ASSOCIATED(node)
-
 #ifdef DEBUG_VER
-  CALL AssertError1(isok, myName, &
-                    'Cannot find/read materialName='// &
-                    materialNames(ii)%chars()// &
-                    ' in the config file.')
+  ! a name without its sub-table is a user error
+  IF (.NOT. ASSOCIATED(node)) THEN
+    CALL e%RaiseError(modName//'::'//myName//' - '// &
+                      '[CONFIG ERROR] :: cannot find the table of '// &
+                      'materialName = '//materialNames(ii)%chars()// &
+                      ' in the config file.')
+    CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                            '[END] ')
+    RETURN
+  END IF
 #endif
-
-  IF (isok) tsize = tsize + 1
 
   isok = .NOT. ASSOCIATED(obj(ii)%ptr)
   IF (isok) ALLOCATE (obj(ii)%ptr)
@@ -187,6 +186,7 @@ DO ii = 1, mysize
   END IF
 
   CALL obj(ii)%ptr%SetName(materialNames(ii)%chars())
+  tsize = tsize + 1
 END DO
 
 node => NULL()

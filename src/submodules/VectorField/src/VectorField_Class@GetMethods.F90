@@ -17,16 +17,12 @@
 SUBMODULE(VectorField_Class) GetMethods
 USE AbstractFE_Class, ONLY: AbstractFE_
 USE AbstractMesh_Class, ONLY: AbstractMesh_
-USE ArangeUtility, ONLY: Arange
 USE BaseType, ONLY: ElemShapeData_
 USE BaseType, ONLY: QuadraturePoint_
 USE BaseType, ONLY: TypeFEVariableSpace
 USE BaseType, ONLY: TypeFEVariableVector
 USE BaseType, ONLY: TypeInterpolationOpt
 USE BaseType, ONLY: math => TypeMathOpt
-USE Display_Method, ONLY: Display
-USE Display_Method, ONLY: ToString
-USE DOF_Method, ONLY: GetIDOF
 USE DOF_Method, ONLY: GetNodeLoc
 USE DOF_Method, ONLY: GetNodeLoc_
 USE DOF_Method, ONLY: OPERATOR(.tnodes.)
@@ -38,19 +34,13 @@ USE FEVariable_Method, ONLY: FEVariable_Set => Set
 USE FEVariable_Method, ONLY: NodalVariable
 USE FEVariable_Method, ONLY: QuadratureVariable
 USE GlobalData, ONLY: NODES_FMT
+USE InputUtility, ONLY: Input
 USE MeshField_Class, ONLY: VectorMeshFieldInitiate
 USE QuadraturePoint_Method, ONLY: QuadraturePoint_Initiate => Initiate
 USE QuadraturePoint_Method, ONLY: QuadraturePoint_Deallocate => &
                                   DEALLOCATE
-USE QuadraturePoint_Method, ONLY: QuadraturePoint_Set => Set
 USE ReallocateUtility, ONLY: Reallocate
 USE RealVector_Method, ONLY: GetValue_
-USE ScalarField_Class, ONLY: ScalarField_
-USE ScalarFieldLis_Class, ONLY: ScalarFieldLis_
-USE STScalarField_Class, ONLY: STScalarField_
-USE STScalarFieldLis_Class, ONLY: STScalarFieldLis_
-USE VectorField_Class, ONLY: VectorField_
-USE VectorFieldLis_Class, ONLY: VectorFieldLis_
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -72,6 +62,11 @@ LOGICAL(LGT) :: isok
 LOGICAL(LGT) :: bool1, bool2
 INTEGER(I4B) :: s(3), indx(obj%spaceCompo)
 
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 bool1 = PRESENT(globalNode)
 bool2 = PRESENT(spaceCompo)
 
@@ -80,11 +75,11 @@ bool2 = PRESENT(spaceCompo)
 isok = .NOT. (bool1 .AND. bool2)
 
 CALL AssertError1(isok, myName, &
-                  "Both globalNode and spaceCompocannot be present")
+                  "Both globalNode and spaceCompo cannot be present")
 
 isok = bool1 .OR. bool2
 CALL AssertError1(isok, myName, &
-                  "Either globalNode or spaceComposhould be present")
+                  "Either globalNode or spaceCompo should be present")
 
 IF (bool1) THEN
   isok = SIZE(VALUE) .GE. obj%spaceCompo
@@ -105,6 +100,11 @@ IF (bool1) THEN
 
   CALL obj%GetMultiple(indx=indx, VALUE=VALUE, tsize=tsize)
 
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+
   RETURN
 
 END IF
@@ -121,6 +121,10 @@ CALL obj%GetMultiple(istart=s(1), iend=s(2), stride=s(3), VALUE=VALUE, &
 
 ! END IF
 
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_Get1
 
 !----------------------------------------------------------------------------
@@ -130,67 +134,72 @@ END PROCEDURE obj_Get1
 MODULE PROCEDURE obj_Get2
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_Get2()"
-LOGICAL(LGT) :: isok
 #endif
 
-INTEGER(I4B) :: s(3), jj, mynrow
-INTEGER(I4B) :: indx(obj%spaceCompo)
+LOGICAL(LGT) :: isok, isDOF
+INTEGER(I4B) :: s(3), jj, tnodes, tcompo, ii, kk
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
 
 #ifdef DEBUG_VER
 CALL AssertError1(obj%isInitiated(), myName, &
-                  "STScalarField_:: obj is not initiated")
+                  "VectorField_:: obj is not initiated")
+#endif
 
-IF (storageFMT .EQ. obj%GetStorageFMT()) THEN
-  nrow = obj%dof .tNodes. 1
-  ncol = obj%spaceCompo
+tnodes = obj%dof .tNodes. 1_I4B
+tcompo = obj%spaceCompo
+isok = Input(option=force3D, DEFAULT=math%no)
+IF (isok) tcompo = MAX(math%three_i, tcompo)
 
+isDOF = storageFMT .EQ. obj%GetStorageFMT()
+IF (isDOF) THEN
+  nrow = tnodes
+  ncol = tcompo
 ELSE
-  ncol = obj%dof .tNodes. 1
-  nrow = obj%spaceCompo
+  nrow = tcompo
+  ncol = tnodes
 END IF
 
+#ifdef DEBUG_VER
 isok = SIZE(VALUE, 1) .GE. nrow
 CALL AssertError1(isok, myName, "Number of rows in value is not enough")
 
 isok = SIZE(VALUE, 2) .GE. ncol
-CALL AssertError1(isok, myName, "Number of cols in not enough")
+CALL AssertError1(isok, myName, "Number of cols in value is not enough")
 #endif
 
 IF (obj%engine%chars() .EQ. "NATIVE_SERIAL") THEN
   CALL GetValue_(obj=obj%realVec, dofobj=obj%dof, idof=obj%idofs, &
-                 VALUE=VALUE, nrow=nrow, ncol=ncol, storageFMT=storageFMT)
+                 VALUE=VALUE, nrow=ii, ncol=kk, storageFMT=storageFMT)
 
-  RETURN
-END IF
-
-IF (storageFMT .EQ. obj%GetStorageFMT()) THEN
-  nrow = obj%dof .tNodes. 1
-  ncol = obj%spaceCompo
-
-!$OMP PARALLEL DO PRIVATE(jj, mynrow, s)
-  DO jj = 1, ncol
+ELSE
+  DO jj = 1, obj%spaceCompo
     s = GetNodeLoc(obj=obj%dof, idof=jj)
 
-    CALL obj%GetMultiple(istart=s(1), iend=s(2), stride=s(3), &
-                         VALUE=VALUE(:, jj), tsize=mynrow)
-
+    IF (isDOF) THEN
+      CALL obj%GetMultiple(istart=s(1), iend=s(2), stride=s(3), &
+                           VALUE=VALUE(1:tnodes, jj), tsize=ii)
+    ELSE
+      CALL obj%GetMultiple(istart=s(1), iend=s(2), stride=s(3), &
+                           VALUE=VALUE(jj, 1:tnodes), tsize=ii)
+    END IF
   END DO
-!$OMP END PARALLEL DO
-
-  RETURN
 END IF
 
-nrow = obj%spaceCompo
-ncol = obj%dof .tNodes. 1
+! set the extra components of force3D to zero
+IF (isDOF) THEN
+  VALUE(1:nrow, obj%spaceCompo + 1:ncol) = math%zero
+ELSE
+  VALUE(obj%spaceCompo + 1:nrow, 1:ncol) = math%zero
+END IF
 
-!$OMP PARALLEL DO PRIVATE(jj, indx, mynrow)
-DO jj = 1, ncol
-  CALL GetNodeLoc_(obj=obj%dof, idof=obj%idofs, nodenum=jj, ans=indx, &
-                   tsize=mynrow)
-  CALL obj%GetMultiple(indx=indx, VALUE=VALUE(:, jj), tsize=nrow)
-END DO
-!$OMP END PARALLEL DO
-
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_Get2
 
 !----------------------------------------------------------------------------
@@ -199,66 +208,74 @@ END PROCEDURE obj_Get2
 
 MODULE PROCEDURE obj_Get3
 #ifdef DEBUG_VER
-LOGICAL(LGT) :: isok
+CHARACTER(*), PARAMETER :: myName = "obj_Get3()"
 #endif
 
-CHARACTER(*), PARAMETER :: myName = "obj_Get3()"
-INTEGER(I4B) :: jj, mynrow
+LOGICAL(LGT) :: isok, isDOF
+INTEGER(I4B) :: jj, tnodes, tcompo, ii, kk
 
-#include "./localNodeError.F90"
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
 
 #ifdef DEBUG_VER
 CALL AssertError1(obj%isInitiated(), myName, &
-                  "STScalarField_:: obj is not initiated")
+                  "VectorField_:: obj is not initiated")
+#endif
 
-IF (storageFMT .EQ. obj%GetStorageFMT()) THEN
-  nrow = SIZE(globalNode)
-  ncol = obj%spaceCompo
+#include "./localNodeError.F90"
 
+tnodes = SIZE(globalNode)
+tcompo = obj%spaceCompo
+isok = Input(option=force3D, DEFAULT=math%no)
+IF (isok) tcompo = MAX(math%three_i, tcompo)
+
+isDOF = storageFMT .EQ. obj%GetStorageFMT()
+IF (isDOF) THEN
+  nrow = tnodes
+  ncol = tcompo
 ELSE
-  ncol = SIZE(globalNode)
-  nrow = obj%spaceCompo
+  nrow = tcompo
+  ncol = tnodes
 END IF
 
+#ifdef DEBUG_VER
 isok = SIZE(VALUE, 1) .GE. nrow
 CALL AssertError1(isok, myName, "Number of rows in value is not enough")
 
 isok = SIZE(VALUE, 2) .GE. ncol
-CALL AssertError1(isok, myName, "Number of cols in not enough")
+CALL AssertError1(isok, myName, "Number of cols in value is not enough")
 #endif
 
 IF (obj%engine%chars() .EQ. "NATIVE_SERIAL") THEN
   CALL GetValue_(obj=obj%realVec, dofobj=obj%dof, idof=obj%idofs, &
-                 VALUE=VALUE, nrow=nrow, ncol=ncol, storageFMT=storageFMT, &
+                 VALUE=VALUE, nrow=ii, ncol=kk, storageFMT=storageFMT, &
                  nodenum=globalNode)
 
-  RETURN
-END IF
-
-IF (storageFMT .EQ. obj%GetStorageFMT()) THEN
-  nrow = SIZE(globalNode)
-  ncol = obj%spaceCompo
-
-!$OMP PARALLEL DO PRIVATE(jj, mynrow)
-  DO jj = 1, ncol
-    CALL obj%Get(globalNode=globalNode, islocal=islocal, VALUE=VALUE(:, jj), &
-                 tsize=mynrow, spaceCompo=jj)
+ELSE
+  DO jj = 1, obj%spaceCompo
+    IF (isDOF) THEN
+      CALL obj%Get(globalNode=globalNode, islocal=islocal, &
+                   VALUE=VALUE(1:tnodes, jj), tsize=ii, spaceCompo=jj)
+    ELSE
+      CALL obj%Get(globalNode=globalNode, islocal=islocal, &
+                   VALUE=VALUE(jj, 1:tnodes), tsize=ii, spaceCompo=jj)
+    END IF
   END DO
-!$OMP END PARALLEL DO
-
-  RETURN
 END IF
 
-nrow = obj%spaceCompo
-ncol = SIZE(globalNode)
+! set the extra components of force3D to zero
+IF (isDOF) THEN
+  VALUE(1:nrow, obj%spaceCompo + 1:ncol) = math%zero
+ELSE
+  VALUE(obj%spaceCompo + 1:nrow, 1:ncol) = math%zero
+END IF
 
-!$OMP PARALLEL DO PRIVATE(jj, mynrow)
-DO jj = 1, ncol
-  CALL obj%Get(globalNode=globalNode(jj), VALUE=VALUE(:, jj), &
-               tsize=mynrow)
-END DO
-!$OMP END PARALLEL DO
-
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_Get3
 
 !----------------------------------------------------------------------------
@@ -266,7 +283,10 @@ END PROCEDURE obj_Get3
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Get4
+#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_Get4()"
+#endif
+
 INTEGER(I4B) :: indx(SIZE(globalNode))
 
 #ifdef DEBUG_VER
@@ -298,8 +318,16 @@ END PROCEDURE obj_Get4
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Get5
+#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_Get5()"
+#endif
+
 INTEGER(I4B) :: indx
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
 
 #ifdef DEBUG_VER
 CALL AssertError1(obj%isInitiated(), myName, &
@@ -314,6 +342,11 @@ CALL AssertError3(spaceCompo, obj%spaceCompo, myName, &
 
 indx = GetNodeLoc(obj=obj%dof, nodenum=globalNode, idof=spaceCompo)
 CALL obj%GetSingle(VALUE=VALUE, indx=indx)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_Get5
 
 !----------------------------------------------------------------------------
@@ -321,7 +354,21 @@ END PROCEDURE obj_Get5
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Get6
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Get6()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 CALL obj%GetFEVariable(VALUE=VALUE, globalNode=globalNode, islocal=islocal)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_Get6
 
 !----------------------------------------------------------------------------
@@ -330,7 +377,7 @@ END PROCEDURE obj_Get6
 
 MODULE PROCEDURE obj_Get7
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_Set7()"
+CHARACTER(*), PARAMETER :: myName = "obj_Get7()"
 #endif
 
 #ifdef DEBUG_VER
@@ -367,17 +414,22 @@ MODULE PROCEDURE obj_GetFEVariable
 CHARACTER(*), PARAMETER :: myName = "obj_GetFEVariable()"
 #endif
 REAL(DFP) :: v(obj%spaceCompo, SIZE(globalNode))
-INTEGER(I4B) :: nrow, jj
+INTEGER(I4B) :: nrow, ncol
 
-#include "./localNodeError.F90"
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
 
-!$OMP PARALLEL DO PRIVATE(jj)
-DO jj = 1, SIZE(v, 2)
-  CALL obj%Get(VALUE=v(:, jj), globalNode=globalNode(jj), tsize=nrow)
-END DO
-!$OMP END PARALLEL DO
+CALL obj%Get(VALUE=v, nrow=nrow, ncol=ncol, globalNode=globalNode, &
+             islocal=islocal, storageFMT=TypeFieldOpt%storageFormatNodes)
 
 VALUE = NodalVariable(v, TypeFEVariableVector, TypeFEVariableSpace)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_GetFEVariable
 
 !----------------------------------------------------------------------------
@@ -459,6 +511,7 @@ sol_fevar = NodalVariable(nrow=spaceCompo(1), ncol=maxFedofCon, &
                           varType=TypeFEVariableSpace)
 
 DO iel = 1, tElements
+  IF (.NOT. mesh%isElementActive(globalElement=iel, islocal=math%yes)) CYCLE
 
   CALL obj%geofedof%SetFE(globalElement=iel, islocal=math%yes)
   CALL obj%fedof%SetFE(globalElement=iel, islocal=math%yes)
@@ -492,13 +545,12 @@ DO iel = 1, tElements
     ans=solCon, tsize=tSolCon, globalElement=iel, &
     islocal=math%yes, opt='A')
 
-  ! WARN: even when force3D is true, nrow can be smaller than 3
+  ! nrow is at least 3 because force3D is true
   CALL obj%Get(VALUE=sol, nrow=nrow, ncol=ncol, &
                globalNode=solCon(1:tSolCon), storageFMT=NODES_FMT, &
                islocal=math%yes, force3D=math%yes)
 
-  ! Due to the above WARN, spaceCompo is used instead of nrow here
-  CALL FEVariable_Set(obj=sol_fevar, val=sol(1:spaceCompo(1), 1:ncol), &
+  CALL FEVariable_Set(obj=sol_fevar, val=sol(1:nrow, 1:ncol), &
                       RANK=TypeFEVariableVector, &
                       varType=TypeFEVariableSpace, &
                       scale=math%one, addContribution=math%no)

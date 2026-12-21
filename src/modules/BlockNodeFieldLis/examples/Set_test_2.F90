@@ -49,21 +49,13 @@ fedofs(1)%ptr => fedof
 geofedofs(1)%ptr => geofedof
 
 CALL u%Initiate( &
-  name="u", engine="LIS_OMP", storageFMT=DOF_FMT, &
-  spaceCompo=[2, 1], isSpaceCompo=math%yes, isSpaceCompoScalar=math%no, &
-  timeCompo=[1, 1], isTimeCompo=math%yes, isTimeCompoScalar=math%no, &
-  tPhysicalVarNames=2, physicalVarNames=["V", "P"], &
-  isPhysicalVarNames=math%yes, isPhysicalVarNamesScalar=math%no, &
-  tNodes=[6, 6], isTNodes=math%yes, isTNodesScalar=math%no, tSize=18, &
-  fedof=fedofs, geofedof=geofedofs)
+  name="u", engine="LIS_OMP", storageFMT=DOF_FMT, spaceCompo=[2, 1], &
+  timeCompo=[1, 1], tPhysicalVarNames=2, physicalVarNames=["V", "P"], &
+  tNodes=[6, 6], tSize=18, fedof=fedofs, geofedof=geofedofs)
 CALL n%Initiate( &
-  name="n", engine="NATIVE_SERIAL", storageFMT=DOF_FMT, &
-  spaceCompo=[2, 1], isSpaceCompo=math%yes, isSpaceCompoScalar=math%no, &
-  timeCompo=[1, 1], isTimeCompo=math%yes, isTimeCompoScalar=math%no, &
-  tPhysicalVarNames=2, physicalVarNames=["V", "P"], &
-  isPhysicalVarNames=math%yes, isPhysicalVarNamesScalar=math%no, &
-  tNodes=[6, 6], isTNodes=math%yes, isTNodesScalar=math%no, tSize=18, &
-  fedof=fedofs, geofedof=geofedofs)
+  name="n", engine="NATIVE_SERIAL", storageFMT=DOF_FMT, spaceCompo=[2, 1], &
+  timeCompo=[1, 1], tPhysicalVarNames=2, physicalVarNames=["V", "P"], &
+  tNodes=[6, 6], tSize=18, fedof=fedofs, geofedof=geofedofs)
 
 src = [(REAL(ii, DFP), ii=1, 18)]
 
@@ -77,10 +69,10 @@ CALL u%Set(VALUE=n, scale=2.0_DFP, addContribution=math%yes)
 CALL u%Get(VALUE=found, tsize=tsize)
 CALL OK(ALL(ABS(found - 3.0_DFP * src) .LT. tol), "LIS <- native: add")
 
-! scale is not used when the values are copied
+! scale is also used when the values are set
 CALL u%Set(VALUE=n, scale=5.0_DFP)
 CALL u%Get(VALUE=found, tsize=tsize)
-CALL OK(ALL(ABS(found - src) .LT. tol), "LIS <- native: copy, no scale")
+CALL OK(ALL(ABS(found - 5.0_DFP * src) .LT. tol), "LIS <- native: scale")
 
 ! native <- LIS: copy, then add -1 * u
 CALL u%Set(VALUE=10.0_DFP * src)

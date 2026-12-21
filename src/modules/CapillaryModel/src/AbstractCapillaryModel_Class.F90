@@ -17,12 +17,14 @@
 !
 
 MODULE AbstractCapillaryModel_Class
-USE BaseType, ONLY: math => TypeMathOpt
 USE BaseType, ONLY: FEVariable_
-USE GlobalData, ONLY: DFP, I4B, LGT
+USE BaseType, ONLY: math => TypeMathOpt
+USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
 USE tomlf, ONLY: toml_table
 USE TxtFile_Class, ONLY: TxtFile_
-USE ExceptionHandler_Class, ONLY: e
 IMPLICIT NONE
 
 PRIVATE
@@ -46,13 +48,27 @@ INTEGER(I4B), PARAMETER :: MAX_STRING_LEN = 256_I4B
 !
 ! The components store the name of the model and its parameters. The
 ! first `totalParameters` entries of `params` and `paramNames` are in use.
-! A concrete model, such as `GardnerModel_`, sets them in `ImportFromToml`
-! and overrides `GetValue1` and `GetValue2`.
+! [[AbstractCapillaryModel_:Initiate]] or `ImportFromToml` sets them.
+! A concrete model, such as `GardnerModel_`, implements the deferred
+! bindings `GetValue1`, `GetValue2` and `ImportFromToml1`, which reads a
+! toml table, and overrides `SetParamNames`. It inherits
+! `ImportFromToml2`, which reads a table of a toml file and calls
+! `ImportFromToml1`.
+!
+! Changes:
+!
+!   - 2026-12-20: `ImportFromToml2` reads the model from a toml file; the
+!     concrete models inherit it (#1262).
+!   - 2026-12-20: `GetValue1`, `GetValue2` and `ImportFromToml1` are
+!     deferred. Before, they were unfinished routines that raised an
+!     error in a debug build, and a concrete model overrode them (#1264).
 !
 ! Examples
 !
 ! - [test 1](|classes|CapillaryModel/examples/ImportFromToml_test_1.F90)
 !   reads a Gardner model and a van Genuchten-Mualem model
+! - [test 2](|classes|CapillaryModel/examples/ImportFromToml_test_2.F90)
+!   reads them from a toml file
 
 TYPE, ABSTRACT :: AbstractCapillaryModel_
   INTEGER(I4B) :: totalParameters = math%zero_i
@@ -66,7 +82,9 @@ TYPE, ABSTRACT :: AbstractCapillaryModel_
 CONTAINS
 
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: Initiate => obj_Initiate
-  !! Initiates the capillary model (not finished)
+  !! Initiates the model from its name and its parameters
+  PROCEDURE, PUBLIC, PASS(obj) :: SetParamNames => obj_SetParamNames
+  !! Sets the names of the parameters; a concrete model overrides it
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: &
     DEALLOCATE => obj_Deallocate
   !! Deallocate the capillary model
@@ -78,24 +96,36 @@ CONTAINS
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: &
     GetParameters => obj_GetParameters
   !! Copies the parameters into an array
-  PROCEDURE, PUBLIC, PASS(obj) :: GetValue1 => obj_GetValue1
-  !! Gets `sw` and `krw` for one suction; a concrete model overrides it
-  PROCEDURE, PUBLIC, PASS(obj) :: GetValue2 => obj_GetValue2
+  PROCEDURE(obj_GetValue1), DEFERRED, PUBLIC, PASS(obj) :: GetValue1
+  !! Gets `sw` and `krw` for one suction; a concrete model implements it
+  PROCEDURE(obj_GetValue2), DEFERRED, PUBLIC, PASS(obj) :: GetValue2
   !! Gets `sw` and `krw` for a vector of suctions; a concrete model
-  !! overrides it
+  !! implements it
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetValue3 => &
     obj_GetValue3
   !! Gets `sw` and `krw` for an `FEVariable_` suction
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetValue4 => &
     obj_GetValue4
   !! Gets `sw` and `krw` for `FEVariable_` parameters and suction
+  PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetValue5 => &
+    obj_GetValue5
+  !! Gets `sw` and `krw` for one suction with the stored parameters
+  PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetValue6 => &
+    obj_GetValue6
+  !! Gets `sw` and `krw` for a vector of suctions with the stored
+  !! parameters
+  PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetValue7 => &
+    obj_GetValue7
+  !! Gets `sw` and `krw` for an `FEVariable_` suction with the stored
+  !! parameters
   GENERIC, PUBLIC :: GetValue => GetValue1, GetValue2, &
-    GetValue3, GetValue4
+    GetValue3, GetValue4, GetValue5, GetValue6, GetValue7
   !! Generic name of the `GetValue` methods
-  PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml1 => obj_ImportFromToml1
-  !! Reads the model from a toml table; a concrete model overrides it
+  PROCEDURE(obj_ImportFromToml1), DEFERRED, PUBLIC, PASS(obj) :: &
+    ImportFromToml1
+  !! Reads the model from a toml table; a concrete model implements it
   PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml2 => obj_ImportFromToml2
-  !! Reads the model from a toml file; a concrete model overrides it
+  !! Reads the model from a table of a toml file
   GENERIC, PUBLIC :: ImportFromToml => ImportFromToml1, ImportFromToml2
   !! Generic name of the `ImportFromToml` methods
 END TYPE AbstractCapillaryModel_
@@ -124,13 +154,34 @@ END TYPE AbstractCapillaryModelPointer_
 ! date: 2026-07-09
 ! summary: Initiate capillary model
 !
-! Initiates the capillary model from its name and its parameters.
+! Initiates the capillary model from its name and its parameters,
+! without a toml table.
 !
-! @note
-! This routine is not finished yet. It does not set any component of
-! `obj`. In a debug build it raises an error. Use `ImportFromToml` of
-! a concrete model to set up the model.
-! @endnote
+! 1. It calls `DEALLOCATE`.
+! 2. It stores `modelName` in `name`, `totalParameters`, and
+!    `params(1:totalParameters)`. Entries of `params` after
+!    `totalParameters` are ignored.
+! 3. It calls [[AbstractCapillaryModel_:SetParamNames]], so the concrete
+!    model sets the names of its parameters.
+!
+! `params` must be in the order of the model: `pe, pg, smin, smax` for
+! `GardnerModel_`, and `ng, pg, smin, smax, k` for
+! `VanGenuchtenMualemModel_`.
+!
+! In a debug build the routine raises an error and leaves the model
+! empty if `totalParameters` is negative, larger than `SIZE(params)` or
+! larger than the capacity of the model (20).
+!
+! Changes:
+!
+!   - 2026-12-20: Implemented. Before, it set nothing and raised a WIP
+!     error in debug builds (#1261).
+!
+! Examples
+!
+! - [test 1](|classes|CapillaryModel/examples/Initiate_test_1.F90)
+!
+! See also: [[AbstractCapillaryModel_:SetParamNames]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Initiate(obj, modelName, params, totalParameters)
@@ -143,6 +194,30 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: totalParameters
     !! total number of parameters
   END SUBROUTINE obj_Initiate
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                       SetParamNames@Methods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-12-20
+! summary: Sets the names of the parameters
+!
+! A concrete model overrides this routine and sets
+! `paramNames(1:totalParameters)` to the names of its parameters.
+! [[AbstractCapillaryModel_:Initiate]] and `ImportFromToml` call it.
+! This default sets the names to blanks.
+!
+! Examples
+!
+! - [test 1](|classes|CapillaryModel/examples/Initiate_test_1.F90)
+
+INTERFACE
+  MODULE SUBROUTINE obj_SetParamNames(obj)
+    CLASS(AbstractCapillaryModel_), INTENT(INOUT) :: obj
+    !! capillary model
+  END SUBROUTINE obj_SetParamNames
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -270,13 +345,12 @@ END INTERFACE
 !
 ! Computes the degree of saturation `sw` and the relative permeability
 ! `krw` of water for one value of suction. The model parameters come
-! from `params`, not from `obj`.
+! from `params`, not from `obj`. `params` holds at least the parameters
+! of the model, in its order; a concrete model checks the size in a
+! debug build. To use the parameters stored in `obj`, call `GetValue`
+! without `params`, see [[obj_GetValue5]].
 !
-! @note
-! This routine is not finished in `AbstractCapillaryModel_`. It sets
-! nothing and raises an error in a debug build. A concrete model
-! overrides it.
-! @endnote
+! This is a deferred binding: every concrete model implements it.
 !
 ! Examples
 !
@@ -284,10 +358,12 @@ END INTERFACE
 !   with the Gardner model
 ! - [test 1](|classes|CapillaryModel/examples/GardnerGetValue_test_1.F90)
 !   with the Gardner model
+! - [test 3](|classes|CapillaryModel/examples/GetValue_test_3.F90)
+!   too few parameters
 
-INTERFACE
-  MODULE SUBROUTINE obj_GetValue1(obj, params, suction, isSuction, sw, &
-                                  krw)
+ABSTRACT INTERFACE
+  SUBROUTINE obj_GetValue1(obj, params, suction, isSuction, sw, krw)
+    IMPORT :: AbstractCapillaryModel_, DFP, LGT
     CLASS(AbstractCapillaryModel_), INTENT(INOUT) :: obj
     !! capillary model
     REAL(DFP), INTENT(IN) :: params(:)
@@ -314,24 +390,25 @@ END INTERFACE
 !
 ! Computes the degree of saturation `sw` and the relative permeability
 ! `krw` of water for a vector of suctions. The model parameters come
-! from `params`, not from `obj`.
+! from `params`, not from `obj`. `params` holds at least the parameters
+! of the model, in its order; a concrete model checks the size in a
+! debug build. To use the parameters stored in `obj`, call `GetValue`
+! without `params`, see [[obj_GetValue6]].
 !
-! @note
-! This routine is not finished in `AbstractCapillaryModel_`. It sets
-! nothing and raises an error in a debug build. A concrete model
-! overrides it.
-! @endnote
+! This is a deferred binding: every concrete model implements it.
 !
 ! Examples
 !
 ! - [test 1](|classes|CapillaryModel/examples/GetValue_test_1.F90)
 !   with the Gardner model
+! - [test 3](|classes|CapillaryModel/examples/GetValue_test_3.F90)
+!   too few parameters
 !
 ! See also: [[obj_GetValue3]]
 
-INTERFACE
-  MODULE SUBROUTINE obj_GetValue2(obj, params, suction, isSuction, &
-                                  sw, krw)
+ABSTRACT INTERFACE
+  SUBROUTINE obj_GetValue2(obj, params, suction, isSuction, sw, krw)
+    IMPORT :: AbstractCapillaryModel_, DFP, LGT
     CLASS(AbstractCapillaryModel_), INTENT(INOUT) :: obj
     !! capillary model
     REAL(DFP), INTENT(IN) :: params(:)
@@ -359,19 +436,31 @@ END INTERFACE
 ! Computes the degree of saturation `sw` and the relative permeability
 ! `krw` of water from a suction given as an `FEVariable_`.
 !
-! 1. It calls the vector version of `GetValue` with the values of
-!    `suction`. The results go into `sw%val` and `krw%val`.
-! 2. It copies the shape and the length of `suction` to `sw` and `krw`.
+! 1. It copies `suction` to `sw` and `krw` with `Copy` of
+!    `FEVariable_Method`. So `sw` and `krw` get `isInit`, `s`, `tshape`,
+!    `defineOn`, `varType`, `rank` and `len` of `suction`. `val` is
+!    reallocated only if its capacity is smaller than `suction%len`;
+!    otherwise the allocation and the capacity are kept.
+! 2. It calls the vector version of `GetValue` with the values of
+!    `suction`. The results go into `sw%val(1:len)` and
+!    `krw%val(1:len)`.
 !
-! @note
-! `sw%val` and `krw%val` must already be large enough to hold
-! `suction%len` values. The routine does not allocate them.
-! @endnote
+! `sw` and `krw` need not be initiated. To use the parameters stored in
+! `obj`, call `GetValue` without `params`, see [[obj_GetValue7]].
+!
+! Changes:
+!
+!   - 2026-12-20: `sw` and `krw` get all fields of `suction`, and `val`
+!     is allocated when needed. Before, `val` had to be allocated by the
+!     caller, and `isInit`, `rank`, `varType` and `defineOn` were not
+!     set (#1260).
 !
 ! Examples
 !
 ! - [test 1](|classes|CapillaryModel/examples/GetValue_test_1.F90)
 !   with the Gardner model
+! - [test 2](|classes|CapillaryModel/examples/GetValue_test_2.F90)
+!   `sw` and `krw` not initiated, too small or reused
 !
 ! See also: [[obj_GetValue2]], [[obj_GetValue4]]
 
@@ -406,18 +495,26 @@ END INTERFACE
 ! `krw` of water. The model parameters and the suction are both given as
 ! `FEVariable_`.
 !
-! The routine takes the values `params%val` and calls the version of
-! `GetValue` that has real parameters and an `FEVariable_` suction.
+! The routine takes the values `params%val(1:params%len)` and calls the
+! version of `GetValue` that has real parameters and an `FEVariable_`
+! suction. `sw` and `krw` get the fields of `suction`; they need not be
+! initiated, see [[obj_GetValue3]].
 !
-! @note
-! `sw%val` and `krw%val` must already be large enough to hold
-! `suction%len` values. The routine does not allocate them.
-! @endnote
+! Changes:
+!
+!   - 2026-12-20: `sw` and `krw` need not be initiated (#1260).
+!   - 2026-12-20: Only the first `params%len` values are used. Before,
+!     the whole `params%val` was passed, so a short `params` used old
+!     values beyond `len` (#1263).
 !
 ! Examples
 !
 ! - [test 1](|classes|CapillaryModel/examples/GetValue_test_1.F90)
 !   with the Gardner model
+! - [test 2](|classes|CapillaryModel/examples/GetValue_test_2.F90)
+!   `sw` and `krw` not initiated
+! - [test 3](|classes|CapillaryModel/examples/GetValue_test_3.F90)
+!   `params%val` larger than `params%len`
 !
 ! See also: [[obj_GetValue3]]
 
@@ -426,7 +523,7 @@ INTERFACE
     CLASS(AbstractCapillaryModel_), INTENT(INOUT) :: obj
     !! capillary model
     TYPE(FEVariable_), INTENT(IN) :: params
-    !! model parameters; the routine reads `params%val`
+    !! model parameters; the routine reads `params%val(1:params%len)`
     TYPE(FEVariable_), INTENT(IN) :: suction
     !! suction, or the fluid pressure when `isSuction` is false
     LOGICAL(LGT), INTENT(IN) :: isSuction
@@ -441,6 +538,130 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
+!                                                           GetValue@Methods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-12-20
+! summary: Get Sw and Krw from the stored parameters and one suction
+!
+! Computes the degree of saturation `sw` and the relative permeability
+! `krw` of water for one value of suction. The model parameters are the
+! ones stored in `obj` by [[AbstractCapillaryModel_:Initiate]] or
+! `ImportFromToml`, that is `obj%params(1:obj%totalParameters)`.
+!
+! The routine calls the version of `GetValue` with `params`, so it gives
+! the same result as `GetValue` with the parameters of `GetParameters`.
+! In a debug build, a model without parameters raises the error of the
+! concrete model about too few parameters.
+!
+! Examples
+!
+! - [test 3](|classes|CapillaryModel/examples/GetValue_test_3.F90)
+!   Gardner and van Genuchten-Mualem models
+!
+! See also: [[obj_GetValue1]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_GetValue5(obj, suction, isSuction, sw, krw)
+    CLASS(AbstractCapillaryModel_), INTENT(INOUT) :: obj
+    !! capillary model with stored parameters
+    REAL(DFP), INTENT(IN) :: suction
+    !! suction, or the fluid pressure when `isSuction` is false
+    LOGICAL(LGT), INTENT(IN) :: isSuction
+    !! if true, `suction` is the suction. Otherwise `suction` is the
+    !! fluid pressure and the suction is `-suction`.
+    REAL(DFP), INTENT(OUT) :: sw
+    !! degree of saturation
+    REAL(DFP), INTENT(OUT) :: krw
+    !! relative permeability of water
+  END SUBROUTINE obj_GetValue5
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                           GetValue@Methods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-12-20
+! summary: Get Sw and Krw from the stored parameters and suctions
+!
+! Computes the degree of saturation `sw` and the relative permeability
+! `krw` of water for a vector of suctions. The model parameters are the
+! ones stored in `obj`, that is `obj%params(1:obj%totalParameters)`.
+!
+! The routine calls the vector version of `GetValue` with `params`, so
+! it gives the same result as that version with the parameters of
+! `GetParameters`. In a debug build, a model without parameters raises
+! the error of the concrete model about too few parameters.
+!
+! Examples
+!
+! - [test 3](|classes|CapillaryModel/examples/GetValue_test_3.F90)
+!   Gardner and van Genuchten-Mualem models
+!
+! See also: [[obj_GetValue2]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_GetValue6(obj, suction, isSuction, sw, krw)
+    CLASS(AbstractCapillaryModel_), INTENT(INOUT) :: obj
+    !! capillary model with stored parameters
+    REAL(DFP), INTENT(IN) :: suction(:)
+    !! suctions, or fluid pressures when `isSuction` is false
+    LOGICAL(LGT), INTENT(IN) :: isSuction
+    !! if true, `suction` holds suctions. Otherwise `suction` holds
+    !! fluid pressures and the suction is `-suction`.
+    REAL(DFP), INTENT(INOUT) :: sw(:)
+    !! degree of saturation, same size as `suction`
+    REAL(DFP), INTENT(INOUT) :: krw(:)
+    !! relative permeability of water, same size as `suction`
+  END SUBROUTINE obj_GetValue6
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                           GetValue@Methods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-12-20
+! summary: Get FEVariable of Sw and Krw from the stored parameters
+!
+! Computes the degree of saturation `sw` and the relative permeability
+! `krw` of water from a suction given as an `FEVariable_`. The model
+! parameters are the ones stored in `obj`, that is
+! `obj%params(1:obj%totalParameters)`.
+!
+! The routine calls the version of `GetValue` with real parameters and
+! an `FEVariable_` suction, see [[obj_GetValue3]]. So `sw` and `krw` get
+! the fields of `suction` and need not be initiated. In a debug build, a
+! model without parameters raises the error of the concrete model about
+! too few parameters.
+!
+! Examples
+!
+! - [test 3](|classes|CapillaryModel/examples/GetValue_test_3.F90)
+!   Gardner and van Genuchten-Mualem models
+!
+! See also: [[obj_GetValue3]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_GetValue7(obj, suction, isSuction, sw, krw)
+    CLASS(AbstractCapillaryModel_), INTENT(INOUT) :: obj
+    !! capillary model with stored parameters
+    TYPE(FEVariable_), INTENT(IN) :: suction
+    !! suction, or the fluid pressure when `isSuction` is false
+    LOGICAL(LGT), INTENT(IN) :: isSuction
+    !! if true, `suction` holds suctions. Otherwise `suction` holds
+    !! fluid pressures and the suction is `-suction`.
+    TYPE(FEVariable_), INTENT(INOUT) :: sw
+    !! degree of saturation, with the shape and length of `suction`
+    TYPE(FEVariable_), INTENT(INOUT) :: krw
+    !! relative permeability of water, with the shape and length of
+    !! `suction`
+  END SUBROUTINE obj_GetValue7
+END INTERFACE
+
+!----------------------------------------------------------------------------
 !                                                             ImportFromToml
 !----------------------------------------------------------------------------
 
@@ -450,11 +671,8 @@ END INTERFACE
 !
 ! Reads the capillary model from a toml table.
 !
-! @note
-! This routine is not finished in `AbstractCapillaryModel_`. It sets
-! nothing and raises an error in a debug build. A concrete model, such
-! as `GardnerModel_`, overrides it.
-! @endnote
+! This is a deferred binding: every concrete model, such as
+! `GardnerModel_`, implements it.
 !
 ! Examples
 !
@@ -463,8 +681,9 @@ END INTERFACE
 !
 ! See also: [[obj_ImportFromToml2]]
 
-INTERFACE
-  MODULE SUBROUTINE obj_ImportFromToml1(obj, table)
+ABSTRACT INTERFACE
+  SUBROUTINE obj_ImportFromToml1(obj, table)
+    IMPORT :: AbstractCapillaryModel_, toml_table
     CLASS(AbstractCapillaryModel_), INTENT(INOUT) :: obj
     !! capillary model
     TYPE(toml_table), INTENT(INOUT) :: table
@@ -482,11 +701,30 @@ END INTERFACE
 !
 ! Reads the capillary model from the table `tomlName` of a toml file.
 !
-! @note
-! This routine is not finished in `AbstractCapillaryModel_`. It sets
-! nothing and raises an error in a debug build. A concrete model
-! overrides it.
-! @endnote
+! 1. It reads the toml file, given either as an open `afile` or by its
+!    `filename`. `afile` must be open with read access.
+! 2. It gets the table `tomlName` of the file.
+! 3. If `printToml` is true, it prints the table.
+! 4. It calls `ImportFromToml` with the table, that is the
+!    `ImportFromToml1` of the concrete model.
+!
+! The concrete models inherit this routine. For example, with the table
+! `[gardner]` of a file, a `GardnerModel_` gets the same name and
+! parameters as from `ImportFromToml1` with that table.
+!
+! In a debug build, a missing table `tomlName` raises an error and
+! leaves `obj` unchanged. A release build does not check it.
+!
+! Changes:
+!
+!   - 2026-12-20: The routine reads the model. Before, it did nothing and
+!     the concrete models had the same unfinished routine (#1262).
+!
+! Examples
+!
+! - [test 2](|classes|CapillaryModel/examples/ImportFromToml_test_2.F90)
+!   Gardner and van Genuchten-Mualem models, `filename`, `afile` and
+!   `printToml`
 !
 ! See also: [[obj_ImportFromToml1]]
 
@@ -502,7 +740,7 @@ INTERFACE
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
     !! name of the toml file
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! if true, prints the toml table; not used yet
+    !! if true, prints the table `tomlName`; default false
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 

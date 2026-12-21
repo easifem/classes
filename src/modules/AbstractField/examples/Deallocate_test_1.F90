@@ -36,6 +36,7 @@ BLOCK
   CALL OK(.NOT. x%IsConstant(), "Deallocate: not constant")
   CALL OK(x%GetComm() .EQ. 0, "Deallocate: comm")
   CALL OK(x%GetMyRank() .EQ. 0, "Deallocate: myRank")
+  CALL OK(x%GetNumProcs() .EQ. 1, "Deallocate: numProcs")
   CALL OK(x%GetLocal_n() .EQ. 0, "Deallocate: local_n")
   CALL OK(x%GetGlobal_n() .EQ. 0, "Deallocate: global_n")
 END BLOCK

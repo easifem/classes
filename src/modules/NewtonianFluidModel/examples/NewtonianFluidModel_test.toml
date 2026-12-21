@@ -1,0 +1,14 @@
+# Newtonian fluid models, read by ImportFromToml
+
+# name and dynamic viscosity
+[fluid]
+name = "water"
+dynamicViscosity = 1.0e-3
+
+# no name: the default name NewtonianFluidModel is used
+[noName]
+dynamicViscosity = 2.0e-3
+
+# no dynamicViscosity: a user error
+[noViscosity]
+name = "air"

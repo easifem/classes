@@ -14,58 +14,78 @@
 ! You should have received a copy of the GNU General Public License
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 16 July 2021
-! summary: This module contains matrix vector method for [[MatrixField_]]
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-16
+! summary: Matrix vector multiplication methods of BlockMatrixFieldLis_
 
 SUBMODULE(BlockMatrixFieldLis_Class) MatVecMethods
-USE GlobalData, ONLY: INT64
+USE BaseType, ONLY: math => TypeMathOpt
 USE InputUtility, ONLY: Input
-
 IMPLICIT NONE
 
 #include "lisf.h"
 
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = &
+                           "BlockMatrixFieldLis_Class@MatVecMethods.F90"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
-!                                                                     Matvec
+!                                                                      Matvec
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Matvec2
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_Matvec2"
+CHARACTER(*), PARAMETER :: myName = "obj_Matvec2()"
+LOGICAL(LGT) :: isok
 #endif
 
 INTEGER(I4B) :: ierr
-LOGICAL(LGT) :: isTranspose0, addContribution0
+LOGICAL(LGT) :: isTranspose0
+LOGICAL(LGT) :: addContribution0
 REAL(DFP) :: scale0
 INTEGER(INT64) :: temp_lis_ptr
 
 #ifdef DEBUG_VER
-
-CALL lis_vector_is_null(x%lis_ptr, ierr)
-CALL CHKERR(ierr)
-
-IF (.NOT. x%isInitiated() .OR. ierr .EQ. LIS_TRUE) THEN
-  CALL e%raiseError(modName//'::'//myName//" - "// &
-       '[INTERNAL ERROR] :: Either AbstractNodeField_::x is not initiated'// &
-                    " or, x%lis_ptr is not available")
-END IF
-
-CALL lis_vector_is_null(y%lis_ptr, ierr)
-CALL CHKERR(ierr)
-
-IF (.NOT. y%isInitiated() .OR. ierr .EQ. LIS_TRUE) THEN
-  CALL e%raiseError(modName//'::'//myName//" - "// &
-       '[INTERNAL ERROR] :: Either AbstractNodeField_::y is not initiated'// &
-                    " or, y%lis_ptr is not available")
-END IF
-
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
 #endif
 
-addContribution0 = Input(option=addContribution, default=.FALSE.)
-isTranspose0 = Input(option=isTranspose, default=.FALSE.)
+#ifdef DEBUG_VER
+CALL lis_vector_is_null(x%lis_ptr, ierr)
+CALL CHKERR(ierr)
+#endif
+
+#ifdef DEBUG_VER
+isok = x%isInitiated()
+CALL AssertError1(isok, myName, &
+                  "AbstractNodeField_::x is not initiated")
+#endif
+
+#ifdef DEBUG_VER
+CALL lis_vector_is_null(y%lis_ptr, ierr)
+CALL CHKERR(ierr)
+#endif
+
+#ifdef DEBUG_VER
+isok = y%isInitiated()
+CALL AssertError1(isok, myName, &
+                  "AbstractNodeField_::y is not initiated")
+#endif
+
+isTranspose0 = Input(option=isTranspose, default=math%no)
+addContribution0 = Input(option=addContribution, default=math%no)
+scale0 = Input(option=scale, default=math%one)
+
+! lis_matvech assumes a square matrix: y = A^T x needs y with ncol
+! entries, but LIS writes nrow entries
+#ifdef DEBUG_VER
+isok = .NOT. (obj%isRectangle .AND. isTranspose0)
+CALL AssertError1(isok, myName, &
+                  "isTranspose is not supported for a rectangle matrix")
+#endif
 
 IF (addContribution0) THEN
   CALL lis_vector_duplicate(y%lis_ptr, temp_lis_ptr, ierr)
@@ -90,7 +110,6 @@ IF (addContribution0) THEN
 
   END IF
 
-  scale0 = Input(option=scale, default=1.0_DFP)
   CALL lis_vector_axpy(scale0, temp_lis_ptr, y%lis_ptr, ierr)
 
 #ifdef DEBUG_VER
@@ -103,26 +122,44 @@ IF (addContribution0) THEN
   CALL CHKERR(ierr)
 #endif
 
-  RETURN
-
-END IF
-
-IF (isTranspose0) THEN
-  CALL lis_matvech(obj%lis_ptr, x%lis_ptr, y%lis_ptr, ierr)
-
 #ifdef DEBUG_VER
-  CALL CHKERR(ierr)
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
 #endif
 
   RETURN
 END IF
 
-CALL lis_matvec(obj%lis_ptr, x%lis_ptr, y%lis_ptr, ierr)
+IF (isTranspose0) THEN
+  CALL lis_matvech(obj%lis_ptr, x%lis_ptr, y%lis_ptr, ierr)
+ELSE
+  CALL lis_matvec(obj%lis_ptr, x%lis_ptr, y%lis_ptr, ierr)
+END IF
 
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
 #endif
 
+! y = scale * op(A) x
+IF (scale0 .NE. math%one) THEN
+  CALL lis_vector_scale(scale0, y%lis_ptr, ierr)
+
+#ifdef DEBUG_VER
+  CALL CHKERR(ierr)
+#endif
+
+END IF
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_Matvec2
+
+!----------------------------------------------------------------------------
+!                                                              Include errors
+!----------------------------------------------------------------------------
+
+#include "../../include/errors.F90"
 
 END SUBMODULE MatVecMethods

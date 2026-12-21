@@ -17,14 +17,10 @@
 
 SUBMODULE(AbstractMesh_Class) ElementDataMethods
 USE AbstractMeshUtility, ONLY: InitiateElementToElements3D
-USE AbstractMeshUtility, ONLY: InitiateElementToElements2D
 USE AbstractMeshUtility, ONLY: InitiateElementToElements1D
-USE BaseType, ONLY: TypeRefelemOpt
 USE BaseType, ONLY: math => TypeMathOpt
-USE Display_Method, ONLY: ToString
 USE NodeData_Class, ONLY: TypeNode
 USE NodeData_Class, ONLY: NodeData_SetNodeType
-USE ReallocateUtility, ONLY: Reallocate
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -54,7 +50,15 @@ isok = ALLOCATED(obj%elementData)
 CALL AssertError1(isok, myName, "elementData not allocated.")
 #endif
 
-IF (obj%isElementToElementsInitiated) RETURN
+isok = obj%isElementToElementsInitiated
+IF (isok) THEN
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+  RETURN
+END IF
+
 obj%isElementToElementsInitiated = .TRUE.
 
 SELECT CASE (obj%xidim)
@@ -89,7 +93,7 @@ CASE DEFAULT
 
 END SELECT
 
-CALL MarkInternalNodes(obj=obj)
+CALL MarkDomainBoundaryNodes(obj=obj)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -98,10 +102,12 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_InitiateElementToElements
 
 !----------------------------------------------------------------------------
-!                                                         MarkInternalNodes
+!                                                   MarkDomainBoundaryNodes
 !----------------------------------------------------------------------------
 
-SUBROUTINE MarkInternalNodes(obj)
+! Marks the nodes of the boundary facets as domain boundary nodes.
+
+SUBROUTINE MarkDomainBoundaryNodes(obj)
   CLASS(AbstractMesh_), INTENT(INOUT) :: obj
 
   INTEGER(I4B) :: ii, jj, tsize, tElements, kk, ll, iface
@@ -109,7 +115,7 @@ SUBROUTINE MarkInternalNodes(obj)
   INTEGER(I4B), ALLOCATABLE :: nptrs(:)
 
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "MarkInternalNodes()"
+  CHARACTER(*), PARAMETER :: myName = "MarkDomainBoundaryNodes()"
 #endif
 
 #ifdef DEBUG_VER
@@ -140,7 +146,6 @@ SUBROUTINE MarkInternalNodes(obj)
                                  iface=iface, isLocal=.TRUE.)
       DO kk = 1, SIZE(nptrs)
         ll = obj%GetLocalNodeNumber(globalNode=nptrs(kk), islocal=.FALSE.)
-        ! obj%nodeData(ll)%ptr%nodeType = TypeNode%domainBoundary
         CALL NodeData_SetNodeType(obj%nodeData(ll)%ptr, &
                                   TypeNode%domainBoundary)
       END DO
@@ -151,7 +156,7 @@ SUBROUTINE MarkInternalNodes(obj)
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                           '[END] ')
 #endif
-END SUBROUTINE MarkInternalNodes
+END SUBROUTINE MarkDomainBoundaryNodes
 
 !----------------------------------------------------------------------------
 !                                                             Include errors

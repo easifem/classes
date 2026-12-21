@@ -29,9 +29,9 @@ CONTAINS
 !                                                      DisplayFacetToCellData
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE dc_DisplayFacetToCellData
+MODULE PROCEDURE obj_DisplayFacetToCellData
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "dc_DisplayFacetToCellData()"
+  CHARACTER(*), PARAMETER :: myName = "obj_DisplayFacetToCellData()"
 #endif
 
   INTEGER(I4B) :: ii, tsize
@@ -72,6 +72,6 @@ MODULE PROCEDURE dc_DisplayFacetToCellData
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
                           '[END] ')
 #endif
-END PROCEDURE dc_DisplayFacetToCellData
+END PROCEDURE obj_DisplayFacetToCellData
 
 END SUBMODULE IOMethods

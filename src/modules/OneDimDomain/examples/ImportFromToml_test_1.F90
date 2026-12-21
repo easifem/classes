@@ -4,7 +4,7 @@
 !
 ! ImportFromToml(tomlName, filename) opens the TOML file, finds the
 ! table tomlName and reads its keys domain, totalElements and
-! elemLength. The file ImportFromToml_test_1.toml has two tables:
+! elemLength. The file ImportFromToml_test_1.toml has three tables:
 !
 ! [onedimDomain1]
 ! domain = [0.0, 2.0]
@@ -13,6 +13,11 @@
 ! [onedimDomain2]
 ! domain = [0.0, 2.0]
 ! elemLength = 0.25
+!
+! [onedimDomain3]
+! domain = [0.0, 2.0]
+! totalElements = 4
+! elemLength = [0.5, 0.25, 0.75, 0.5]
 !
 ! Write the domain ends as reals (0.0, not 0).
 
@@ -56,6 +61,23 @@ BLOCK
           "ImportFromToml: [onedimDomain2] totalNodes")
   CALL OK(ABS(obj%GetNodeCoord(globalNode=9) - 2.0_DFP) .LT. tol, &
           "ImportFromToml: [onedimDomain2] last node")
+  CALL obj%DEALLOCATE()
+END BLOCK
+
+! Test 3: domain, totalElements and a list give one length per element
+BLOCK
+  TYPE(OneDimDomain_) :: obj
+
+  CALL obj%ImportFromToml(tomlName="onedimDomain3", filename=filename, &
+                          printToml=math%yes)
+  CALL OK(obj%GetTotalElements() .EQ. 4, &
+          "ImportFromToml: [onedimDomain3] totalElements")
+  CALL OK(ABS(obj%GetElemLength(globalElement=2) - 0.25_DFP) .LT. tol, &
+          "ImportFromToml: [onedimDomain3] elemLength(2)")
+  CALL OK(ABS(obj%GetNodeCoord(globalNode=3) - 0.75_DFP) .LT. tol, &
+          "ImportFromToml: [onedimDomain3] node 3")
+  CALL OK(ABS(obj%GetNodeCoord(globalNode=5) - 2.0_DFP) .LT. tol, &
+          "ImportFromToml: [onedimDomain3] last node")
   CALL obj%DEALLOCATE()
 END BLOCK
 

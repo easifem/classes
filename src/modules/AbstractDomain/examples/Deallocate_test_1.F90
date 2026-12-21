@@ -2,8 +2,8 @@
 ! date: 2026-12-13
 ! summary: Deallocate a domain and initiate it again
 !
-! Deallocate resets the meta data and frees the node coordinates and
-! the kdtree. The domain can then be initiated again.
+! Deallocate resets the meta data and frees the meshes. The domain can
+! then be initiated again.
 !
 ! The mesh very_small_quad4_mesh.h5 is the unit square with nine
 ! nodes and four Quadrangle4 elements (13 to 16).
@@ -31,7 +31,6 @@ CALL obj%Initiate(hdf5=meshfile, group="")
 
 ! Test 1: Deallocate resets the domain
 BLOCK
-  CALL obj%InitiateKdtree()
   CALL obj%DEALLOCATE()
   CALL OK(.NOT. obj%IsInitiated(), "IsInitiated")
   CALL OK(obj%GetNSD() .EQ. 0_I4B, "nsd")
@@ -42,13 +41,6 @@ END BLOCK
 BLOCK
   CALL obj%Initiate(hdf5=meshfile, group="")
   CALL OK(obj%GetTotalNodes() .EQ. 9_I4B, "Initiate again")
-END BLOCK
-
-! Test 3: DeallocateKdtree keeps the domain
-BLOCK
-  CALL obj%InitiateKdtree()
-  CALL obj%DeallocateKdtree()
-  CALL OK(obj%IsInitiated(), "DeallocateKdtree")
 END BLOCK
 
 CALL obj%DEALLOCATE()

@@ -2,10 +2,8 @@
 ! date: 2026-10-22
 ! summary: Get node coordinates of the domain
 !
-! GetNodeCoord returns the coordinates of all nodes (nsd rows), of
-! the nodes of a mesh (three rows), of a list of nodes, or of one
-! node (nsd rows). GetNodeCoordPointer returns a pointer to the
-! node coordinates of the domain.
+! GetNodeCoord returns the coordinates of all nodes, of the nodes of a
+! mesh, of a list of nodes, or of one node. The number of rows is nsd.
 !
 ! The mesh very_small_quad4_mesh.h5 is the unit square: four
 ! Quadrangle4 elements (13 to 16), eight Line2 elements (5 to 12) on
@@ -34,7 +32,6 @@ PROGRAM main
   TYPE(FEDomain_) :: obj
   REAL(DFP), PARAMETER :: tol = 1.0E-8_DFP
   REAL(DFP), ALLOCATABLE :: xij(:, :)
-  REAL(DFP), POINTER :: ptr(:, :)
   REAL(DFP) :: xx(3, 10), x(3)
   REAL(DFP) :: buf(3, 20)
   INTEGER(I4B) :: nrow, ncol, tsize
@@ -68,9 +65,6 @@ PROGRAM main
                         DIM=1_I4B)
   CALL OK(nrow .EQ. 2_I4B .AND. ncol .EQ. 8_I4B, &
           "nodes of the curve mesh without allocation")
-  ptr => obj%GetNodeCoordPointer()
-  CALL OK(SIZE(ptr, 2) .EQ. 9_I4B, "GetNodeCoordPointer")
-  ptr => NULL()
 
   CALL obj%DEALLOCATE()
   CALL meshfile%DEALLOCATE()

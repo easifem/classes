@@ -39,6 +39,8 @@ PUBLIC :: TriangleH1HierarchicalFE_
 PUBLIC :: TriangleH1HierarchicalFEPointer_
 PUBLIC :: TriangleH1HierarchicalFEPointer
 
+PUBLIC :: FiniteElementDeallocate
+
 !----------------------------------------------------------------------------
 !                                                  TriangleH1HierarchicalFE_
 !----------------------------------------------------------------------------
@@ -197,6 +199,63 @@ INTERFACE TriangleH1HierarchicalFEPointer
     !! Allocated and initiated finite element target.
   END FUNCTION obj_TriangleH1HierarchicalFEPointer2
 END INTERFACE TriangleH1HierarchicalFEPointer
+
+!----------------------------------------------------------------------------
+!                                                          Deallocate@Methods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-19
+! summary: Deallocates a vector of `TriangleH1HierarchicalFE_` objects
+!
+! Resets each element of `obj` and then deallocates the vector.
+! If `obj` is not allocated, nothing happens.
+! This is a specific procedure of the generic `FiniteElementDeallocate`.
+!
+! Examples
+!
+! - [test 1](|classes|TriangleH1HierarchicalFE/examples/TriangleH1HierarchicalFE_Deallocate_test_1.F90)
+!
+! See also: [[Deallocate_Ptr_Vector]]
+
+INTERFACE FiniteElementDeallocate
+  MODULE SUBROUTINE Deallocate_Vector(obj)
+    TYPE(TriangleH1HierarchicalFE_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
+    !! Allocatable finite element value vector to reset and deallocate.
+  END SUBROUTINE Deallocate_Vector
+END INTERFACE FiniteElementDeallocate
+
+!----------------------------------------------------------------------------
+!                                                          Deallocate@Methods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-19
+! summary: Deallocates a vector of `TriangleH1HierarchicalFEPointer_`
+!
+! Resets the target of each associated pointer, nullifies the pointer and
+! then deallocates the vector `obj`.
+! If `obj` is not allocated, nothing happens.
+! This is a specific procedure of the generic `FiniteElementDeallocate`.
+!
+! @note
+! The routine does not free the targets.
+! Use the intrinsic `DEALLOCATE` on them if you own them.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|TriangleH1HierarchicalFE/examples/TriangleH1HierarchicalFE_Deallocate_test_1.F90)
+!
+! See also: [[Deallocate_Vector]]
+
+INTERFACE FiniteElementDeallocate
+  MODULE SUBROUTINE Deallocate_Ptr_Vector(obj)
+    TYPE(TriangleH1HierarchicalFEPointer_), ALLOCATABLE, &
+      INTENT(INOUT) :: obj(:)
+    !! Allocatable pointer-wrapper vector; target allocations are not freed.
+  END SUBROUTINE Deallocate_Ptr_Vector
+END INTERFACE FiniteElementDeallocate
 
 !----------------------------------------------------------------------------
 !                                           GetLocalElemShapeData@GetMethods

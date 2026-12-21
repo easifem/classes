@@ -20,7 +20,6 @@ USE FEDomainConnectivity_Class, ONLY: FEDomainConnectivity_
 USE CSRMatrix_Method, ONLY: CSRMatrix_SetSparsity => SetSparsity
 USE CSRMatrix_Method, ONLY: CSRMatrix_GetMatrixProp => GetMatrixProp
 USE Display_Method, ONLY: ToString, Display
-USE InputUtility, ONLY: Input
 USE ReallocateUtility, ONLY: Reallocate
 USE BaseType, ONLY: math => TypeMathOpt
 IMPLICIT NONE
@@ -133,6 +132,11 @@ MODULE PROCEDURE obj_SetSparsity2
   matProp = CSRMatrix_GetMatrixProp(mat)
 
   IF (matProp .EQ. "RECTANGLE") THEN
+#ifdef DEBUG_VER
+    CALL AssertError2(SIZE(domains), 2, myName, &
+                      "a RECTANGLE matrix needs two domains, " // &
+                      "a=SIZE(domains), b=2")
+#endif
     CALL part2_obj_Set_sparsity2(domains=domains, mat=mat)
   ELSE
     CALL part1_obj_Set_sparsity2(domains=domains, mat=mat)
@@ -227,15 +231,14 @@ END SUBROUTINE part1_obj_Set_sparsity2
 !----------------------------------------------------------------------------
 
 SUBROUTINE part2_obj_Set_sparsity2(domains, mat)
-  CLASS(AbstractDomainPointer_), INTENT(IN) :: domains(2)
+  CLASS(AbstractDomainPointer_), INTENT(IN) :: domains(:)
   TYPE(CSRMatrix_), INTENT(INOUT) :: mat
 
   ! internal variables
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "part2_obj_Set_sparsity2()"
 #endif
-  INTEGER(I4B), PARAMETER :: tvar = 2, ivar = 1, jvar = 1
-  INTEGER(I4B) :: nsd(tvar), ii
+  INTEGER(I4B), PARAMETER :: ivar = 1, jvar = 1
   CLASS(AbstractMesh_), POINTER :: rowMesh, colMesh
   CLASS(AbstractDomain_), POINTER :: rowDomain, colDomain
   TYPE(FEDomainConnectivity_) :: domainConn
@@ -246,10 +249,6 @@ SUBROUTINE part2_obj_Set_sparsity2(domains, mat)
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
                           '[START] ')
 #endif
-
-  DO ii = 1, tvar
-    nsd(ii) = domains(ii)%ptr%GetNSD()
-  END DO
 
   rowDomain => NULL()
   colDomain => NULL()
@@ -268,8 +267,8 @@ SUBROUTINE part2_obj_Set_sparsity2(domains, mat)
 
   rowMesh => NULL()
   colMesh => NULL()
-  rowMesh => rowDomain%GetMeshPointer(DIM=nsd(1))
-  colMesh => colDomain%GetMeshPointer(DIM=nsd(2))
+  rowMesh => rowDomain%GetMeshPointer()
+  colMesh => colDomain%GetMeshPointer()
 
 #ifdef DEBUG_VER
   isok = ASSOCIATED(rowMesh)
@@ -368,54 +367,66 @@ END PROCEDURE obj_SetMaterial
 
 MODULE PROCEDURE obj_SetNodeCoord
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "obj_SetNodeCoord1()"
-  LOGICAL(LGT) :: problem, isok
+  CHARACTER(*), PARAMETER :: myName = "obj_SetNodeCoord()"
 #endif
-
-  REAL(DFP) :: scale0
-  LOGICAL(LGT) :: add0
-  INTEGER(I4B) :: ii, tnodes, nsd
+  CLASS(AbstractMesh_), POINTER :: meshptr, lowmesh
+  REAL(DFP), ALLOCATABLE :: xij(:, :)
+  INTEGER(I4B), ALLOCATABLE :: nptrs(:)
+  INTEGER(I4B) :: idim, ii, jj, kk, tnodes, nsd
+  LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
                           '[START] ')
 #endif
 
-#ifdef DEBUG_VER
-  isok = ALLOCATED(obj%nodeCoord)
-  CALL AssertError1(isok, myName, &
-                    "obj%nodeCoord not allocated.")
-
-  CALL AssertError2(SIZE(nodeCoord, 1), SIZE(obj%nodeCoord, 1), myName, &
-                    "a=nrow in nodeCoord, b=nrow in obj%nodeCoord")
-
-  CALL AssertError2(SIZE(nodeCoord, 2), SIZE(obj%nodeCoord, 2), myName, &
-                    "a=ncol in nodeCoord, b=ncol in obj%nodeCoord")
-#endif
-
-  scale0 = Input(option=scale, DEFAULT=math%one)
-  add0 = Input(option=addContribution, DEFAULT=math%no)
-  tnodes = SIZE(nodeCoord, 2)
   nsd = obj%nsd
-
-  IF (add0) THEN
-    DO CONCURRENT(ii=1:tnodes)
-      obj%nodeCoord(1:nsd, ii) = nodeCoord(1:nsd, ii) * scale0 &
-        + obj%nodeCoord(1:nsd, ii)
-    END DO
+  meshptr => obj%GetMeshPointer()
 
 #ifdef DEBUG_VER
-    CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
-                            '[END] ')
+  isok = ASSOCIATED(meshptr)
+  CALL AssertError1(isok, myName, "the domain is not initiated.")
+
+  CALL AssertError3(nsd, SIZE(nodeCoord, 1), myName, &
+                    "rows of nodeCoord are not enough, a=nsd, " // &
+                    "b=SIZE(nodeCoord, 1)")
+
+  CALL AssertError2(SIZE(nodeCoord, 2), meshptr%GetTotalNodes(), myName, &
+                    "a=ncol in nodeCoord, b=total nodes of the nsd mesh")
 #endif
 
-    RETURN
-  END IF
+  CALL meshptr%SetNodeCoord(nodeCoord=nodeCoord, scale=scale, &
+                            addContribution=addContribution)
 
-! make do concurrent loop for setting obj%nodeCoord to nodeCoord
-  DO CONCURRENT(ii=1:tnodes)
-    obj%nodeCoord(1:nsd, ii) = nodeCoord(1:nsd, ii)
+  ! Each mesh has its own copy of the coordinates. A node has the same global
+  ! number in all meshes.
+  DO idim = nsd - 1, 0, -1
+    lowmesh => obj%GetMeshPointer(dim=idim)
+    tnodes = lowmesh%GetTotalNodes()
+    ALLOCATE (xij(nsd, tnodes), nptrs(tnodes))
+
+    jj = 0
+    nodeloop: DO ii = 1, tnodes
+      kk = lowmesh%GetGlobalNodeNumber(localNode=ii)
+      isok = meshptr%IsNodePresent(globalNode=kk)
+      IF (.NOT. isok) CYCLE nodeloop
+
+      jj = jj + 1
+      nptrs(jj) = ii
+      kk = meshptr%GetLocalNodeNumber(globalNode=kk)
+      xij(1:nsd, jj) = nodeCoord(1:nsd, kk)
+    END DO nodeloop
+
+    IF (jj .GT. 0) THEN
+      CALL lowmesh%SetNodeCoord(nodeCoord=xij(:, 1:jj), &
+                                globalNode=nptrs(1:jj), islocal=math%yes, &
+                                scale=scale, addContribution=addContribution)
+    END IF
+
+    DEALLOCATE (xij, nptrs)
   END DO
+
+  NULLIFY (meshptr, lowmesh)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &

@@ -42,7 +42,7 @@ CONTAINS
 
 MODULE PROCEDURE obj_ApplyPointNeumannBC
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_ApplyPointNeumannBC1()"
+CHARACTER(*), PARAMETER :: myName = "obj_ApplyPointNeumannBC()"
 #endif
 
 INTEGER(I4B), PARAMETER :: expandFactor = 2

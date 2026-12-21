@@ -132,6 +132,11 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 tsize = (iend - istart) / stride + 1
 
+#ifdef DEBUG_VER
+CALL AssertError2((iend_value - istart_value) / stride_value + 1, tsize, &
+                  myName, "a=size of the range of VALUE, b=tsize")
+#endif
+
 CALL lis_vector_get_values_from_range2( &
   obj%lis_ptr, istart, stride, tsize, VALUE, istart_value, stride_value, ierr)
 
@@ -167,6 +172,11 @@ isAdd = Input(option=addContribution, default=math%no)
 isScale = PRESENT(scale)
 areal = Input(option=scale, default=math%one)
 tsize = (iend - istart) / stride + 1
+
+#ifdef DEBUG_VER
+CALL AssertError2((iend_value - istart_value) / stride_value + 1, tsize, &
+                  myName, "a=size of the range of VALUE, b=tsize")
+#endif
 jj = istart_value + (tsize - 1) * stride_value
 
 IF (.NOT. isAdd) THEN

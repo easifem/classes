@@ -17,8 +17,6 @@
 SUBMODULE(AbstractDomain_Class) HDFMethods
 USE Display_Method, ONLY: ToString
 USE HDF5FileUtility, ONLY: HDF5ReadScalar
-USE HDF5FileUtility, ONLY: HDF5ReadVector
-USE HDF5FileUtility, ONLY: HDF5ReadMatrix
 USE BaseType, ONLY: math => TypeMathOpt
 IMPLICIT NONE
 
@@ -148,10 +146,6 @@ SUBROUTINE AbstractDomainImportMetaData(obj, hdf5, group)
   ! tNodes
   CALL HDF5ReadScalar(hdf5=hdf5, check=math%yes, group=group, &
                       VALUE=obj%tNodes, fieldname="tNodes")
-
-  ! nodeCoord
-  CALL HDF5ReadMatrix(hdf5=hdf5, check=math%yes, group=group, &
-                      VALUE=obj%nodeCoord, fieldname="nodeCoord")
 
   ! is node number sparse
   isok = (obj%maxNptrs - obj%minNptrs) .EQ. (obj%tNodes - 1)

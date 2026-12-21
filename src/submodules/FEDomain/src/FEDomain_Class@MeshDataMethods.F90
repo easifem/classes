@@ -61,7 +61,7 @@ END PROCEDURE obj_InitiateNodeToElements
 
 MODULE PROCEDURE obj_InitiateNodeToNodes
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "obj_InitiateExtraNodeToNodes()"
+  CHARACTER(*), PARAMETER :: myName = "obj_InitiateNodeToNodes()"
 #endif
 
 #ifdef DEBUG_VER
@@ -137,7 +137,7 @@ MODULE PROCEDURE obj_InitiateFacetElements
 
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
                           '[START] ')
-#endif DEBUG_VER
+#endif
 
   IF (ASSOCIATED(obj%meshVolume)) &
     CALL obj%meshVolume%InitiateFacetElements()
@@ -151,7 +151,7 @@ MODULE PROCEDURE obj_InitiateFacetElements
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
                           '[END] ')
-#endif DEBUG_VER
+#endif
 END PROCEDURE obj_InitiateFacetElements
 
 !----------------------------------------------------------------------------

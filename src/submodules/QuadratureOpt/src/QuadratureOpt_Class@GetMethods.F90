@@ -20,10 +20,14 @@ SUBMODULE(QuadratureOpt_Class) GetMethods
 USE BaseType, ONLY: math => TypeMathOpt
 USE BaseType, ONLY: TypeElemNameOpt
 USE Display_Method, ONLY: ToString
+USE HexahedronInterpolationUtility, ONLY: FacetConnectivity_Hexahedron
+USE HexahedronInterpolationUtility, ONLY: QuadratureNumber_Hexahedron
+USE HexahedronInterpolationUtility, ONLY: QuadraturePoint_Hexahedron_
 USE LineInterpolationUtility, ONLY: QuadratureNumber_Line
 USE LineInterpolationUtility, ONLY: QuadraturePoint_Line_
 USE MappingUtility, ONLY: BarycentricCoordTriangle_
 USE MappingUtility, ONLY: FromBiUnitLine2Segment_
+USE MappingUtility, ONLY: FromBiUnitQuadrangle2Quadrangle_
 USE QuadrangleInterpolationUtility, ONLY: FacetConnectivity_Quadrangle
 USE QuadrangleInterpolationUtility, ONLY: QuadratureNumber_Quadrangle
 USE QuadrangleInterpolationUtility, ONLY: QuadraturePoint_Quadrangle_
@@ -644,6 +648,151 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE Quadrangle_GetQuadraturePoints
+
+!----------------------------------------------------------------------------
+!                                              Hexahedron_GetQuadraturePoints
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE Hexahedron_GetQuadraturePoints
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "Hexahedron_GetQuadraturePoints()"
+LOGICAL(LGT) :: isok
+#endif
+
+INTEGER(I4B), PARAMETER :: nsd = 3
+INTEGER(I4B) :: nips(3), nrow, ncol
+REAL(DFP) :: xij(3, 8)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+isok = .NOT. (obj%isOrder .AND. obj%isNips)
+CALL AssertError1(isok, myName, "Both isOrder and isNips are set.")
+
+isok = obj%xidim .EQ. nsd
+CALL AssertError1(isok, myName, &
+                  "obj%xidim should be 3, but it is "//ToString(obj%xidim))
+#endif
+
+nips = obj%nips(1:3)
+IF (obj%isOrder) THEN
+  nips = QuadratureNumber_Hexahedron( &
+         p=obj%order(1), q=obj%order(2), r=obj%order(3), &
+         quadType1=obj%quadratureType(1), quadType2=obj%quadratureType(2), &
+         quadType3=obj%quadratureType(3))
+END IF
+
+CALL Reallocate(quad%points, nsd + 1, PRODUCT(nips))
+
+xij = GetVertexCoord(obj, TypeElemNameOpt%hexahedron)
+
+CALL QuadraturePoint_Hexahedron_( &
+  nipsx=nips(1:1), nipsy=nips(2:2), nipsz=nips(3:3), &
+  quadType1=obj%quadratureType(1), quadType2=obj%quadratureType(2), &
+  quadType3=obj%quadratureType(3), refHexahedron=obj%refelemDomain, &
+  xij=xij(1:nsd, 1:8), alpha1=obj%alpha(1), beta1=obj%beta(1), &
+  lambda1=obj%lambda(1), alpha2=obj%alpha(2), beta2=obj%beta(2), &
+  lambda2=obj%lambda(2), alpha3=obj%alpha(3), beta3=obj%beta(3), &
+  lambda3=obj%lambda(3), ans=quad%points, nrow=nrow, ncol=ncol)
+
+quad%txi = nsd
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE Hexahedron_GetQuadraturePoints
+
+!----------------------------------------------------------------------------
+!                                         Hexahedron_GetFacetQuadraturePoints
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE Hexahedron_GetFacetQuadraturePoints
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "Hexahedron_GetFacetQuadraturePoints()"
+LOGICAL(LGT) :: isok
+#endif
+
+INTEGER(I4B), PARAMETER :: nsd = 3
+! Cell direction of face directions 1 and 2, for each face. Face
+! direction 1 runs from face vertex 1 to 2, direction 2 from 1 to 4.
+INTEGER(I4B), PARAMETER :: faceAxis(2, 6) = RESHAPE( &
+                           [2, 1, 1, 2, 3, 2, 2, 3, 1, 3, 1, 3], [2, 6])
+INTEGER(I4B) :: nips(2), ax(2), nrow, ncol, faceCon(4, 6), ii
+REAL(DFP) :: xij(3, 8), faceXij(3, 4)
+REAL(DFP), ALLOCATABLE :: xi(:, :)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+isok = .NOT. (obj%isOrder .AND. obj%isNips)
+CALL AssertError1(isok, myName, "Both isOrder and isNips are set.")
+
+isok = obj%xidim .EQ. nsd
+CALL AssertError1(isok, myName, &
+                  "obj%xidim should be 3, but it is "//ToString(obj%xidim))
+
+isok = (localFaceNumber .GE. 1) .AND. (localFaceNumber .LE. 6)
+CALL AssertError1(isok, myName, &
+                  "localFaceNumber should be from 1 to 6, but it is "// &
+                  ToString(localFaceNumber))
+#endif
+
+ax = faceAxis(1:2, localFaceNumber)
+
+nips = obj%nips(ax)
+IF (obj%isOrder) THEN
+  DO ii = 1, 2
+    nips(ii) = QuadratureNumber_Line(order=obj%order(ax(ii)), &
+                                     quadType=obj%quadratureType(ax(ii)))
+  END DO
+END IF
+
+! Points and weights on the reference quadrangle
+CALL Reallocate(facetQuad%points, 3, nips(1) * nips(2))
+CALL QuadraturePoint_Quadrangle_( &
+  nipsx=nips(1:1), nipsy=nips(2:2), quadType1=obj%quadratureType(ax(1)), &
+  quadType2=obj%quadratureType(ax(2)), refQuadrangle=obj%refelemDomain, &
+  alpha1=obj%alpha(ax(1)), beta1=obj%beta(ax(1)), &
+  lambda1=obj%lambda(ax(1)), alpha2=obj%alpha(ax(2)), &
+  beta2=obj%beta(ax(2)), lambda2=obj%lambda(ax(2)), &
+  ans=facetQuad%points, nrow=nrow, ncol=ncol)
+facetQuad%txi = 2
+
+! Vertices of the face, in the order of the Lagrange basis
+xij = GetVertexCoord(obj, TypeElemNameOpt%hexahedron)
+faceCon = FacetConnectivity_Hexahedron(baseInterpol="LAGRANGE", &
+                                       baseContinuity="H1")
+faceXij = xij(1:nsd, faceCon(1:4, localFaceNumber))
+
+! The bilinear map starts from the biunit square
+ALLOCATE (xi(2, ncol))
+xi = facetQuad%points(1:2, 1:ncol)
+IF ((obj%refelemDomain .EQ. "U") .OR. (obj%refelemDomain .EQ. "u")) THEN
+  xi = 2.0_DFP * xi - 1.0_DFP
+END IF
+
+CALL Reallocate(quad%points, nsd + 1, ncol)
+CALL FromBiUnitQuadrangle2Quadrangle_( &
+  xin=xi, x1=faceXij(1:nsd, 1), x2=faceXij(1:nsd, 2), &
+  x3=faceXij(1:nsd, 3), x4=faceXij(1:nsd, 4), ans=quad%points, &
+  nrow=nrow, ncol=ncol)
+quad%points(nsd + 1, 1:ncol) = facetQuad%points(3, 1:ncol)
+quad%txi = nsd
+
+DEALLOCATE (xi)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE Hexahedron_GetFacetQuadraturePoints
 
 !----------------------------------------------------------------------------
 !                                                    GetTotalQuadraturePoints

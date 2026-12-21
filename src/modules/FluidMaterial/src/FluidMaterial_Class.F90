@@ -28,14 +28,16 @@
 !
 
 MODULE FluidMaterial_Class
-USE GlobalData, ONLY: I4B, LGT, DFP
-USE String_Class, ONLY: String
-USE ExceptionHandler_Class, ONLY: e
-USE HDF5File_Class, ONLY: HDF5File_
-USE AbstractMaterial_Class, ONLY: AbstractMaterial_
-USE AbstractFluidMechanicsModel_Class, ONLY: AbstractFluidMechanicsModel_
-USE MeshSelection_Class, ONLY: MeshSelectionPointer_, MeshSelection_
 USE AbstractDomain_Class, ONLY: AbstractDomain_
+USE AbstractFluidMechanicsModel_Class, ONLY: AbstractFluidMechanicsModel_
+USE AbstractMaterial_Class, ONLY: AbstractMaterial_
+USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
+USE HDF5File_Class, ONLY: HDF5File_
+USE MeshSelection_Class, ONLY: MeshSelection_
+USE MeshSelection_Class, ONLY: MeshSelectionPointer_
+USE String_Class, ONLY: String
 USE tomlf, ONLY: toml_table
 USE TxtFile_Class, ONLY: TxtFile_
 
@@ -332,17 +334,34 @@ END INTERFACE
 ! Note that this method will not initiate obj(materialNo)%ptr
 ! After this call user has to call Initiate method on it
 !
+! Without `materialName`, the routine only sets the region: it may be
+! called again with `region` and `FluidMaterialToMesh` for a material
+! that already exists, and it keeps that material. In a debug build,
+! `obj` is checked (size, pointer not yet associated) only when
+! `materialName` is present.
+!
+! Changes:
+!   - 2026-12-21: The debug checks of `obj` run only with
+!     `materialName`. Before, a call with only `region` raised an error
+!     for an existing material and could index `obj` out of bounds
+!     (#1288).
+!
 ! Examples
 !
 ! - [test 1](|classes|FluidMaterial/examples/AddFluidMaterial_test_1.F90)
+! - [test 2](|classes|FluidMaterial/examples/AddFluidMaterial_test_2.F90)
+!   set only the region of an existing material
 
 INTERFACE
   MODULE SUBROUTINE obj_AddFluidMaterial( &
     obj, tMaterials, materialNo, materialName, FluidMaterialToMesh, &
     region)
     TYPE(FluidMaterialPointer_), INTENT(INOUT) :: obj(:)
+    !! vector of fluid materials
     INTEGER(I4B), INTENT(IN) :: tMaterials
+    !! total number of fluid materials; used only in debug checks
     INTEGER(I4B), INTENT(IN) :: materialNo
+    !! index of the material in `obj` and `FluidMaterialToMesh`
     CHARACTER(*), OPTIONAL, INTENT(IN) :: materialName
     !! Name of the material
     !! If it is provided then we call FluidMaterialFactory to
@@ -538,11 +557,22 @@ END INTERFACE
 !
 !  This routine initiates several FluidMaterialPointer_ objects
 !  from the array of toml table
-!  If the array of toml is not found then the size of obj will be set to 0
+!
+! For each name in `materialNames` it reads the sub-table of that name.
+! A name without its sub-table is a user error: a debug build raises an
+! error and returns, with `tsize` the number of materials read before
+! it. A release build does not check it.
+!
+! Changes:
+!   - 2026-12-21: A missing sub-table is an error; `tsize` counts the
+!     materials read. Before, the routine passed the missing table to
+!     `ImportFromToml` and crashed (#1287).
 !
 ! Examples
 !
 ! - [test 2](|classes|FluidMaterial/examples/ImportFromToml_test_2.F90)
+! - [test 4](|classes|FluidMaterial/examples/ImportFromToml_test_4.F90)
+!   a name without its sub-table
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml2(obj, table, materialNames, tsize, &
@@ -557,11 +587,7 @@ INTERFACE
     !! It should be provided by the user
     !! In the table we will look for nodes with these names
     INTEGER(I4B), INTENT(OUT) :: tsize
-    !! How many material read from the toml table
-    !! If tSize equals to the size of materialNames, then
-    !! all the materials are read from the toml table
-    !! Otherwise size(materialNames) - tsize materials are not
-    !! read successfully from the toml table
+    !! Number of materials read; SIZE(materialNames) when all are found
     TYPE(MeshSelectionPointer_), OPTIONAL, INTENT(INOUT) :: region(:)
     !! It should be allocated outside
     !! The size of regions should be alteast size of materialNames
@@ -597,6 +623,7 @@ INTERFACE
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
     !! Name of the toml file
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
+    !! Not used yet: the toml table is not printed
     INTEGER(I4B), INTENT(OUT) :: tsize
     !! See docs of `obj_ImportFromToml2`
     TYPE(MeshSelectionPointer_), OPTIONAL, ALLOCATABLE, INTENT(INOUT) :: &
@@ -618,30 +645,32 @@ END INTERFACE FluidMaterialImportFromToml
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2025-07-30
-! summary:  Read FluidMaterialNames from the toml table
+! summary:  Read fluidMaterialNames from the toml table
 !
 !# Introduction
 !
-! This routine reads the FluidMaterialNames (a String) from the toml table
-! It will reallocate materialNames and return the size of it in tsize.
+! This routine reads the names of the fluid materials, the string
+! array `fluidMaterialNames`, from the toml table. It reallocates
+! `materialNames` and returns its size in `tsize`.
 !
 ! Then you can allocate a vector of FluidMaterialPointer_ with tsize
-! Then you can call FluidMaterialImportFromToml to read the materials
+! and call FluidMaterialImportFromToml to read the materials.
 !
-! Your toml table looks something like the following (For details
-! see FluidMaterial2.toml):
+! The table looks like the table `[fluids]` of
+! `FluidMaterial/examples/FluidMaterial_test.toml`:
 !
 ! ```toml
-! FluidMaterialNames = ['Fluid1', 'Fluid2', 'Fluid3']
-! # other data
+! [fluids]
+! fluidMaterialNames = ["fluid1", "fluid2"]
+! # one sub-table per name: [fluids.fluid1] and [fluids.fluid2]
 ! ```
 !
-! To read FluidMaterial2.toml you will do the following tasks:
+! To read the materials:
 !
-! 1. CALL ReadFluidMaterialNamesFromToml(table, materialNames, tsize)
+! 1. CALL FluidMaterialNamesFromToml(table, materialNames, tsize)
 ! 2. ALLOCATE(obj(tsize), region(tsize))
-! 3. CALL FluidMaterialImportFromToml(obj,table,materialNames,tsize,&
-!                                     region,dom)
+! 3. CALL FluidMaterialImportFromToml(obj, table, materialNames, tsize, &
+!                                     region, dom)
 !
 ! Examples
 !

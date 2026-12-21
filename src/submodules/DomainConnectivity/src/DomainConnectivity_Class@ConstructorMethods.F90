@@ -16,12 +16,11 @@
 !
 
 SUBMODULE(DomainConnectivity_Class) ConstructorMethods
-USE BaseMethod
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: &
-  modName = "Domain_Connectivity_Class@ContructorMethods.F90"
+CHARACTER(*), PARAMETER :: modName = &
+  "DomainConnectivity_Class@ConstructorMethods.F90"
 #endif
 
 CONTAINS
@@ -30,9 +29,9 @@ CONTAINS
 !                                                             Deallocate
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE dc_Deallocate
+MODULE PROCEDURE obj_Deallocate
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "dc_Deallocate()"
+  CHARACTER(*), PARAMETER :: myName = "obj_Deallocate()"
 #endif
 
 #ifdef DEBUG_VER
@@ -40,28 +39,27 @@ MODULE PROCEDURE dc_Deallocate
                           '[START] ')
 #endif
 
-  obj%isInitiated = .FALSE.
   obj%isFacetToCell = .FALSE.
   obj%isNodeToNode = .FALSE.
   obj%isCellToCell = .FALSE.
   IF (ALLOCATED(obj%facetToCell)) DEALLOCATE(obj%facetToCell)
   IF (ALLOCATED(obj%nodeToNode)) DEALLOCATE(obj%nodeToNode)
   IF (ALLOCATED(obj%cellToCell)) DEALLOCATE(obj%cellToCell)
-  IF (ALLOCATED(obj%elemToElem)) DEALLOCATE(obj%elemToElem)
+  IF (ALLOCATED(obj%cellToCellExtraData)) DEALLOCATE(obj%cellToCellExtraData)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
                           '[END] ')
 #endif
-END PROCEDURE dc_Deallocate
+END PROCEDURE obj_Deallocate
 
 !----------------------------------------------------------------------------
 !                                                               Deallocate
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE dc_Deallocate2
+MODULE PROCEDURE obj_Deallocate2
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "dc_Deallocate2()"
+  CHARACTER(*), PARAMETER :: myName = "obj_Deallocate2()"
 #endif
 
   INTEGER(I4B) :: ii
@@ -82,15 +80,15 @@ MODULE PROCEDURE dc_Deallocate2
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
                           '[END] ')
 #endif
-END PROCEDURE dc_Deallocate2
+END PROCEDURE obj_Deallocate2
 
 !----------------------------------------------------------------------------
 !                                                               Deallocate
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE dc_Deallocate3
+MODULE PROCEDURE obj_Deallocate3
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "dc_Deallocate3()"
+  CHARACTER(*), PARAMETER :: myName = "obj_Deallocate3()"
 #endif
 
   INTEGER(I4B) :: ii
@@ -114,15 +112,15 @@ MODULE PROCEDURE dc_Deallocate3
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
                           '[END] ')
 #endif
-END PROCEDURE dc_Deallocate3
+END PROCEDURE obj_Deallocate3
 
 !----------------------------------------------------------------------------
 !                                                                 Final
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE dc_Final
+MODULE PROCEDURE obj_Final
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "dc_Final()"
+  CHARACTER(*), PARAMETER :: myName = "obj_Final()"
 #endif
 
 #ifdef DEBUG_VER
@@ -136,7 +134,7 @@ MODULE PROCEDURE dc_Final
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
                           '[END] ')
 #endif
-END PROCEDURE dc_Final
+END PROCEDURE obj_Final
 
 !----------------------------------------------------------------------------
 !

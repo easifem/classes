@@ -22,5 +22,4 @@ target_sources(
           ${src_path}/AbstractField_Class@GetMethods.F90
           ${src_path}/AbstractField_Class@SetMethods.F90
           ${src_path}/AbstractField_Class@IOMethods.F90
-          ${src_path}/AbstractField_Class@HDFMethods.F90
-          ${src_path}/AbstractField_Class@WriteDataMethods.F90)
+          ${src_path}/AbstractField_Class@HDFMethods.F90)

@@ -1,0 +1,35 @@
+$MeshFormat
+4.1 0 8
+$EndMeshFormat
+$Entities
+0 0 0 1
+1 0 0 0 1 1 2 0 0
+$EndEntities
+$Nodes
+1 9 1 9
+3 1 0 9
+1
+2
+3
+4
+5
+6
+7
+8
+9
+0 0 0
+1 0 0
+0 1 0
+0 0 1
+1 0 1
+0 1 1
+0 0 2
+1 0 2
+0 1 2
+$EndNodes
+$Elements
+1 2 101 102
+3 1 6 2
+101 4 5 6 7 8 9
+102 1 2 3 4 5 6
+$EndElements

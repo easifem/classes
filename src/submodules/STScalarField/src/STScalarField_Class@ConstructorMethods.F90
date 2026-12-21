@@ -56,7 +56,8 @@ CALL AbstractNodeFieldInitiate( &
   obj=obj, obj2=obj2, copyFull=copyFull, copyStructure=copyStructure, &
   usePointer=usePointer)
 
-SELECT TYPE (obj2); CLASS IS (STScalarField_)
+SELECT TYPE (obj2)
+CLASS IS (STScalarField_)
   obj%timeCompo = obj2%timeCompo
 
   tsize = SafeSize(obj2%idofs)
@@ -64,6 +65,12 @@ SELECT TYPE (obj2); CLASS IS (STScalarField_)
   DO ii = 1, tsize
     obj%idofs(ii) = obj2%idofs(ii)
   END DO
+
+#ifdef DEBUG_VER
+CLASS DEFAULT
+  CALL AssertError1(math%no, myName, &
+                    "obj2 is not a STScalarField_ or a child of it")
+#endif
 END SELECT
 
 #ifdef DEBUG_VER
@@ -128,12 +135,9 @@ CALL AbstractNodeFieldInitiate( &
   obj=obj, name=name, engine=engine, fieldType=fieldType, comm=comm, &
   local_n=local_n, global_n=global_n, fedof=fedof, timefedof=timefedof, &
   storageFMT=obj%GetStorageFMT(), spaceCompo=dof_spaceCompo, &
-  isSpaceCompo=.TRUE., isSpaceCompoScalar=.TRUE., timeCompo=dof_timeCompo, &
-  isTimeCompo=.TRUE., isTimeCompoScalar=.TRUE., &
-  tPhysicalVarNames=dof_tPhysicalVarNames, physicalVarNames=dof_names, &
-  isPhysicalVarNames=.TRUE., isPhysicalVarNamesScalar=.TRUE., &
-  tSize=dof_tsize, tNodes=dof_tNodes, isTNodes=.TRUE., &
-  isTNodesScalar=.TRUE., geofedof=geofedof)
+  timeCompo=dof_timeCompo, tPhysicalVarNames=dof_tPhysicalVarNames, &
+  physicalVarNames=dof_names, tSize=dof_tsize, tNodes=dof_tNodes, &
+  geofedof=geofedof)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -170,7 +174,21 @@ END PROCEDURE obj_Deallocate
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Final
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Final()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 CALL obj%DEALLOCATE()
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_Final
 
 !----------------------------------------------------------------------------
@@ -189,23 +207,46 @@ END PROCEDURE obj_Deallocate_Ptr_Vector
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_STScalarFieldSafeAllocate1
-LOGICAL(LGT) :: isalloc
-INTEGER(I4B) :: tsize
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_STScalarFieldSafeAllocate1()"
+#endif
 
-isalloc = ALLOCATED(obj)
+TYPE(STScalarFieldPointer_), ALLOCATABLE :: temp(:)
+LOGICAL(LGT) :: isok
+INTEGER(I4B) :: ii, tsize
 
-IF (.NOT. isalloc) THEN
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+isok = ALLOCATED(obj)
+IF (.NOT. isok) THEN
   ALLOCATE (obj(newsize))
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+
   RETURN
 END IF
 
 tsize = SIZE(obj)
-
-IF (tsize .LT. newsize) THEN
-  CALL STScalarFieldDeallocate(obj)
-  ALLOCATE (obj(newsize))
+isok = tsize .LT. newsize
+IF (isok) THEN
+  ! grow the vector and keep its pointers; the fields are not changed
+  ALLOCATE (temp(newsize))
+  DO ii = 1, tsize
+    temp(ii)%ptr => obj(ii)%ptr
+  END DO
+  CALL MOVE_ALLOC(FROM=temp, TO=obj)
 END IF
 
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_STScalarFieldSafeAllocate1
 
 !----------------------------------------------------------------------------
