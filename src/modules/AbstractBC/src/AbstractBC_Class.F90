@@ -172,7 +172,7 @@ TYPE, ABSTRACT :: AbstractBC_
   INTEGER(I4B), ALLOCATABLE :: elemToFace(:, :)
   !! Cells and local faces of the boundary, size 2 by `tElemToFace`.
   !! Each column holds `localCellNum` and `localFaceNum`.
-  !! The columns follow the order of `localCellNum`.
+  !! The columns follow the order of the boundary elements in the mesh.
   !! A cell with two boundary faces has two consecutive columns.
   !! A `localFaceNum` of zero means the condition is not applied on that
   !! face.
@@ -268,6 +268,9 @@ CONTAINS
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetElemToEdge => &
     obj_GetElemToEdge
   !! Get one entry of the element to edge data
+  PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetDomainPointer => &
+    obj_GetDomainPointer
+  !! Get a pointer to the domain
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetMeshID => &
     obj_GetMeshID
   !! Get the mesh ids of the boundary
@@ -1055,6 +1058,35 @@ INTERFACE
     INTEGER(I4B), INTENT(OUT) :: localEdgeNumber
     !! local edge number
   END SUBROUTINE obj_GetElemToEdge
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                GetDomainPointer@GetMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-21
+! summary: Get a pointer to the domain of the boundary condition
+!
+! Returns the pointer that `Initiate` or an import stored in `obj`.
+! It is null if `obj` is not initiated.
+!
+! @note
+! The caller owns the domain. Do not deallocate the domain through this
+! pointer.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|AbstractBC/examples/SetElemToLocalBoundary_test_1.F90)
+
+INTERFACE
+  MODULE FUNCTION obj_GetDomainPointer(obj) RESULT(ans)
+    CLASS(AbstractBC_), INTENT(IN) :: obj
+    !! Abstract boundary condition
+    CLASS(AbstractDomain_), POINTER :: ans
+    !! Pointer to the domain
+  END FUNCTION obj_GetDomainPointer
 END INTERFACE
 
 !----------------------------------------------------------------------------

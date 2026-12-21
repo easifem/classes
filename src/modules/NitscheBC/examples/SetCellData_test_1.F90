@@ -2,10 +2,9 @@
 ! date: 2026-12-13
 ! summary: Set the cell data of a Nitsche condition and read it back
 !
-! SetCellData copies the master cell and the local facet ID of every
-! facet of a list of domain connectivities into the condition. It sorts
-! them by the entity number of the master cell, and keeps a CSR index
-! per cell entity (cellEntity).
+! SetCellData finds the cell and the local facet number of each facet of
+! the boundary of the condition. It groups them by the entity number of
+! the cell, and keeps the start index of each entity (cellEntity).
 !
 ! The mesh very_small_quad4_mesh.h5 is the unit square: four
 ! Quadrangle4 elements (13 to 16), all in surface entity 1, and eight
@@ -17,24 +16,24 @@
 !   |  13  |  15  |
 !   1 ---- 5 ---- 2
 !
-! The connectivity holds all eight boundary facets. Each cell has two
-! boundary facets. So after SetCellData there are eight entries, all
-! in cell entity 1, and each cell appears twice.
+! The condition is on curve 1, the bottom edge, with the facets (1, 5)
+! and (5, 2). Their cells are 13 and 15. So the condition has two entries,
+! not one for each of the eight boundary facets.
 !
 ! The tests check:
 !
 ! - GetMinCellEntity and GetMaxCellEntity give 1,
 ! - IsCellEntityPresent is true for entity 1 and false for entity 2,
-! - GetStartIndex and GetEndIndex of entity 1 give 1 and 8,
-! - GetCellElem gives each cell 13 to 16 twice,
+! - GetStartIndex and GetEndIndex of entity 1 give 1 and 2,
+! - GetCellElem gives the cells 13 and 15,
 ! - each (GetCellElem, GetLocalFacetID) pair is a pair of the
-!   connectivity.
+!   DomainConnectivity_ of the boundary,
+! - a second call gives the same data.
 
 PROGRAM main
 USE AbstractMesh_Class, ONLY: AbstractMesh_
 USE BaseType, ONLY: math => TypeMathOpt
 USE DomainConnectivity_Class, ONLY: DomainConnectivity_
-USE DomainConnectivity_Class, ONLY: DomainConnectivityPointer_
 USE ExceptionHandler_Class, ONLY: e
 USE FEDomain_Class, ONLY: FEDomain_
 USE GlobalData, ONLY: I4B
@@ -54,7 +53,6 @@ CHARACTER(*), PARAMETER :: tomlFileName = "SetCellData_test_1.toml"
 TYPE(HDF5File_) :: meshfile
 TYPE(FEDomain_) :: dom
 TYPE(DomainConnectivity_), TARGET :: domCon
-TYPE(DomainConnectivityPointer_) :: domConList(1)
 TYPE(NitscheBCPointer_), ALLOCATABLE :: nbc(:)
 CLASS(NitscheBC_), POINTER :: bc
 CLASS(AbstractMesh_), POINTER :: facetMesh, cellMesh
@@ -71,15 +69,12 @@ cellMesh => dom%GetMeshPointer(DIM=2_I4B)
 CALL domCon%InitiateFacetToCellData(facetMesh=facetMesh, &
                                     cellMesh=cellMesh, &
                                     DIM=2_I4B, isMaster=.TRUE.)
-domConList(1)%ptr => domCon
 
 CALL NitscheBCImportFromToml(obj=nbc, dom=dom, tomlName="nitscheBC", &
                              filename=tomlFileName)
 bc => GetNitscheBCPointer(bc=nbc, bcNo=1_I4B)
 
-! meshID(1) = 1 selects localID(1) = 1, that is domConList(1)
-CALL bc%SetCellData(meshID=[1_I4B], localID=[1_I4B], &
-                    tFacetElements=[8_I4B], domConList=domConList)
+CALL bc%SetCellData()
 
 ! Test 1: range of cell entities
 CALL OK(bc%GetMinCellEntity() .EQ. 1_I4B, "GetMinCellEntity")
@@ -92,24 +87,13 @@ CALL OK(.NOT. bc%IsCellEntityPresent(2_I4B), &
 
 ! Test 3: entries of entity 1
 CALL OK(bc%GetStartIndex(1_I4B) .EQ. 1_I4B, "GetStartIndex")
-CALL OK(bc%GetEndIndex(1_I4B) .EQ. 8_I4B, "GetEndIndex")
+CALL OK(bc%GetEndIndex(1_I4B) .EQ. 2_I4B, "GetEndIndex")
 
-! Test 4: each cell has two boundary facets
-BLOCK
-  INTEGER(I4B) :: ii, cell, ncell(13:16)
-  LOGICAL(LGT) :: isok
+! Test 4: the two cells at the bottom edge
+CALL OK(ALL([bc%GetCellElem(1_I4B), bc%GetCellElem(2_I4B)] &
+            .EQ. [13_I4B, 15_I4B]), "GetCellElem")
 
-  ncell = 0
-  isok = .TRUE.
-  DO ii = bc%GetStartIndex(1_I4B), bc%GetEndIndex(1_I4B)
-    cell = bc%GetCellElem(ii)
-    isok = isok .AND. cell .GE. 13 .AND. cell .LE. 16
-    IF (isok) ncell(cell) = ncell(cell) + 1
-  END DO
-  CALL OK(isok .AND. ALL(ncell .EQ. 2), "GetCellElem")
-END BLOCK
-
-! Test 5: cell and local facet ID stay together after the sort
+! Test 5: cell and local facet number belong together
 BLOCK
   INTEGER(I4B) :: ii
   INTEGER(I4B), ALLOCATABLE :: cells(:), facets(:)
@@ -118,17 +102,21 @@ BLOCK
   cells = domCon%MasterCellNumber()
   facets = domCon%MasterFacetLocalID()
   isok = .TRUE.
-  DO ii = 1, 8
+  DO ii = 1, 2
     isok = isok .AND. ANY(cells .EQ. bc%GetCellElem(ii) .AND. &
                           facets .EQ. bc%GetLocalFacetID(ii))
   END DO
   CALL OK(isok, "GetLocalFacetID")
 END BLOCK
 
+! Test 6: a second call
+CALL bc%SetCellData()
+CALL OK(bc%GetEndIndex(1_I4B) .EQ. 2_I4B .AND. &
+        bc%GetCellElem(2_I4B) .EQ. 15_I4B, "second call")
+
 bc => NULL()
 facetMesh => NULL()
 cellMesh => NULL()
-domConList(1)%ptr => NULL()
 CALL NitscheBCDeallocate(nbc)
 CALL domCon%DEALLOCATE()
 CALL dom%DEALLOCATE()

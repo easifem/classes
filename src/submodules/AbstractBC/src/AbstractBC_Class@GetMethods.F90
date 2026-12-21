@@ -130,6 +130,14 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_GetElemToEdge
 
 !----------------------------------------------------------------------------
+!                                                           GetDomainPointer
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetDomainPointer
+ans => obj%dom
+END PROCEDURE obj_GetDomainPointer
+
+!----------------------------------------------------------------------------
 !                                                                 GetMeshID
 !----------------------------------------------------------------------------
 

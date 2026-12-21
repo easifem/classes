@@ -17,7 +17,8 @@
 ! - GetTotalElemToFace is 2 and GetElemToFace gives (cell 1, face 1)
 !   and (cell 2, face 1),
 ! - GetTotalElemToEdge is 0, because the mesh is two dimensional,
-! - a second call does not change the data.
+! - a second call does not change the data,
+! - GetDomainPointer gives the domain.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
@@ -49,6 +50,8 @@ CALL boundary%Add(dim=1, meshID=[1])
 CALL boundary%Set()
 
 CALL obj%Initiate(boundary=boundary, dom=dom)
+
+CALL OK(ASSOCIATED(obj%GetDomainPointer(), dom), "GetDomainPointer")
 
 ! Test 1: no data before the call
 BLOCK
