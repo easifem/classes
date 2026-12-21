@@ -44,7 +44,7 @@ CHARACTER(*), PARAMETER :: myName = "obj_ExportHigherOrderNodeCoordToVTK()"
 
 LOGICAL(LGT) :: opentag_, closetag_, content_, isok
 INTEGER(I4B) :: ncells(1), npoints(1), cellOrder(3)
-INTEGER(I4B) :: iel, ii, jj, maxNNS, topoType
+INTEGER(I4B) :: iel, icell, ii, jj, maxNNS, topoType, tElements
 INTEGER(INT8), ALLOCATABLE :: types(:)
 INTEGER(I4B), ALLOCATABLE :: vtkindx(:), connectivity(:), &
                              offsets(:), cellcon(:)
@@ -79,7 +79,13 @@ END IF
 fedof => obj%fedof
 mesh => fedof%GetMeshPointer()
 
-ncells(1) = mesh%GetTotalElements()
+tElements = mesh%GetTotalElements()
+ncells(1) = 0
+DO iel = 1, tElements
+  isok = mesh%isElementActive(globalElement=iel, islocal=math%yes)
+  IF (isok) ncells(1) = ncells(1) + 1
+END DO
+! only the active elements are written
 npoints = obj%fedof%GetTotalDOF()
 
 opentag_ = Input(DEFAULT=math%yes, option=OpenTag)
@@ -113,10 +119,13 @@ IF (content_) THEN
             vtkindx(maxNNS))
 
   offsets(0) = 0
+  icell = 0
 
-  cell_loop: DO iel = 1, ncells(1)
+  cell_loop: DO iel = 1, tElements
     isok = mesh%isElementActive(globalElement=iel, islocal=math%yes)
     IF (.NOT. isok) CYCLE cell_loop
+
+    icell = icell + 1
 
     CALL fedof%GetCellOrder(ans=cellOrder, tsize=jj, globalElement=iel, &
                             islocal=math%yes)
@@ -126,11 +135,11 @@ IF (content_) THEN
 
     CALL GetVtkElementTypeFromTopology_(topoType=topoType, &
                                         order=cellOrder(1), &
-                                        vtk_type=types(iel), &
+                                        vtk_type=types(icell), &
                                         nptrs=vtkindx, &
                                         tsize=ii)
 
-    offsets(iel) = offsets(iel - 1) + ii
+    offsets(icell) = offsets(icell - 1) + ii
 
     CALL fedof%SetFE(globalElement=iel, islocal=math%yes)
     feptr => fedof%GetFEPointer(globalElement=iel, islocal=math%yes)
@@ -148,7 +157,7 @@ IF (content_) THEN
 #endif
 
     DO ii = 1, jj
-      connectivity(offsets(iel) - jj + ii) = cellcon(vtkindx(ii)) - 1
+      connectivity(offsets(icell) - jj + ii) = cellcon(vtkindx(ii)) - 1
     END DO
 
   END DO cell_loop
@@ -166,7 +175,7 @@ IF (closetag_) THEN
   CALL vtk%CLOSE()
 END IF
 
-NULLIFY (mesh, fedof)
+NULLIFY (mesh, fedof, feptr)
 
 IF (ALLOCATED(types)) DEALLOCATE (types)
 IF (ALLOCATED(vtkindx)) DEALLOCATE (vtkindx)

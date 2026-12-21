@@ -4,9 +4,8 @@
 !
 ! SetElemLength has two forms:
 !
-! - SetElemLength(value(:)) sets the whole array. Use it on an object
-!   that has no elemLength yet (a new object, or one after
-!   Deallocate), after SetTotalElements.
+! - SetElemLength(value(:)) sets the whole array. One value means that all
+!   elements have this length.
 ! - SetElemLength(indx, value) sets the length of one element of an
 !   object with one length per element.
 !
@@ -55,6 +54,27 @@ BLOCK
   CALL obj%SetNodeCoord()
   CALL OK(ABS(obj%GetNodeCoord(globalNode=3) - 1.2_DFP) .LT. tol, &
           "SetElemLength2: node 3 after SetNodeCoord")
+  CALL obj%DEALLOCATE()
+END BLOCK
+
+! Test 3: SetElemLength(value(:)) on an initiated object
+BLOCK
+  TYPE(OneDimDomain_) :: obj
+
+  CALL obj%Initiate(domain=[0.0_DFP, 2.0_DFP], totalElements=4)
+  CALL obj%SetElemLength([0.4_DFP, 0.6_DFP, 0.7_DFP, 0.3_DFP])
+  CALL OK(ABS(obj%GetElemLength(globalElement=3) - 0.7_DFP) .LT. tol, &
+          "uniform to one length per element")
+  CALL obj%SetNodeCoord()
+  CALL OK(ABS(obj%GetNodeCoord(globalNode=4) - 1.7_DFP) .LT. tol, &
+          "uniform to one length per element: node 4")
+
+  CALL obj%SetElemLength([0.5_DFP])
+  CALL OK(ABS(obj%GetElemLength(globalElement=4) - 0.5_DFP) .LT. tol, &
+          "back to uniform")
+  CALL obj%SetNodeCoord()
+  CALL OK(ABS(obj%GetNodeCoord(globalNode=4) - 1.5_DFP) .LT. tol, &
+          "back to uniform: node 4")
   CALL obj%DEALLOCATE()
 END BLOCK
 

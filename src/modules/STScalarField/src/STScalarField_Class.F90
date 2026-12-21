@@ -261,8 +261,12 @@ END TYPE STScalarFieldPointer_
 !
 ! The copy covers the name, engine, sizes, DOF data, FEDOF pointers,
 ! boundary condition pointers and values of `obj2`.
-! If `obj2` is a `STScalarField_`, the routine copies `timeCompo` and
-! `idofs` too.
+! `obj2` must be a `STScalarField_` or a child of it. The routine copies
+! `timeCompo` and `idofs` too.
+!
+! Changes:
+!   - 2026-12-20: Debug builds raise an error if `obj2` is not a
+!     `STScalarField_`, see easifem/classes#1275.
 !
 ! Examples
 !
@@ -389,13 +393,15 @@ END INTERFACE STScalarFieldDeallocate
 ! Makes sure `obj` has at least `newsize` entries.
 !
 ! 1. If `obj` is not allocated, it is allocated with `newsize` entries.
-! 2. If `obj` has fewer than `newsize` entries, it is deallocated and
-!    allocated again with `newsize` entries.
+! 2. If `obj` has fewer than `newsize` entries, it grows to `newsize`
+!    entries. The old pointers are kept and the new ones are null.
 ! 3. Otherwise `obj` is not changed.
 !
-! @note
-! In case 2, the old entries are lost.
-! @endnote
+! The routine never changes the fields of the pointers.
+!
+! Changes:
+!   - 2026-12-20: Keep the pointers when `obj` grows. Before, the
+!     routine deallocated their fields (easifem/classes#1523).
 !
 ! Examples
 !
@@ -1290,28 +1296,6 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                             Set@SetMethods
-!----------------------------------------------------------------------------
-
-! author: Vikas Sharma, Ph. D.
-! date:  2023-03-29
-! summary: Set the STScalarField
-
-! INTERFACE
-!   MODULE SUBROUTINE obj_Set13(obj, ivar, idof, VALUE, ivar_value, &
-!                               idof_value, scale, addContribution)
-!     CLASS(STScalarField_), INTENT(INOUT) :: obj
-!     INTEGER(I4B), INTENT(IN) :: ivar
-!     INTEGER(I4B), INTENT(IN) :: idof
-!     CLASS(AbstractNodeField_), INTENT(IN) :: VALUE
-!     INTEGER(I4B), INTENT(IN) :: ivar_value
-!     INTEGER(I4B), INTENT(IN) :: idof_value
-!     REAL(DFP), OPTIONAL, INTENT(IN) :: scale
-!     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: addContribution
-!   END SUBROUTINE obj_Set13
-! END INTERFACE
-
-!----------------------------------------------------------------------------
 !                                              SetFromScalarField@SetMethods
 !----------------------------------------------------------------------------
 
@@ -1415,25 +1399,28 @@ END INTERFACE
 ! summary: Set by a user function
 !
 ! Sets the field from the user function `func(x, y, z, t)`.
-! The routine evaluates `func` at the coordinates of each mesh node.
+! The routine loops over the active elements. In each element, it
+! computes the space DOFs of `func` for the space FEDOF of the field. For
+! a Lagrange space of any order, these DOFs are the values of `func` at
+! the interpolation points.
 !
 ! If `times` is present, time component `a` uses `t = times(a)`.
 ! Then `SIZE(times)` must equal `obj%timeCompo`.
 ! Otherwise, `t = 0` and all time components get the same value.
 !
-! The routine uses the mesh node number as the space DOF number.
+! Changes:
 !
-! @note
-! The routine supports order 1 Lagrange interpolation in space.
-! In debug mode, it raises an error for other interpolation types.
-! For a Lagrange space of order above 1, it leaves the DOFs that are
-! not mesh nodes unchanged. It does not check this.
-! @endnote
+! - 2026-12-20: The routine sets all space DOFs, for any order. Before, it
+!   set only the DOFs at the mesh nodes. It skips inactive elements.
 !
 ! Examples
 !
 ! - [test 1](|classes|STScalarField/examples/SetByFunction_test_1.F90)
 !   with and without `times`
+! - [test 2](|classes|STScalarField/examples/SetByFunction_test_2.F90)
+!   order 2 in space
+! - [test 5](|classes|STScalarField/examples/ApplyBodySource_test_5.F90)
+!   with an inactive element
 !
 ! See also: [[obj_Set1]]
 
@@ -1848,10 +1835,16 @@ END INTERFACE
 ! them from the `dirichletBC` tables of a toml file. The routine
 ! applies them as [[obj_ApplyDirichletBC2]] does.
 !
+! Changes:
+!   - 2026-12-20: It does nothing if the field has no Dirichlet boundary
+!     condition.
+!
 ! Examples
 !
 ! - [test 1](|classes|STScalarField/examples/ApplyDirichletBC_test_1.F90)
 !   the internal list
+! - [test 2](|classes|STScalarField/examples/ApplyDirichletBC_test_2.F90)
+!   a field without boundary conditions
 !
 ! See also: [[obj_ApplyDirichletBC1]], [[obj_ApplyDirichletBC2]]
 
@@ -1883,6 +1876,9 @@ END INTERFACE
 !
 ! The routine adds to the current values. It does not reset them.
 !
+! Changes:
+!   - 2026-12-20: It skips inactive elements.
+!
 ! Formula:
 !   $$ u_{Ia} = u_{Ia} + s \int_{t} \int_{\Omega} N_I T_a f(x, y, z, t)
 !      \, d\Omega \, dt $$
@@ -1891,6 +1887,8 @@ END INTERFACE
 !
 ! - [test 1](|classes|STScalarField/examples/ApplyBodySource_test_1.F90)
 !   body sources `1` and `t`
+! - [test 5](|classes|STScalarField/examples/ApplyBodySource_test_5.F90)
+!   with an inactive element
 !
 ! See also: [[obj_ApplyBodySource2]], [[obj_ApplyBodySource3]]
 
@@ -1939,6 +1937,9 @@ END INTERFACE
 ! `obj` and `bodySource` must be defined on the same mesh. In debug
 ! mode, any other case raises an error.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-20: It skips inactive elements.
 !
 ! Examples
 !
@@ -2103,6 +2104,8 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|STScalarField/examples/ApplyPointNeumannBC_test_1.F90)
+! - [test 2](|classes|STScalarField/examples/ApplyDirichletBC_test_2.F90)
+!   a field without boundary conditions
 !
 ! See also: [[obj_ApplySurfaceNeumannBC]]
 

@@ -129,7 +129,9 @@ END PROCEDURE obj_DisplayDomainInfo
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Import
+#ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "obj_Import()"
+#endif
   INTEGER(I4B) :: nsd
 
 #ifdef DEBUG_VER

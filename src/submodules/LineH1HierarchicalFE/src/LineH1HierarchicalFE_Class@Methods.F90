@@ -88,6 +88,32 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_LineH1HierarchicalFEPointer2
 
 !----------------------------------------------------------------------------
+!                                                                 Deallocate
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE Deallocate_Vector
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "Deallocate_Vector()"
+#endif
+
+#include "../../include/deallocate_vector.F90"
+
+END PROCEDURE Deallocate_Vector
+
+!----------------------------------------------------------------------------
+!                                                                 Deallocate
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE Deallocate_Ptr_Vector
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "Deallocate_Ptr_Vector()"
+#endif
+
+#include "../../include/deallocate_vector_ptr.F90"
+
+END PROCEDURE Deallocate_Ptr_Vector
+
+!----------------------------------------------------------------------------
 !                                                                   SetOrder
 !----------------------------------------------------------------------------
 

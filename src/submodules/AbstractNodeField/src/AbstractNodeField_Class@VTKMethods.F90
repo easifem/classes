@@ -43,7 +43,6 @@ MODULE PROCEDURE obj_GetVtkUnstructuredGridData1
 CHARACTER(*), PARAMETER :: myName = "obj_GetVtkUnstructuredGridData1()"
 #endif
 
-CLASS(AbstractFE_), POINTER :: feptr, geofeptr
 REAL(DFP), ALLOCATABLE :: refElemCoord(:, :), xij(:, :), &
                           elemCoord(:, :)
 INTEGER(I4B), ALLOCATABLE :: vtkindx(:)
@@ -98,11 +97,11 @@ CALL AssertError1(isok, myName, "fedof is not initiated.")
 maxNNE = geofedof%GetMaxTotalConnectivity()
 maxCon = fedof%GetMaxTotalConnectivity()
 
-con_tsize = obj%fedof%GetSumElemTotalDOF()
+con_tsize = fedof%GetSumElemTotalDOF()
 points_nrow = 3
 points_ncol = con_tsize
 
-types_tsize = obj%fedof%GetTotalActiveCells()
+types_tsize = fedof%GetTotalActiveCells()
 offsets_tsize = types_tsize + 1
 
 CALL Reallocate(vtkindx, maxCon)
@@ -125,7 +124,7 @@ CALL obj%GetVtkUnstructuredGridData2(points=points, &
                                      offsets_tsize=offsets_tsize, &
                                      types_tsize=types_tsize, ivar=ivar)
 
-NULLIFY (feptr, fedof, geofeptr)
+NULLIFY (fedof, geofedof)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -200,12 +199,12 @@ CALL AssertError1(isok, myName, "fedof is not initiated.")
 
 mesh => fedof%GetMeshPointer()
 
-tElements = obj%fedof%GetTotalCells()
+tElements = fedof%GetTotalCells()
 maxNNE = geofedof%GetMaxTotalConnectivity()
 maxCon = fedof%GetMaxTotalConnectivity()
 ipType = TypeInterpolationOpt%Equidistance
-nPoints = obj%fedof%GetSumElemTotalDOF()
-nCells = obj%fedof%GetTotalActiveCells()
+nPoints = fedof%GetSumElemTotalDOF()
+nCells = fedof%GetTotalActiveCells()
 
 #ifdef DEBUG_VER
 CALL AssertError3(maxCon, SIZE(vtkindx), myName, &
@@ -236,9 +235,9 @@ CALL AssertError3(maxNNE, SIZE(refElemCoord, 2), myName, &
                   "a=maxNNE, b=size(refElemCoord,2)")
 
 CALL AssertError3(math%four_i, SIZE(xij, 1), myName, &
-                  "a=3, b=size(xij,1)")
-CALL AssertError3(maxNNE, SIZE(xij, 2), myName, &
-                  "a=maxNNE, b=size(xij,2)")
+                  "a=4, b=size(xij,1)")
+CALL AssertError3(maxCon, SIZE(xij, 2), myName, &
+                  "a=maxCon, b=size(xij,2)")
 #endif
 
 ! Second pass: points, cells, and values

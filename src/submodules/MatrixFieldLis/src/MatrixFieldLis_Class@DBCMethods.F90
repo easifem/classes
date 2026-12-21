@@ -17,16 +17,16 @@
 
 SUBMODULE(MatrixFieldLis_Class) DBCMethods
 USE BaseType, ONLY: math => TypeMathOpt
-USE CSRMatrix_Method, ONLY: CSRMatrix_GetSubMatrix => GetSubMatrix
-USE CSRMatrix_Method, ONLY: CSRMatrix_Matvec => Matvec
-USE CSRMatrix_Method, ONLY: CSRMatrix_ApplyDBC => ApplyDBC
 USE CSRMatrix_Method, ONLY: CSRMatrix_GetNNZ => GetNNZ
-USE Display_Method, ONLY: ToString
 USE InputUtility, ONLY: Input
-USE ReallocateUtility, ONLY: Reallocate
 IMPLICIT NONE
 
 #include "lisf.h"
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = &
+                           "MatrixFieldLis_Class@DBCMethods.F90"
+#endif
 
 CONTAINS
 
@@ -135,6 +135,7 @@ END PROCEDURE obj_ApplyDirichletBC1
 MODULE PROCEDURE obj_ApplyDirichletBCToRHS
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_ApplyDirichletBCToRHS()"
+LOGICAL(LGT) :: isok
 #endif
 
 LOGICAL(LGT) :: addContribution0, isTranspose0
@@ -145,6 +146,23 @@ REAL(DFP) :: scale0
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+isok = obj%isSubmatInit .AND. (obj%submat_lis_ptr .NE. 0)
+CALL AssertError1(isok, myName, &
+                  "The LIS submatrix is not initiated, call "// &
+                  "ApplyDirichletBC first")
+#endif
+
+#ifdef DEBUG_VER
+isok = x%IsInitiated()
+CALL AssertError1(isok, myName, "AbstractNodeField_::x is not initiated")
+#endif
+
+#ifdef DEBUG_VER
+isok = y%IsInitiated()
+CALL AssertError1(isok, myName, "AbstractNodeField_::y is not initiated")
 #endif
 
 addContribution0 = Input(option=addContribution, default=math%no)

@@ -61,7 +61,9 @@ PUBLIC :: HexahedronH1DGLagrangeFEPointer
 ! To free it, call its `DEALLOCATE` binding, then the intrinsic
 ! `DEALLOCATE`.
 !
-! No test calls these bindings on an object of this type yet.
+! Examples
+!
+! - [test 1](|classes|HexahedronH1DGLagrangeFE/examples/HexahedronH1DGLagrangeFE_FixOrientOfNptrs_test_1.F90)
 !
 ! See also: [[HexahedronH1LagrangeFE_]], [[AbstractFE_]]
 TYPE, EXTENDS(HexahedronH1LagrangeFE_) :: HexahedronH1DGLagrangeFE_

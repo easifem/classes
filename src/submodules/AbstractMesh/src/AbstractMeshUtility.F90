@@ -29,7 +29,7 @@ USE ElemData_Class, ONLY: INTERNAL_ELEMENT
 USE ElemData_Class, ONLY: ElemData_GetGlobalFaces
 USE ExceptionHandler_Class, ONLY: e
 USE FacetData_Class, ONLY: FacetData_
-USE GlobalData, ONLY: DFP, I4B, LGT, stdout
+USE GlobalData, ONLY: I4B, LGT, stdout
 USE ReallocateUtility, ONLY: Reallocate
 IMPLICIT NONE
 PRIVATE
@@ -62,15 +62,13 @@ CONTAINS
 !
 ! See also: [[Help_GetFacetDataFromElemData]]
 
-SUBROUTINE GetFacetDataFromElemData(elementData, facetData, masks, nsd)
+SUBROUTINE GetFacetDataFromElemData(elementData, facetData, masks)
   TYPE(ElemData_), INTENT(IN) :: elementData
   !! data of one element; its global faces must have values
   TYPE(FacetData_), INTENT(INOUT) :: facetData(:)
   !! facet data, one entry per global facet number of the mesh
   LOGICAL(LGT), INTENT(INOUT) :: masks(:)
   !! `.TRUE.` for the facets that are already filled, same size as `facetData`
-  INTEGER(I4B), INTENT(IN) :: nsd
-  !! spatial dimension; not used
 
   INTEGER(I4B) :: faces(32), tsize
 
@@ -101,11 +99,6 @@ END SUBROUTINE GetFacetDataFromElemData
 !
 ! The routine marks each filled facet in `masks`.
 !
-! @note
-! `faces` is optional in the interface, but the routine always uses it.
-! Pass it in every call.
-! @endnote
-!
 ! See also: [[GetFacetDataFromElemData]]
 
 SUBROUTINE Help_GetFacetDataFromElemData(elementData, facetData, masks, faces)
@@ -115,7 +108,7 @@ SUBROUTINE Help_GetFacetDataFromElemData(elementData, facetData, masks, faces)
   !! facet data, one entry per global facet number of the mesh
   LOGICAL(LGT), INTENT(INOUT) :: masks(:)
   !! `.TRUE.` for the facets that are already filled, same size as `facetData`
-  INTEGER(I4B), INTENT(IN), OPTIONAL :: faces(:)
+  INTEGER(I4B), INTENT(IN) :: faces(:)
   !! global facet numbers of the element, ordered by local facet number
 
   ! internal variables

@@ -251,6 +251,29 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE Tetrahedron_GetFacetQuadraturePoints
 
 !----------------------------------------------------------------------------
+!                                         Hexahedron_GetFacetQuadraturePoints
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE Hexahedron_GetFacetQuadraturePoints
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "Hexahedron_GetFacetQuadraturePoints()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+CALL obj%quadOpt%Hexahedron_GetFacetQuadraturePoints( &
+  quad=quad, facetQuad=facetQuad, localFaceNumber=localFaceNumber)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE Hexahedron_GetFacetQuadraturePoints
+
+!----------------------------------------------------------------------------
 !                                        Quadrangle_GetFacetQuadraturePoints
 !----------------------------------------------------------------------------
 
@@ -450,6 +473,28 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE Tetrahedron_GetQuadraturePoints
+
+!----------------------------------------------------------------------------
+!                                              Hexahedron_GetQuadraturePoints
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE Hexahedron_GetQuadraturePoints
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "Hexahedron_GetQuadraturePoints()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+CALL obj%quadOpt%Hexahedron_GetQuadraturePoints(quad=quad)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE Hexahedron_GetQuadraturePoints
 
 !----------------------------------------------------------------------------
 !                                              Quadrangle_GetQuadraturePoints

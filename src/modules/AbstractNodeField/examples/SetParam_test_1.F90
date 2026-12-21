@@ -50,6 +50,7 @@ BLOCK
   CALL OK(ALL(x%dof_tNodes .EQ. [4]), "SetParam: dof_tNodes")
   CALL OK(x%GetTotalPhysicalVars() .EQ. 1, "SetParam: dof_tPhysicalVars")
   CALL OK(x%dof_storageFMT .EQ. 7, "SetParam: dof_storageFMT")
+  CALL OK(x%GetStorageFMT() .EQ. 7, "SetParam: GetStorageFMT")
 END BLOCK
 
 ! Test 4: tSize changes Size, absent arguments are not changed

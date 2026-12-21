@@ -20,6 +20,7 @@ PROGRAM main
   USE Elemdata_Class, ONLY: Elemdata_GetGlobalEdges
   USE Elemdata_Class, ONLY: Elemdata_GetGlobalFaceNumber
   USE Elemdata_Class, ONLY: Elemdata_GetGlobalFaces
+  USE Elemdata_Class, ONLY: Elemdata_GetTotalGlobalEdges
   USE Elemdata_Class, ONLY: Elemdata_GetTotalGlobalFaces
   USE Elemdata_Class, ONLY: Elemdata_Set
   USE ExceptionHandler_Class, ONLY: e
@@ -60,6 +61,10 @@ PROGRAM main
                                   opt="C")
     CALL OK(con(1) .EQ. 35_I4B, "GetConnectivity: C")
     CALL OK(ALL(tsize .EQ. [8, 8, 12, 6, 1]), "GetConnectivity: tsize")
+    tsize(1) = 99_I4B
+    CALL Elemdata_GetConnectivity(obj=obj, con=con, tsize=tsize(1), &
+                                  opt="X")
+    CALL OK(tsize(1) .EQ. 0_I4B, "GetConnectivity: unknown opt")
   END BLOCK
 
   ! Test 2: all connectivity in one array: V, E, F, then C
@@ -99,6 +104,8 @@ PROGRAM main
     CALL Elemdata_GetGlobalFaces(obj=obj, ans=buf, tsize=tsize)
     CALL OK(tsize .EQ. 6_I4B .AND. ALL(buf(1:6) .EQ. faces), &
             "GetGlobalFaces")
+    CALL OK(Elemdata_GetTotalGlobalEdges(obj) .EQ. 12_I4B, &
+            "GetTotalGlobalEdges")
     CALL OK(Elemdata_GetTotalGlobalFaces(obj) .EQ. 6_I4B, &
             "GetTotalGlobalFaces")
     CALL OK(Elemdata_GetGlobalEdgeNumber(obj, 4_I4B) .EQ. 104_I4B, &

@@ -15,17 +15,8 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(AbstractNodeField_Class) GetMethods
-USE AbstractMesh_Class, ONLY: AbstractMesh_
-USE AppendUtility, ONLY: Append
-USE ArangeUtility, ONLY: Arange
-USE BaseType, ONLY: IntVector_
 USE Display_Method, ONLY: ToString
-USE DOF_Method, ONLY: GetNodeLoc_
 USE InputUtility, ONLY: Input
-USE IntVector_Method, ONLY: ASSIGNMENT(=)
-USE IntVector_Method, ONLY: IntVector_DEALLOCATE => DEALLOCATE
-USE IntVector_Method, ONLY: IntVector_Get => Get
-USE ReallocateUtility, ONLY: Reallocate
 USE RealVector_Method, ONLY: GetValue_
 USE RealVector_Method, ONLY: RealVector_Get => Get
 USE RealVector_Method, ONLY: RealVector_GetPointer => GetPointer
@@ -43,7 +34,21 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetStorageFMT
-ans = MYSTORAGEFORMAT
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetStorageFMT()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+ans = obj%dof_storageFMT
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_GetStorageFMT
 
 !----------------------------------------------------------------------------
@@ -170,7 +175,7 @@ END PROCEDURE obj_GetTotalPhysicalVars
 
 MODULE PROCEDURE obj_GetSpaceCompo
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_GetTotalPhysicalVars()"
+CHARACTER(*), PARAMETER :: myName = "obj_GetSpaceCompo()"
 INTEGER(I4B) :: tnames
 LOGICAL(LGT) :: isok
 #endif

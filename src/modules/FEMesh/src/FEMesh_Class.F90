@@ -33,18 +33,11 @@
 MODULE FEMesh_Class
 USE AbstractMesh_Class, ONLY: AbstractMesh_
 USE ExceptionHandler_Class, ONLY: e
-USE GlobalData, ONLY: DFP, I4B, LGT, stderr, stdout
-USE String_Class, ONLY: String
+USE GlobalData, ONLY: I4B, LGT
 
 IMPLICIT NONE
 
 PRIVATE
-
-! PUBLIC :: INTERNAL_NODE, BOUNDARY_NODE, DOMAIN_BOUNDARY_NODE,  &
-!   & GHOST_NODE, TypeNode
-
-! PUBLIC :: INTERNAL_ELEMENT, BOUNDARY_ELEMENT, DOMAIN_BOUNDARY_ELEMENT,  &
-!   & GHOST_ELEMENT, TypeElem
 
 PUBLIC :: FEMesh_
 PUBLIC :: FEMeshPointer_
@@ -65,7 +58,7 @@ PUBLIC :: FEMeshPointerDeallocate
 ! All its methods come from `AbstractMesh_`.
 !
 ! The finalizer `obj_Final` frees the mesh data when the object goes out
-! of scope.
+! of scope. It also works for arrays of `FEMesh_`.
 !
 ! See also: [[AbstractMesh_]], [[obj_Constructor_1]]
 
@@ -139,10 +132,21 @@ END INTERFACE FEMesh_Pointer
 ! object or the object goes out of scope.
 ! It removes all data of the mesh by calling `Deallocate`.
 !
+! The finalizer is elemental, so the compiler calls it for each mesh of an
+! array of any rank.
+!
+! Changes:
+!   - 2026-12-20: The finalizer is elemental. Before, the compiler did not
+!     call it for arrays, and their mesh data leaked.
+!
+! Examples
+!
+! - [test 1](|classes|FEMesh/examples/Final_test_1.F90)
+!
 ! See also: [[AbstractMesh_:Deallocate]]
 
 INTERFACE
-  MODULE SUBROUTINE obj_Final(obj)
+  IMPURE ELEMENTAL MODULE SUBROUTINE obj_Final(obj)
     TYPE(FEMesh_), INTENT(INOUT) :: obj
     !! mesh object
   END SUBROUTINE obj_Final
@@ -159,9 +163,9 @@ END INTERFACE
 ! Frees every mesh in the array `obj`, then deallocates the array.
 ! The generic name `DEALLOCATE` calls this routine.
 !
-! 1. For each associated entry, remove the data of the mesh.
-! 2. Free the mesh object itself.
-! 3. Deallocate `obj`.
+! 1. For each associated entry, free the mesh object. The finalizer
+!    `obj_Final` removes the data of the mesh.
+! 2. Deallocate `obj`.
 !
 ! The routine skips entries that are not associated.
 ! If `obj` is not allocated, nothing happens.
@@ -177,6 +181,8 @@ END INTERFACE
 !
 ! Changes:
 !   - 2026-10-23: The routine frees the mesh objects (they leaked before)
+!   - 2026-12-20: The routine removes the data of each mesh once. Before,
+!     it did so twice.
 !
 ! Examples
 !

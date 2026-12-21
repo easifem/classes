@@ -21,5 +21,4 @@ target_sources(
   PRIVATE ${src_path}/FEDomain_Class@ConstructorMethods.F90
           ${src_path}/FEDomain_Class@IOMethods.F90
           ${src_path}/FEDomain_Class@GetMethods.F90
-          ${src_path}/FEDomain_Class@SetMethods.F90
           ${src_path}/FEDomain_Class@MeshDataMethods.F90)

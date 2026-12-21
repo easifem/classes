@@ -12,4 +12,4 @@ elemLength = 0.1
 domain = [0, 2]
 totalElements = 4
 elemLength = [0.4, 0.6, 0.6, 0.4]
-# this will create one dimensional domain of uniform size
+# this will create one dimensional domain with one length per element

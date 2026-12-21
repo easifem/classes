@@ -16,18 +16,17 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 MODULE OneDimDomain_Class
-USE GlobalData, ONLY: I4B, DFP, LGT
-USE ExceptionHandler_Class, ONLY: e
-USE TxtFile_Class, ONLY: TxtFile_
-USE tomlf, ONLY: toml_table
 USE BaseType, ONLY: math => TypeMathOpt
+USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
+USE tomlf, ONLY: toml_table
+USE TxtFile_Class, ONLY: TxtFile_
 
 IMPLICIT NONE
 PRIVATE
 PUBLIC :: OneDimDomain_
-
-INTEGER(I4B), PARAMETER :: MAX_ORDER = 51
-!! maximum order of lagrange polynomial in an element of mesh
 
 !----------------------------------------------------------------------------
 !                                                             OneDimDomain_
@@ -56,8 +55,6 @@ TYPE :: OneDimDomain_
   !! If `isElemLengthUniform` is true, its size is 1.
   REAL(DFP), ALLOCATABLE :: nodeCoord(:)
   !! node coordinates, its size is `totalNodes`
-  REAL(DFP) :: xij(1, MAX_ORDER + 1) = math%zero
-  !! nodal coordinates in an element of mesh
 
 CONTAINS
   PRIVATE
@@ -177,15 +174,19 @@ END INTERFACE
 ! date: 2025-06-22
 ! summary: Initiates the domain with uniform elements of a given length
 !
-! This routine initiates `obj` on `domain` with elements that all
-! have the length `elemLength`.
-! The number of elements is `(domain(2) - domain(1)) / elemLength`,
-! cut to an integer. The number of nodes is one more.
+! This routine initiates `obj` on `domain` with elements of equal length.
+! The number of elements is the integer nearest to
+! `(domain(2) - domain(1)) / elemLength`, at least 1. The number of nodes
+! is one more.
 !
 ! @note
-! If the domain length is not a multiple of `elemLength`, the elements
-! do not cover the whole domain.
+! The last node is always at `domain(2)`. If the domain length is not a
+! multiple of `elemLength`, the routine adapts the element length.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-20: The number of elements is rounded, not cut, and the
+!     elements always cover the domain
 !
 ! Examples
 !
@@ -200,7 +201,7 @@ INTERFACE
     REAL(DFP), INTENT(IN) :: domain(2)
     !! `domain(1)` is the start point, `domain(2)` is the end point
     REAL(DFP), INTENT(IN) :: elemLength
-    !! length of every element
+    !! wanted length of every element
   END SUBROUTINE obj_Initiate2
 END INTERFACE
 
@@ -220,13 +221,13 @@ END INTERFACE
 !
 ! @note
 ! The routine does not check that the lengths add up to the size of
-! `domain`.
+! `domain`. In debug builds it raises an error if `elemLength` has more than
+! one entry but fewer than `totalElements`.
 ! @endnote
 !
-! @note
-! If `elemLength` has one entry, the routine does not compute the node
-! coordinates.
-! @endnote
+! Changes:
+!   - 2026-12-20: The routine computes the node coordinates also if
+!     `elemLength` has one entry
 !
 ! Examples
 !
@@ -255,16 +256,14 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-12-13
-! summary: Resets the object and frees its element lengths
+! summary: Resets the object and frees its arrays
 !
-! This routine sets `domain`, `totalElements`, `totalNodes` and `xij`
-! to zero. It sets `isElemLengthUniform` to false.
-! It deallocates `elemLength`.
+! This routine sets `domain`, `totalElements` and `totalNodes` to zero. It
+! sets `isInit` and `isElemLengthUniform` to false.
+! It deallocates `elemLength` and `nodeCoord`.
 !
-! @note
-! This routine does not change `isInit` and does not deallocate
-! `nodeCoord`.
-! @endnote
+! Changes:
+!   - 2026-12-20: The routine also resets `isInit` and frees `nodeCoord`
 !
 ! Examples
 !
@@ -285,12 +284,15 @@ END INTERFACE
 ! date: 2025-06-13
 ! summary: Displays the contents of the object
 !
-! This routine prints the message `msg` and then `isInit`.
+! This routine prints the message `msg`, if present, and then `isInit`.
 ! If the object is not initiated, it stops there.
 !
 ! Otherwise it also prints `isElemLengthUniform`, `domain`,
 ! `totalElements` and `totalNodes`. It prints `elemLength` and
 ! `nodeCoord` with their sizes if they have memory.
+!
+! Changes:
+!   - 2026-12-20: `msg` can be absent
 !
 ! Examples
 !
@@ -391,12 +393,10 @@ END INTERFACE
 !
 ! This routine stores the new end points in `obj` and recomputes the
 ! node coordinates.
-! If all elements have the same length, it also recomputes that length.
+! It scales the element lengths, so the last node is at the new end point.
 !
-! @note
-! If the elements have different lengths, the routine keeps them.
-! The last node then may not lie at the new end point.
-! @endnote
+! Changes:
+!   - 2026-12-20: The routine also scales elements of different lengths
 !
 ! Examples
 !
@@ -475,17 +475,21 @@ END INTERFACE
 ! summary: Sets the lengths of all elements
 !
 ! This routine copies `VALUE` into the element length array.
-! It allocates the array with the size of `VALUE`.
+! It allocates the array with the size of `VALUE`, also if it exists.
+! One entry makes the element lengths uniform.
 !
 ! @note
 ! It does not change the node coordinates.
 ! @endnote
 !
 ! @note
-! In a debug build, the routine stops if the array exists already.
-! It also stops if `VALUE` has more than one entry and its size
-! differs from `totalElements`.
+! In debug builds the routine raises an error if the size of `VALUE` is
+! neither 1 nor `totalElements`.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-20: The routine works on an initiated object, and it sets
+!     `isElemLengthUniform`
 !
 ! Examples
 !
@@ -514,9 +518,14 @@ END INTERFACE
 ! This routine sets entry `indx` of the element length array to `VALUE`.
 !
 ! @note
-! The element length array must exist already.
+! The object must have one length per element. In debug builds the routine
+! raises an error if the lengths are uniform or if `indx` is out of range.
 ! It does not change the node coordinates.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-20: Debug builds check the lower bound of `indx` and uniform
+!     lengths
 !
 ! Examples
 !
@@ -529,7 +538,7 @@ INTERFACE
     CLASS(OneDimDomain_), INTENT(INOUT) :: obj
     !! the domain object
     INTEGER(I4B), INTENT(IN) :: indx
-    !! index of the element, at most `totalElements`
+    !! index of the element, from 1 to `totalElements`
     REAL(DFP), INTENT(IN) :: VALUE
     !! new length of the element
   END SUBROUTINE obj_SetElemLength2
@@ -686,10 +695,13 @@ END INTERFACE
 ! date: 2026-12-13
 ! summary: Displays a short summary of the domain mesh
 !
-! This routine prints the message `msg`, then `domain`, `totalNodes`,
-! `isElemLengthUniform` and `totalElements`.
+! This routine prints the message `msg`, if present, then `domain`,
+! `totalNodes`, `isElemLengthUniform` and `totalElements`.
 ! If `elemLength` has memory, it also prints its size.
 ! It does not print the array values.
+!
+! Changes:
+!   - 2026-12-20: `msg` can be absent
 !
 ! Examples
 !
@@ -726,16 +738,20 @@ END INTERFACE
 !
 ! The keys select the form of `Initiate`:
 !
-! 1. `domain` and `totalElements` give uniform elements.
-! 2. `domain` and a single `elemLength` give uniform elements of that
-!    length.
-! 3. `domain`, `totalElements` and an `elemLength` list give one length
+! 1. `domain` and a single `elemLength` give uniform elements of that
+!    length. The routine then ignores `totalElements`.
+! 2. `domain`, `totalElements` and an `elemLength` list give one length
 !    per element.
+! 3. `domain` and `totalElements` give uniform elements.
 !
 ! @note
 ! Other key combinations initiate nothing. In a debug build they raise
 ! an error.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-20: The routine uses an `elemLength` list. Before, it made
+!     uniform elements
 !
 ! Examples
 !
@@ -767,6 +783,9 @@ END INTERFACE
 ! Pass either an open file `afile` or a file name `filename`.
 ! The table content follows [[OneDimDomain_:ImportFromToml1]].
 !
+! Changes:
+!   - 2026-12-20: The routine uses `printToml`
+!
 ! Examples
 !
 ! - [test 2](|classes|OneDimDomain/examples/ImportFromToml_test_2.F90)
@@ -785,7 +804,7 @@ INTERFACE
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
     !! name of the TOML file
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! reserved; the routine does not use it
+    !! if true, prints the table; default is false
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 
@@ -797,12 +816,11 @@ END INTERFACE
 ! date: 2026-12-13
 ! summary: Checks whether an element number belongs to the domain
 !
-! This function returns `.TRUE.` if `globalElement` is not larger than
-! the total number of elements. Otherwise it returns `.FALSE.`.
+! This function returns `.TRUE.` if `globalElement` lies between 1 and the
+! total number of elements. Otherwise it returns `.FALSE.`.
 !
-! @note
-! It does not check that `globalElement` is positive.
-! @endnote
+! Changes:
+!   - 2026-12-20: The result is false for zero and negative numbers
 !
 ! Examples
 !
@@ -930,8 +948,7 @@ END INTERFACE
 ! The routine does not allocate memory.
 !
 ! @note
-! `ans` must hold at least two entries.
-! The routine does not check this.
+! `ans` must hold at least two entries. Debug builds check this.
 ! @endnote
 !
 ! Examples
@@ -952,7 +969,8 @@ INTERFACE
     INTEGER(I4B), INTENT(OUT) :: tsize
     !! number of nodes written to `ans`, always 2
     CHARACTER(*), OPTIONAL, INTENT(IN) :: opt
-    !! reserved; the routine does not use it
+    !! not used; an element has only vertex nodes.
+    !! It gives the same arguments as the other mesh classes.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: islocal
     !! reserved; the routine does not use it
   END SUBROUTINE obj_GetConnectivity_

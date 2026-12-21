@@ -19,7 +19,15 @@
 ! summary: This submodule contains methods for domain object
 
 SUBMODULE(FEDomain_Class) GetMethods
+USE BaseType, ONLY: math => TypeMathOpt
+USE InputUtility, ONLY: Input
+
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "FEDomain_Class@GetMethods.F90"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -58,6 +66,8 @@ CASE (2)
   ans => obj%meshSurface
 CASE (3)
   ans => obj%meshVolume
+CASE DEFAULT
+  ans => NULL()
 END SELECT
 
 #ifdef DEBUG_VER
@@ -65,50 +75,6 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_GetMeshPointer1
-
-!----------------------------------------------------------------------------
-!                                                         GetLocalNodeNumber
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE obj_GetLocalNodeNumber1
-#ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_GetLocalNodeNumber1()"
-#endif
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ')
-#endif
-
-ans = obj%mesh%GetLocalNodeNumber(globalNode=globalNode, islocal=islocal)
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
-#endif
-END PROCEDURE obj_GetLocalNodeNumber1
-
-!----------------------------------------------------------------------------
-!                                                         getLocalNodeNumber
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE obj_GetLocalNodeNumber2
-#ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_GetLocalNodeNumber2()"
-#endif
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[START] ')
-#endif
-
-ans = obj%mesh%GetLocalNodeNumber(globalNode=globalNode, islocal=islocal)
-
-#ifdef DEBUG_VER
-CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                        '[END] ')
-#endif
-END PROCEDURE obj_GetLocalNodeNumber2
 
 !----------------------------------------------------------------------------
 !                                                        GetGlobalEdgeNumber
@@ -277,55 +243,33 @@ END PROCEDURE obj_GetTotalEntitiesList
 MODULE PROCEDURE obj_GetConnectivity1_
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_GetConnectivity1_()"
+LOGICAL(LGT) :: isok
 #endif
 
-LOGICAL(LGT) :: isok
+CLASS(AbstractMesh_), POINTER :: meshptr
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-isok = PRESENT(dim)
-
-IF (.NOT. isok) THEN
-  CALL obj%mesh%GetConnectivity_(globalElement=globalElement, &
-                                 ans=ans, tsize=tsize, opt=opt, &
-                                 islocal=islocal)
+meshptr => obj%GetMeshPointer(dim=dim)
 
 #ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[END] ')
+isok = ASSOCIATED(meshptr)
+CALL AssertError1(isok, myName, &
+                  "the domain has no mesh of dimension dim.")
 #endif
 
-  RETURN
-END IF
+CALL meshptr%GetConnectivity_(globalElement=globalElement, ans=ans, &
+                              tsize=tsize, opt=opt, islocal=islocal)
 
-SELECT CASE (dim)
-CASE (0)
-  CALL obj%meshPoint%GetConnectivity_(globalElement=globalElement, &
-                                      ans=ans, tsize=tsize, opt=opt, &
-                                      islocal=islocal)
-
-CASE (1)
-  CALL obj%meshCurve%GetConnectivity_(globalElement=globalElement, &
-                                      ans=ans, tsize=tsize, opt=opt, &
-                                      islocal=islocal)
-CASE (2)
-  CALL obj%meshSurface%GetConnectivity_(globalElement=globalElement, &
-                                        ans=ans, tsize=tsize, opt=opt, &
-                                        islocal=islocal)
-CASE (3)
-  CALL obj%meshVolume%GetConnectivity_(globalElement=globalElement, &
-                                       ans=ans, tsize=tsize, opt=opt, &
-                                       islocal=islocal)
-END SELECT
+meshptr => NULL()
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
-
 END PROCEDURE obj_GetConnectivity1_
 
 !----------------------------------------------------------------------------
@@ -335,70 +279,36 @@ END PROCEDURE obj_GetConnectivity1_
 MODULE PROCEDURE obj_GetConnectivity2_
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_GetConnectivity2_()"
+LOGICAL(LGT) :: isok
 #endif
 
-LOGICAL(LGT) :: isok
+CLASS(AbstractMesh_), POINTER :: meshptr
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-isok = PRESENT(dim)
-
-IF (.NOT. isok) THEN
-  CALL obj%mesh%GetConnectivity_(cellCon=cellCon, faceCon=faceCon, &
-                                 edgeCon=edgeCon, nodeCon=nodeCon, &
-                                 tCellCon=tCellCon, tFaceCon=tFaceCon, &
-                                 tEdgeCon=tEdgeCon, tNodeCon=tNodeCon, &
-                                 globalElement=globalElement, islocal=islocal)
+meshptr => obj%GetMeshPointer(dim=dim)
 
 #ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[END] ')
+isok = ASSOCIATED(meshptr)
+CALL AssertError1(isok, myName, &
+                  "the domain has no mesh of dimension dim.")
 #endif
 
-  RETURN
-END IF
+CALL meshptr%GetConnectivity_(cellCon=cellCon, faceCon=faceCon, &
+                              edgeCon=edgeCon, nodeCon=nodeCon, &
+                              tCellCon=tCellCon, tFaceCon=tFaceCon, &
+                              tEdgeCon=tEdgeCon, tNodeCon=tNodeCon, &
+                              globalElement=globalElement, islocal=islocal)
 
-SELECT CASE (dim)
-CASE (0)
-  CALL obj%meshPoint%GetConnectivity_(cellCon=cellCon, faceCon=faceCon, &
-                                      edgeCon=edgeCon, nodeCon=nodeCon, &
-                                      tCellCon=tCellCon, tFaceCon=tFaceCon, &
-                                      tEdgeCon=tEdgeCon, tNodeCon=tNodeCon, &
-                                      globalElement=globalElement, &
-                                      islocal=islocal)
-
-CASE (1)
-  CALL obj%meshCurve%GetConnectivity_(cellCon=cellCon, faceCon=faceCon, &
-                                      edgeCon=edgeCon, nodeCon=nodeCon, &
-                                      tCellCon=tCellCon, tFaceCon=tFaceCon, &
-                                      tEdgeCon=tEdgeCon, tNodeCon=tNodeCon, &
-                                      globalElement=globalElement, &
-                                      islocal=islocal)
-CASE (2)
-  CALL obj%meshSurface%GetConnectivity_(cellCon=cellCon, faceCon=faceCon, &
-                                        edgeCon=edgeCon, nodeCon=nodeCon, &
-                                       tCellCon=tCellCon, tFaceCon=tFaceCon, &
-                                       tEdgeCon=tEdgeCon, tNodeCon=tNodeCon, &
-                                        globalElement=globalElement, &
-                                        islocal=islocal)
-CASE (3)
-
-  CALL obj%meshVolume%GetConnectivity_(cellCon=cellCon, faceCon=faceCon, &
-                                       edgeCon=edgeCon, nodeCon=nodeCon, &
-                                       tCellCon=tCellCon, tFaceCon=tFaceCon, &
-                                       tEdgeCon=tEdgeCon, tNodeCon=tNodeCon, &
-                                       globalElement=globalElement, &
-                                       islocal=islocal)
-END SELECT
+meshptr => NULL()
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
-
 END PROCEDURE obj_GetConnectivity2_
 
 !----------------------------------------------------------------------------
@@ -411,7 +321,7 @@ CHARACTER(*), PARAMETER :: myName = "obj_GetTotalVertexNodes1()"
 #endif
 
 CLASS(AbstractMesh_), POINTER :: meshptr
-LOGICAL(LGT) :: isok
+LOGICAL(LGT) :: isok, abool
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -420,11 +330,18 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 meshptr => obj%GetMeshPointer(dim=dim)
 
+#ifdef DEBUG_VER
+isok = ASSOCIATED(meshptr)
+CALL AssertError1(isok, myName, &
+                  "the domain has no mesh of dimension dim.")
+#endif
+
 ! total vertex nodes in globalElement
 isok = PRESENT(globalElement)
 IF (isok) THEN
+  abool = Input(option=islocal, DEFAULT=math%no)
   ans = meshptr%GetTotalVertexNodes(globalElement=globalElement, &
-                                    islocal=islocal)
+                                    islocal=abool)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -464,10 +381,10 @@ END PROCEDURE obj_GetTotalVertexNodes1
 MODULE PROCEDURE obj_GetTotalVertexNodes2
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_GetTotalVertexNodes2()"
+LOGICAL(LGT) :: isok
 #endif
 
 CLASS(AbstractMesh_), POINTER :: meshptr
-LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -475,6 +392,12 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 meshptr => obj%GetMeshPointer(dim=dim)
+
+#ifdef DEBUG_VER
+isok = ASSOCIATED(meshptr)
+CALL AssertError1(isok, myName, &
+                  "the domain has no mesh of dimension dim.")
+#endif
 
 ! total vertex nodes in globalElement
 ans = meshptr%GetTotalVertexNodes(globalElement=globalElement, &
@@ -491,5 +414,7 @@ END PROCEDURE obj_GetTotalVertexNodes2
 !----------------------------------------------------------------------------
 !
 !----------------------------------------------------------------------------
+
+#include "../../include/errors.F90"
 
 END SUBMODULE GetMethods

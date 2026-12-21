@@ -75,6 +75,8 @@ PUBLIC :: AbstractField_
 !   - 2026-11-11: The `InitiateN` bindings of `AbstractField_` and its
 !     children are `PUBLIC`. Child types in other modules can then
 !     override them. Call the generic `Initiate`.
+!   - 2026-12-20: Added the binding `GetNumProcs`. Removed `WriteData`,
+!     no class implemented it. Use `Export`.
 
 TYPE, ABSTRACT :: AbstractField_
   LOGICAL(LGT) :: isInit = math%no
@@ -119,9 +121,6 @@ CONTAINS
   !! Display the field
   PROCEDURE, PUBLIC, PASS(obj) :: Export => obj_Export
   !! Export data in hdf5 file
-  PROCEDURE, PUBLIC, PASS(obj) :: WriteData_hdf5 => obj_WriteData_hdf5
-  !! Write data in hdf5 file
-  GENERIC, PUBLIC :: WriteData => WriteData_hdf5
 
   ! @GetMethods
   ! DEFERRED:
@@ -158,6 +157,9 @@ CONTAINS
   !! Get comm
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetMyRank => obj_GetMyRank
   !! Get MyRank
+  PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetNumProcs => &
+    obj_GetNumProcs
+  !! Get the number of MPI processes
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetLocal_n => &
     obj_GetLocal_n
   !! Get Local_n
@@ -186,7 +188,10 @@ END TYPE AbstractField_
 !
 ! This routine copies the data of [[AbstractField_]] from `obj2` to
 ! `obj`. That is `isInit`, `name`, `engine`, `fieldType`, `comm`,
-! `myRank`, `numProcs`, `global_n`, `local_n`, `is`, `ie` and `lis_ptr`.
+! `myRank`, `numProcs`, `global_n`, `local_n`, `is` and `ie`.
+!
+! It does not copy `lis_ptr`, which becomes zero. The LIS object belongs
+! to `obj2`. A LIS child class creates its own object after this call.
 !
 ! After the copy, `obj` does not depend on `obj2`. Changing the name of
 ! one field does not change the other.
@@ -200,6 +205,9 @@ END TYPE AbstractField_
 ! Debug builds raise an error if `obj2` is not initiated or if `obj` is
 ! already initiated.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-20: `lis_ptr` is not copied.
 !
 ! Examples
 !
@@ -361,6 +369,7 @@ END INTERFACE AbstractFieldDisplay
 !
 ! It sets `isInit` to true. If a value is missing in the file, the field
 ! keeps its current value. Files from older versions therefore still work.
+! In debug builds the routine raises an error if `group` does not exist.
 !
 ! @note
 ! It does not read `lis_ptr`.
@@ -369,6 +378,7 @@ END INTERFACE AbstractFieldDisplay
 ! Changes:
 !   - 2026-11-11: The FEDOF arguments and the DOF moved to the Import
 !     method of [[AbstractNodeField_]].
+!   - 2026-12-20: Debug builds check that `group` exists.
 !
 ! Examples
 !
@@ -425,31 +435,6 @@ INTERFACE AbstractFieldExport
     !! group in the HDF5 file
   END SUBROUTINE obj_Export
 END INTERFACE AbstractFieldExport
-
-!----------------------------------------------------------------------------
-!                                                     WriteData@IOMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2023-11-24
-! summary: Write the data of a field in an HDF5 file
-!
-! This is the only routine of the generic `WriteData`. A child class
-! should override it. This routine does nothing, and debug builds raise
-! an error. No class in `easifemClasses` overrides it yet.
-!
-! See also: [[AbstractFieldExport]]
-
-INTERFACE
-  MODULE SUBROUTINE obj_WriteData_hdf5(obj, hdf5, group)
-    CLASS(AbstractField_), INTENT(INOUT) :: obj
-    !! field
-    TYPE(HDF5File_), INTENT(INOUT) :: hdf5
-    !! HDF5 file, opened for writing
-    CHARACTER(*), INTENT(IN) :: group
-    !! group in the HDF5 file
-  END SUBROUTINE obj_WriteData_hdf5
-END INTERFACE
 
 !----------------------------------------------------------------------------
 !                                                          SetName@SetMethods
@@ -791,6 +776,10 @@ END INTERFACE
 !
 ! This function returns `obj%numProcs`.
 ! The value is one after the field is initiated or deallocated.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractField/examples/Deallocate_test_1.F90)
 !
 ! See also: [[obj_GetMyRank]], [[obj_GetComm]]
 

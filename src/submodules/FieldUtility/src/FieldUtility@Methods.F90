@@ -17,9 +17,18 @@
 !
 
 SUBMODULE(FieldUtility) Methods
-USE Display_Method, ONLY: ToString, Display
+USE BaseType, ONLY: math => TypeMathOpt
+USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
 
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "FieldUtility@Methods"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -31,34 +40,41 @@ MODULE PROCEDURE VectorFieldSetNodeCoord
 CHARACTER(*), PARAMETER :: myName = "VectorFieldSetNodeCoord()"
 #endif
 
-LOGICAL(LGT), PARAMETER :: yes = .TRUE., no = .TRUE.
-LOGICAL(LGT) :: isok
-INTEGER(I4B) :: ii, jj, minNodeNum, maxNodeNum, tsize, temp(1), nsd
 REAL(DFP) :: xij(3)
+REAL(DFP), ALLOCATABLE :: val(:)
+INTEGER(I4B) :: ii, tnodes, tsize, temp(1)
+
+#ifdef DEBUG_VER
+LOGICAL(LGT) :: isok
+#endif
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-minNodeNum = mesh%GetMinNodeNumber()
-maxNodeNum = mesh%GetMaxNodeNumber()
+#ifdef DEBUG_VER
+isok = obj%IsInitiated()
+CALL AssertError1(isok, myName, "obj is not initiated")
+#endif
+
 temp = obj%GetSpaceCompo(tPhysicalVars=1)
-nsd = temp(1)
+ALLOCATE (val(temp(1)), source=math%zero)
 
-DO ii = minNodeNum, maxNodeNum
-  isok = mesh%IsNodePresent(ii)
-  IF (.NOT. isok) CYCLE
+tnodes = mesh%GetTotalNodes()
 
-  jj = mesh%GetLocalNodeNumber(globalNode=ii, islocal=no)
-
-  CALL mesh%GetNodeCoord(globalNode=jj, islocal=yes, nodeCoord=xij, &
+DO ii = 1, tnodes
+  CALL mesh%GetNodeCoord(globalNode=ii, islocal=math%yes, nodeCoord=xij, &
                          tsize=tsize)
 
-  tsize = MIN(tsize, nsd)
+  ! Extra components of val stay zero
+  tsize = MIN(tsize, temp(1))
+  val(1:tsize) = xij(1:tsize)
 
-  CALL obj%Set(globalNode=jj, islocal=yes, VALUE=xij(1:tsize))
+  CALL obj%Set(globalNode=ii, islocal=math%yes, VALUE=val)
 END DO
+
+DEALLOCATE (val)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

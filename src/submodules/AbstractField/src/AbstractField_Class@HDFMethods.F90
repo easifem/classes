@@ -31,10 +31,10 @@ CONTAINS
 MODULE PROCEDURE obj_Export
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_Export()"
+LOGICAL(LGT) :: isok
 #endif
 
 TYPE(String) :: dname
-LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -107,8 +107,9 @@ CALL hdf5%WRITE(dsetname=dname%chars(), vals=obj%ie)
 dname = TRIM(group)//"/IntR0/lis_ptr"
 CALL hdf5%WRITE(dsetname=dname%chars(), vals=math%zero_i)
 
-! String0
-! engine
+! StringR0
+! ---------
+! name
 dname = TRIM(group)//"/StringR0/name"
 CALL hdf5%WRITE(dsetname=dname%chars(), vals=obj%name)
 
@@ -130,7 +131,10 @@ END PROCEDURE obj_Export
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Import
+#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_Import()"
+#endif
+
 LOGICAL(LGT) :: isok
 TYPE(String) :: dsetname
 
@@ -149,6 +153,13 @@ CALL AssertError1(isok, myName, 'HDF5 file is not opened')
 #ifdef DEBUG_VER
 isok = hdf5%isRead()
 CALL AssertError1(isok, myName, 'HDF5 file does not have read permission')
+#endif
+
+! Check
+#ifdef DEBUG_VER
+isok = hdf5%PathExists(group)
+CALL AssertError1(isok, myName, &
+                  'the group '//TRIM(group)//' does not exist')
 #endif
 
 obj%isInit = math%yes

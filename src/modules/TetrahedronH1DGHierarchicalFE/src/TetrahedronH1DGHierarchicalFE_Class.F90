@@ -56,11 +56,7 @@ PUBLIC :: TetrahedronH1DGHierarchicalFEPointer
 ! 1. `FixOrientOfNptrs` does nothing.
 ! 2. `SetOrientation` sets every orientation flag to 1.
 !
-! @note
-! The parent type `TetrahedronH1HierarchicalFE_` has placeholder versions
-! of `SetOrder`, `GetLocalElemShapeData` and `GetGlobalElemShapeData`.
-! This type inherits them, so they are not implemented yet.
-! @endnote
+! The type inherits `SetOrder` and the shape data from its parent.
 !
 ! Changes:
 !

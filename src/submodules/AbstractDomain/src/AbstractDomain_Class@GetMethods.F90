@@ -19,15 +19,8 @@
 ! summary: This submodule contains methods for domain object
 
 SUBMODULE(AbstractDomain_Class) GetMethods
-USE ReallocateUtility, ONLY: Reallocate
 USE InputUtility, ONLY: Input
-USE BoundingBox_Method, ONLY: Center
-USE BoundingBox_Method, ONLY: GetRadiusSqr
-USE BoundingBox_Method, ONLY: isInside
-USE BoundingBox_Method, ONLY: BoundingBox_Initiate => Initiate
-USE F95_BLAS, ONLY: Copy
-USE Kdtree2_Module, ONLY: Kdtree2_r_nearest, Kdtree2_n_nearest
-USE Display_Method, ONLY: Display, ToString
+USE ReallocateUtility, ONLY: Reallocate
 USE BaseType, ONLY: math => TypeMathOpt
 USE ElemData_Class, ONLY: Elemdata_meshID
 IMPLICIT NONE
@@ -69,32 +62,19 @@ MODULE PROCEDURE obj_IsNodePresent
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "obj_IsNodePresent()"
 #endif
-  LOGICAL(LGT) :: islocal0
-  INTEGER(I4B) :: aint
+  CLASS(AbstractMesh_), POINTER :: meshptr
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
                           '[START] ')
 #endif
 
-  islocal0 = Input(DEFAULT=math%no, option=islocal)
-
-  IF (islocal0) THEN
-    ans = (globalNode .GT. math%zero_i) .AND. (globalNode .LE. obj%tNodes)
-#ifdef DEBUG_VER
-    CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
-                            '[END] ')
-#endif
-
-    RETURN
+  ans = math%no
+  meshptr => obj%GetMeshPointer()
+  IF (ASSOCIATED(meshptr)) THEN
+    ans = meshptr%IsNodePresent(globalNode=globalNode, islocal=islocal)
   END IF
-
-  ans = (globalNode .GE. obj%minNptrs) .AND. (globalNode .LE. obj%maxNptrs)
-
-  IF (ans) THEN
-    aint = obj%GetLocalNodeNumber(globalNode)
-    ans = aint .NE. math%zero_i
-  END IF
+  meshptr => NULL()
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
@@ -286,9 +266,7 @@ MODULE PROCEDURE obj_GetTotalNodes
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "obj_GetTotalNodes()"
 #endif
-
   CLASS(AbstractMesh_), POINTER :: meshptr
-  LOGICAL(LGT) :: case1, problem
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
@@ -296,31 +274,9 @@ MODULE PROCEDURE obj_GetTotalNodes
 #endif
 
   ans = 0
-  case1 = .NOT. PRESENT(DIM)
-  IF (case1) THEN
-    ans = obj%tNodes
-#ifdef DEBUG_VER
-    CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
-                            '[END] ')
-#endif
-
-    RETURN
-  END IF
-
-  meshptr => obj%GetMeshPointer(DIM=DIM)
-
-  problem = .NOT. ASSOCIATED(meshptr)
-  IF (problem) THEN
-#ifdef DEBUG_VER
-    CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
-                            '[END] ')
-#endif
-
-    RETURN
-  END IF
-
-  ans = meshptr%GetTotalNodes()
-  NULLIFY(meshptr)
+  meshptr => obj%GetMeshPointer(dim=dim)
+  IF (ASSOCIATED(meshptr)) ans = meshptr%GetTotalNodes()
+  meshptr => NULL()
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
@@ -479,14 +435,25 @@ END PROCEDURE obj_tElements3
 MODULE PROCEDURE obj_GetLocalNodeNumber1
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "obj_GetLocalNodeNumber1()"
+  LOGICAL(LGT) :: isok
 #endif
+  CLASS(AbstractMesh_), POINTER :: meshptr
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
                           '[START] ')
 #endif
 
-  ans = globalNode
+  meshptr => obj%GetMeshPointer(dim=dim)
+
+#ifdef DEBUG_VER
+  isok = ASSOCIATED(meshptr)
+  CALL AssertError1(isok, myName, &
+                    "the domain has no mesh of dimension dim.")
+#endif
+
+  ans = meshptr%GetLocalNodeNumber(globalNode=globalNode, islocal=islocal)
+  meshptr => NULL()
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
@@ -501,14 +468,25 @@ END PROCEDURE obj_GetLocalNodeNumber1
 MODULE PROCEDURE obj_GetLocalNodeNumber2
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "obj_GetLocalNodeNumber2()"
+  LOGICAL(LGT) :: isok
 #endif
+  CLASS(AbstractMesh_), POINTER :: meshptr
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
                           '[START] ')
 #endif
 
-  ans = globalNode
+  meshptr => obj%GetMeshPointer(dim=dim)
+
+#ifdef DEBUG_VER
+  isok = ASSOCIATED(meshptr)
+  CALL AssertError1(isok, myName, &
+                    "the domain has no mesh of dimension dim.")
+#endif
+
+  ans = meshptr%GetLocalNodeNumber(globalNode=globalNode, islocal=islocal)
+  meshptr => NULL()
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
@@ -522,7 +500,32 @@ END PROCEDURE obj_GetLocalNodeNumber2
 
 ! this is a pure method
 MODULE PROCEDURE obj_GetGlobalNodeNumber1
-  ans = localNode
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_GetGlobalNodeNumber1()"
+  LOGICAL(LGT) :: isok
+#endif
+  CLASS(AbstractMesh_), POINTER :: meshptr
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+  meshptr => obj%GetMeshPointer(dim=dim)
+
+#ifdef DEBUG_VER
+  isok = ASSOCIATED(meshptr)
+  CALL AssertError1(isok, myName, &
+                    "the domain has no mesh of dimension dim.")
+#endif
+
+  ans = meshptr%GetGlobalNodeNumber(localNode=localNode)
+  meshptr => NULL()
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
 END PROCEDURE obj_GetGlobalNodeNumber1
 
 !----------------------------------------------------------------------------
@@ -531,7 +534,32 @@ END PROCEDURE obj_GetGlobalNodeNumber1
 
 ! this is a pure method
 MODULE PROCEDURE obj_GetGlobalNodeNumber2
-  ans = localNode
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "obj_GetGlobalNodeNumber2()"
+  LOGICAL(LGT) :: isok
+#endif
+  CLASS(AbstractMesh_), POINTER :: meshptr
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[START] ')
+#endif
+
+  meshptr => obj%GetMeshPointer(dim=dim)
+
+#ifdef DEBUG_VER
+  isok = ASSOCIATED(meshptr)
+  CALL AssertError1(isok, myName, &
+                    "the domain has no mesh of dimension dim.")
+#endif
+
+  ans = meshptr%GetGlobalNodeNumber(localNode=localNode)
+  meshptr => NULL()
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
+                          '[END] ')
+#endif
 END PROCEDURE obj_GetGlobalNodeNumber2
 
 !----------------------------------------------------------------------------
@@ -542,13 +570,15 @@ MODULE PROCEDURE obj_GetTotalEntities
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "obj_GetTotalEntities()"
 #endif
+  INTEGER(I4B) :: dim0
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
                           '[START] ')
 #endif
 
-  ans = obj%tEntities(DIM)
+  dim0 = Input(option=dim, DEFAULT=obj%nsd)
+  ans = obj%tEntities(dim0)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
@@ -637,42 +667,19 @@ END PROCEDURE obj_GetDimEntityNum
 MODULE PROCEDURE obj_GetNodeCoord1
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "obj_GetNodeCoord1()"
-  LOGICAL(LGT) :: isok
 #endif
-
   INTEGER(I4B) :: nrow, ncol
-  CLASS(AbstractMesh_), POINTER :: meshptr
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
                           '[START] ')
 #endif
 
-#ifdef DEBUG_VER
-  isok = ALLOCATED(obj%nodeCoord)
-  CALL AssertError1(isok, myName, &
-                    "obj%nodeCoord is not allocated.")
-#endif
-
   nrow = obj%nsd
-
-  IF (PRESENT(DIM)) THEN
-    meshptr => obj%GetMeshPointer(DIM=DIM)
-#ifdef DEBUG_VER
-    isok = ASSOCIATED(meshptr)
-    CALL AssertError1(isok, myName, &
-                      "the domain has no mesh of dimension dim.")
-#endif
-    ncol = meshptr%GetTotalNodes()
-    meshptr => NULL()
-  ELSE
-    ncol = SIZE(obj%nodeCoord, 2)
-  END IF
-
+  ncol = obj%GetTotalNodes(dim=dim)
   CALL Reallocate(nodeCoord, nrow, ncol)
-
   CALL obj%GetNodeCoord(nodeCoord=nodeCoord, nrow=nrow, ncol=ncol, &
-                        DIM=DIM)
+                        dim=dim)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
@@ -688,20 +695,20 @@ MODULE PROCEDURE obj_GetNodeCoord2
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "obj_GetNodeCoord2()"
 #endif
-  INTEGER(I4B) :: ii, localnode
+  INTEGER(I4B) :: ii
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
                           '[START] ')
 #endif
 
-  ncol = SIZE(globalNode)
   nrow = obj%nsd
+  ncol = SIZE(globalNode)
 
   DO ii = 1, ncol
-    localnode = obj%GetLocalNodeNumber(globalNode=globalNode(ii), &
-                                       islocal=islocal)
-    nodeCoord(1:nrow, ii) = obj%nodeCoord(1:nrow, localnode)
+    CALL obj%GetNodeCoord(nodeCoord=nodeCoord(:, ii), tsize=nrow, &
+                          globalNode=globalNode(ii), islocal=islocal, &
+                          dim=dim)
   END DO
 
 #ifdef DEBUG_VER
@@ -717,17 +724,37 @@ END PROCEDURE obj_GetNodeCoord2
 MODULE PROCEDURE obj_GetNodeCoord3
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "obj_GetNodeCoord3()"
+  LOGICAL(LGT) :: isok
 #endif
-  INTEGER(I4B) :: localNode
+  REAL(DFP) :: x(3)
+  INTEGER(I4B) :: jj
+  CLASS(AbstractMesh_), POINTER :: meshptr
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
                           '[START] ')
 #endif
 
+  meshptr => obj%GetMeshPointer(dim=dim)
+
+#ifdef DEBUG_VER
+  isok = ASSOCIATED(meshptr)
+  CALL AssertError1(isok, myName, &
+                    "the domain has no mesh of dimension dim.")
+#endif
+
+#ifdef DEBUG_VER
+  isok = meshptr%IsNodePresent(globalNode=globalNode, islocal=islocal)
+  CALL AssertError1(isok, myName, &
+                    "the mesh of dimension dim does not have globalNode.")
+#endif
+
+  ! the mesh gives three values
+  CALL meshptr%GetNodeCoord(nodeCoord=x, tsize=jj, globalNode=globalNode, &
+                            islocal=islocal)
   tsize = obj%nsd
-  localNode = obj%GetLocalNodeNumber(globalNode=globalNode, islocal=islocal)
-  nodeCoord(1:tsize) = obj%nodeCoord(1:tsize, localNode)
+  nodeCoord(1:tsize) = x(1:tsize)
+  meshptr => NULL()
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
@@ -744,7 +771,8 @@ MODULE PROCEDURE obj_GetNodeCoord4
   CHARACTER(*), PARAMETER :: myName = "obj_GetNodeCoord4()"
   LOGICAL(LGT) :: isok
 #endif
-  INTEGER(I4B) :: ii, localNode
+  REAL(DFP) :: x(3)
+  INTEGER(I4B) :: ii, jj
   CLASS(AbstractMesh_), POINTER :: meshptr
 
 #ifdef DEBUG_VER
@@ -752,60 +780,34 @@ MODULE PROCEDURE obj_GetNodeCoord4
                           '[START] ')
 #endif
 
+  meshptr => obj%GetMeshPointer(dim=dim)
+
 #ifdef DEBUG_VER
-  isok = ALLOCATED(obj%nodeCoord)
+  isok = ASSOCIATED(meshptr)
   CALL AssertError1(isok, myName, &
-                    "obj%nodeCoord is not allocated.")
+                    "the domain has no mesh of dimension dim.")
 #endif
 
   nrow = obj%nsd
-
-  IF (.NOT. PRESENT(DIM)) THEN
-    ncol = SIZE(obj%nodeCoord, 2)
+  ncol = meshptr%GetTotalNodes()
 
 #ifdef DEBUG_VER
-    CALL AssertError3(nrow, SIZE(nodeCoord, 1), myName, &
-                      "rows of nodeCoord are not enough, a=nsd, " // &
-                      "b=SIZE(nodeCoord, 1)")
-    CALL AssertError3(ncol, SIZE(nodeCoord, 2), myName, &
-                      "columns of nodeCoord are not enough, a=tNodes, " // &
-                      "b=SIZE(nodeCoord, 2)")
+  CALL AssertError3(nrow, SIZE(nodeCoord, 1), myName, &
+                    "rows of nodeCoord are not enough, a=nsd, " // &
+                    "b=SIZE(nodeCoord, 1)")
+  CALL AssertError3(ncol, SIZE(nodeCoord, 2), myName, &
+                    "columns of nodeCoord are not enough, a=tNodes " // &
+                    "of mesh, b=SIZE(nodeCoord, 2)")
 #endif
 
-    DO CONCURRENT(ii=1:ncol)
-      nodeCoord(1:nrow, ii) = obj%nodeCoord(1:nrow, ii)
-    END DO
+  ! the mesh gives three values for each node
+  DO ii = 1, ncol
+    CALL meshptr%GetNodeCoord(nodeCoord=x, tsize=jj, globalNode=ii, &
+                              islocal=math%yes)
+    nodeCoord(1:nrow, ii) = x(1:nrow)
+  END DO
 
-  ELSE
-
-    meshptr => obj%GetMeshPointer(DIM=DIM)
-
-#ifdef DEBUG_VER
-    isok = ASSOCIATED(meshptr)
-    CALL AssertError1(isok, myName, &
-                      "the domain has no mesh of dimension dim.")
-#endif
-
-    ncol = meshptr%GetTotalNodes()
-
-#ifdef DEBUG_VER
-    CALL AssertError3(nrow, SIZE(nodeCoord, 1), myName, &
-                      "rows of nodeCoord are not enough, a=nsd, " // &
-                      "b=SIZE(nodeCoord, 1)")
-    CALL AssertError3(ncol, SIZE(nodeCoord, 2), myName, &
-                      "columns of nodeCoord are not enough, a=tNodes " // &
-                      "of mesh, b=SIZE(nodeCoord, 2)")
-#endif
-
-    DO ii = 1, ncol
-      localNode = meshptr%GetGlobalNodeNumber(localNode=ii)
-      localNode = obj%GetLocalNodeNumber(globalNode=localNode)
-      nodeCoord(1:nrow, ii) = obj%nodeCoord(1:nrow, localNode)
-    END DO
-
-    NULLIFY(meshptr)
-
-  END IF
+  meshptr => NULL()
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
@@ -814,60 +816,34 @@ MODULE PROCEDURE obj_GetNodeCoord4
 END PROCEDURE obj_GetNodeCoord4
 
 !----------------------------------------------------------------------------
-!                                                        GetNodeCoordPointer
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE obj_GetNodeCoordPointer
-#ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "obj_GetNodeCoordPointer()"
-#endif
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
-                          '[START] ')
-#endif
-
-  ans => obj%nodeCoord
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
-                          '[END] ')
-#endif
-END PROCEDURE obj_GetNodeCoordPointer
-
-!----------------------------------------------------------------------------
 !                                                           GetNearestNode
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_GetNearestNode1
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "obj_GetNearestNode1()"
-#endif
-
   LOGICAL(LGT) :: isok
+#endif
+  REAL(DFP) :: x0(3)
+  CLASS(AbstractMesh_), POINTER :: meshptr
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
                           '[START] ')
 #endif
 
-  isok = ALLOCATED(obj%kdresult) .AND. (ASSOCIATED(obj%kdtree))
-  IF (.NOT. isok) THEN
+  meshptr => obj%GetMeshPointer(dim=dim)
 
 #ifdef DEBUG_VER
-    CALL e%RaiseDebug(modName // '::' // myName // ' - ' // &
-                      'obj%kdtree is not initiated, initiating it.')
+  isok = ASSOCIATED(meshptr)
+  CALL AssertError1(isok, myName, &
+                    "the domain has no mesh of dimension dim.")
 #endif
 
-    CALL obj%InitiateKdtree()
-  END IF
-
-  CALL Kdtree2_n_nearest(tp=obj%kdtree, qv=qv(1:obj%nsd), nn=1, &
-                         results=obj%kdresult)
-
-  globalNode = obj%kdresult(1)%idx
-  x(1:obj%nsd) = obj%nodeCoord(1:obj%nsd, globalNode)
-  globalNode = obj%GetGlobalNodeNumber(localnode=globalNode)
+  ! the mesh gives three values
+  CALL meshptr%GetNearestNode(qv=qv, x=x0, globalNode=globalNode)
+  x(1:obj%nsd) = x0(1:obj%nsd)
+  meshptr => NULL()
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
@@ -882,35 +858,28 @@ END PROCEDURE obj_GetNearestNode1
 MODULE PROCEDURE obj_GetNearestNode2
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "obj_GetNearestNode2()"
-#endif
-
   LOGICAL(LGT) :: isok
-  INTEGER(I4B) :: ii
+#endif
+  REAL(DFP) :: x0(3, nn)
+  CLASS(AbstractMesh_), POINTER :: meshptr
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
                           '[START] ')
 #endif
 
-  isok = ALLOCATED(obj%kdresult) .AND. (ASSOCIATED(obj%kdtree))
-  IF (.NOT. isok) THEN
+  meshptr => obj%GetMeshPointer(dim=dim)
 
 #ifdef DEBUG_VER
-    CALL e%RaiseDebug(modName // '::' // myName // ' - ' // &
-                      'obj%kdtree is not initiated, initiating it.')
+  isok = ASSOCIATED(meshptr)
+  CALL AssertError1(isok, myName, &
+                    "the domain has no mesh of dimension dim.")
 #endif
 
-    CALL obj%InitiateKdtree()
-  END IF
-
-  CALL Kdtree2_n_nearest(tp=obj%kdtree, qv=qv(1:obj%nsd), nn=nn, &
-                         results=obj%kdresult)
-
-  DO ii = 1, nn
-    globalNode(ii) = obj%kdresult(ii)%idx
-    x(1:obj%nsd, ii) = obj%nodeCoord(1:obj%nsd, globalNode(ii))
-    globalNode(ii) = obj%GetGlobalNodeNumber(localnode=globalNode(ii))
-  END DO
+  ! the mesh gives three values for each node
+  CALL meshptr%GetNearestNode(qv=qv, x=x0, globalNode=globalNode, nn=nn)
+  x(1:obj%nsd, 1:nn) = x0(1:obj%nsd, 1:nn)
+  meshptr => NULL()
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
@@ -1002,26 +971,25 @@ END PROCEDURE obj_GetInternalNptrs
 MODULE PROCEDURE obj_GetNptrsInBox
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "obj_GetNptrsInBox()"
+  LOGICAL(LGT) :: isok
 #endif
-  INTEGER(I4B) :: tnodes, ii
-  INTEGER(I4B), ALLOCATABLE :: nptrs0(:)
+  CLASS(AbstractMesh_), POINTER :: meshptr
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
                           '[START] ')
 #endif
 
-  tnodes = obj%GetTotalNodes()
-  ALLOCATE(nptrs0(tnodes))
-  CALL obj%GetNptrsInBox_(box=box, nptrs=nptrs0, tnodes=tnodes, &
-                          isStrict=isStrict)
+  meshptr => obj%GetMeshPointer(dim=dim)
 
-  IF (ALLOCATED(nptrs)) DEALLOCATE(nptrs)
-  ALLOCATE(nptrs(tnodes))
-  DO CONCURRENT(ii=1:tnodes)
-    nptrs(ii) = nptrs0(ii)
-  END DO
-  DEALLOCATE(nptrs0)
+#ifdef DEBUG_VER
+  isok = ASSOCIATED(meshptr)
+  CALL AssertError1(isok, myName, &
+                    "the domain has no mesh of dimension dim.")
+#endif
+
+  CALL meshptr%GetNptrsInBox(box=box, nptrs=nptrs, isStrict=isStrict)
+  meshptr => NULL()
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
@@ -1036,71 +1004,26 @@ END PROCEDURE obj_GetNptrsInBox
 MODULE PROCEDURE obj_GetNptrsInBox_
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "obj_GetNptrsInBox_()"
+  LOGICAL(LGT) :: isok
 #endif
-
-! nptrs = box.Nptrs.obj%nodeCoord
-  REAL(DFP) :: qv(3), r2
-  INTEGER(I4B) :: ii, jj, kk, nsd
-  LOGICAL(LGT) :: isok, abool
+  CLASS(AbstractMesh_), POINTER :: meshptr
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
                           '[START] ')
 #endif
 
-  isok = (.NOT. ASSOCIATED(obj%kdtree)) .OR. (.NOT. ALLOCATED(obj%kdresult))
-  IF (isok) THEN
+  meshptr => obj%GetMeshPointer(dim=dim)
 
 #ifdef DEBUG_VER
-    CALL e%RaiseDebug(modName // '::' // myName // ' - ' // &
-                      'obj%kdtree not initiated, initiating it...')
+  isok = ASSOCIATED(meshptr)
+  CALL AssertError1(isok, myName, &
+                    "the domain has no mesh of dimension dim.")
 #endif
 
-    CALL obj%InitiateKdtree()
-  END IF
-
-  qv = Center(box)
-  r2 = GetRadiusSqr(box)
-  nsd = obj%nsd
-
-  CALL Kdtree2_r_nearest(tp=obj%kdtree, qv=qv(1:nsd), r2=r2, &
-                         nfound=tnodes, nalloc=SIZE(obj%kdresult), &
-                         results=obj%kdresult)
-
-#ifdef DEBUG_VER
-  ii = SIZE(nptrs)
-  CALL AssertError3(tnodes, ii, myName, &
-                    "size of nptrs is not enough, a=tnodes, b=size(nptrs)")
-#endif
-
-  isok = Input(DEFAULT=math%yes, option=isStrict)
-
-  IF (.NOT. isok) THEN
-    DO CONCURRENT(ii=1:tnodes)
-      nptrs(ii) = obj%kdresult(ii)%idx
-    END DO
-
-#ifdef DEBUG_VER
-    CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
-                            '[END] ')
-#endif
-
-    RETURN
-  END IF
-
-  jj = 0
-  DO ii = 1, tnodes
-
-    kk = obj%kdresult(ii)%idx
-    abool = isInside(box, obj%nodeCoord(1:nsd, kk))
-    IF (abool) THEN
-      jj = jj + 1
-      nptrs(jj) = kk
-    END IF
-
-  END DO
-
-  tnodes = jj
+  CALL meshptr%GetNptrsInBox_(box=box, nptrs=nptrs, tnodes=tnodes, &
+                              isStrict=isStrict)
+  meshptr => NULL()
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
@@ -1115,56 +1038,30 @@ END PROCEDURE obj_GetNptrsInBox_
 MODULE PROCEDURE obj_GetBoundingBox
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "obj_GetBoundingBox()"
+  LOGICAL(LGT) :: isok
 #endif
-  LOGICAL(LGT) :: acase
+  CLASS(AbstractMesh_), POINTER :: meshptr
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
                           '[START] ')
 #endif
 
-  acase = .NOT. PRESENT(DIM)
+  meshptr => obj%GetMeshPointer(dim=dim)
 
-  IF (acase) THEN
-    CALL case1
-  ELSE
-    CALL case2
-  END IF
+#ifdef DEBUG_VER
+  isok = ASSOCIATED(meshptr)
+  CALL AssertError1(isok, myName, &
+                    "the domain has no mesh of dimension dim.")
+#endif
+
+  ans = meshptr%GetBoundingBox()
+  meshptr => NULL()
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
                           '[END] ')
 #endif
-
-CONTAINS
-
-  SUBROUTINE case1
-    REAL(DFP) :: lim(6)
-    INTEGER(I4B) :: nsd
-    !> main
-    lim = 0.0_DFP
-    nsd = SIZE(obj%nodeCoord, 1)
-    lim(1:nsd * 2:2) = MINVAL(obj%nodeCoord(1:nsd, :), DIM=2)
-    lim(2:nsd * 2:2) = MAXVAL(obj%nodeCoord(1:nsd, :), DIM=2)
-    CALL BoundingBox_Initiate(obj=ans, nsd=3_I4B, lim=lim)
-  END SUBROUTINE case1
-
-  SUBROUTINE case2
-    CLASS(AbstractMesh_), POINTER :: meshptr
-    LOGICAL(LGT) :: isok
-
-    meshptr => obj%GetMeshPointer(DIM=DIM)
-
-#ifdef DEBUG_VER
-    isok = ASSOCIATED(meshptr)
-    CALL AssertError1(isok, myName, &
-                      "meshptr is not initiated.")
-#endif
-
-    ans = meshptr%GetBoundingBox(nodes=obj%nodeCoord)
-    meshptr => NULL()
-  END SUBROUTINE case2
-
 END PROCEDURE obj_GetBoundingBox
 
 !----------------------------------------------------------------------------

@@ -16,12 +16,13 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(OneDimDomain_Class) TomlMethods
+USE Display_Method, ONLY: Display
+USE GlobalData, ONLY: CHAR_LF
+USE InputUtility, ONLY: Input
+USE tomlf, ONLY: toml_get => get_value
+USE tomlf, ONLY: toml_serialize
 USE TomlUtility, ONLY: GetValue
 USE TomlUtility, ONLY: GetValue_
-USE tomlf, ONLY: toml_get => get_value
-USE Display_Method, ONLY: Display
-! USE String_Class, ONLY: String
-! USE FEFactoryUtility, ONLY: OneDimFEFactory
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -65,6 +66,11 @@ IF (.NOT. isok) THEN
                     "] table in config.")
 END IF
 #endif
+
+isok = Input(option=printToml, DEFAULT=math%no)
+IF (isok) THEN
+  CALL Display(toml_serialize(node), "toml config = "//CHAR_LF)
+END IF
 
 CALL obj%ImportFromToml(table=node)
 
@@ -113,17 +119,15 @@ CALL ImportElemLengthFromToml(table=table, elemLength=elemLength, &
 
 case_id = 0
 
-abool = isDomain .AND. isTotalElements
-IF (abool) case_id = 1
-
-abool = isDomain .AND. isElemLength .AND. isElemLengthUniform
-IF (abool) case_id = 2
-
-abool = isDomain .AND. &
-        isTotalElements .AND. &
-        (.NOT. isElemLengthUniform) .AND. &
-        (case_id .NE. 1)
-IF (abool) case_id = 3
+! a list of lengths needs totalElements; a single length wins over
+! totalElements
+IF (isDomain .AND. isElemLength .AND. isElemLengthUniform) THEN
+  case_id = 2
+ELSE IF (isDomain .AND. isElemLength .AND. isTotalElements) THEN
+  case_id = 3
+ELSE IF (isDomain .AND. isTotalElements) THEN
+  case_id = 1
+END IF
 
 SELECT CASE (case_id)
 CASE (1)

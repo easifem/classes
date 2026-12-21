@@ -15,19 +15,19 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(PorousMaterial_Class) Methods
-USE Display_Method, ONLY: ToString
-USE Display_Method, ONLY: Display
-USE MaterialFactory, ONLY: PoroMechanicsModelFactory
-USE MaterialFactory, ONLY: PorousMaterialFactory
-USE CapillaryFactory, ONLY: CapillaryModelFactory
-USE AbstractMaterial_Class, ONLY: AbstractMaterialInitiate
 USE AbstractMaterial_Class, ONLY: AbstractMaterialDeallocate
 USE AbstractMaterial_Class, ONLY: AbstractMaterialDisplay
+USE AbstractMaterial_Class, ONLY: AbstractMaterialInitiate
 USE BaseType, ONLY: math => TypeMathOpt
+USE CapillaryFactory, ONLY: CapillaryModelFactory
+USE Display_Method, ONLY: Display
+USE Display_Method, ONLY: ToString
+USE MaterialFactory, ONLY: PoroMechanicsModelFactory
+USE MaterialFactory, ONLY: PorousMaterialFactory
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: modName = "PorousMaterial_Class@Methods.F90"
+CHARACTER(*), PARAMETER :: modName = "PorousMaterial_Class"
 #endif
 
 CONTAINS
@@ -279,25 +279,22 @@ IF (abool) PorousMaterialToMesh(materialNo) = region
 
 abool = PRESENT(materialName)
 
-#ifdef DEBUG_VER
-isok = math%yes
-tsize1 = 0
 IF (abool) THEN
+#ifdef DEBUG_VER
+  ! obj(materialNo) is used only when a new material is added
   tsize1 = SIZE(obj)
   isok = materialNo .LE. tsize1
-END IF
-CALL AssertError1(isok, myName, &
-                  'Given MaterialNo [='//ToString(materialNo)// &
-                  '] is greater than the size of PorousMaterial[='// &
-                  ToString(tsize1)//']!')
+  CALL AssertError1(isok, myName, &
+                    'Given MaterialNo [='//ToString(materialNo)// &
+                    '] is greater than the size of PorousMaterial[='// &
+                    ToString(tsize1)//']!')
 
-isok = .NOT. ASSOCIATED(obj(materialNo)%ptr)
-CALL AssertError1(isok, myName, &
-                  'PorousMaterial('//ToString(materialNo)// &
-                  ')%ptr is already associated.')
+  isok = .NOT. ASSOCIATED(obj(materialNo)%ptr)
+  CALL AssertError1(isok, myName, &
+                    'PorousMaterial('//ToString(materialNo)// &
+                    ')%ptr is already associated.')
 #endif
 
-IF (abool) THEN
   obj(materialNo)%ptr => PorousMaterialFactory(TRIM(materialName))
   !! Info: Porous material factory is defined in MaterialFactory.
 END IF
@@ -315,19 +312,17 @@ END PROCEDURE obj_AddPorousMaterial
 MODULE PROCEDURE obj_GetPorousMaterialPointer
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_GetPorousMaterialPointer()"
-#endif
-
 LOGICAL(LGT) :: isok
 INTEGER(I4B) :: tsize
+#endif
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-tsize = SIZE(obj)
-
 #ifdef DEBUG_VER
+tsize = SIZE(obj)
 isok = materialNo .LE. tsize
 CALL AssertError1(isok, myName, &
                   'materialNo = '//Tostring(materialNo)// &

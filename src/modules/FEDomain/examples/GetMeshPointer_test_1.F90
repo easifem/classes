@@ -5,7 +5,7 @@
 ! GetMeshPointer returns the mesh of dimension dim, or the mesh of
 ! dimension nsd if dim is absent. The mesh of a dimension contains
 ! the elements of all entities of that dimension. There is no
-! volume mesh in a 2D domain.
+! volume mesh in a 2D domain, and no mesh of dimension -1 or 4.
 !
 ! The mesh very_small_quad4_mesh.h5 is the unit square: four
 ! Quadrangle4 elements (13 to 16), eight Line2 elements (5 to 12) on
@@ -50,6 +50,10 @@ PROGRAM main
   CALL OK(mesh%GetTotalElements() .EQ. 4_I4B, "point mesh")
   mesh => obj%GetMeshPointer(DIM=3_I4B)
   CALL OK(.NOT. ASSOCIATED(mesh), "no volume mesh")
+  mesh => obj%GetMeshPointer(DIM=4_I4B)
+  CALL OK(.NOT. ASSOCIATED(mesh), "no mesh of dimension 4")
+  mesh => obj%GetMeshPointer(DIM=-1_I4B)
+  CALL OK(.NOT. ASSOCIATED(mesh), "no mesh of dimension -1")
 
   CALL obj%DEALLOCATE()
   CALL meshfile%DEALLOCATE()

@@ -2,8 +2,8 @@
 ! date: 2026-12-13
 ! summary: Check if an element number is in a OneDimDomain
 !
-! IsElementPresent returns true when globalElement is not larger than
-! the number of elements.
+! IsElementPresent returns true when globalElement lies between 1 and the
+! number of elements.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
@@ -27,10 +27,14 @@ BLOCK
           "IsElementPresent: element 4")
 END BLOCK
 
-! Test 2: an element past the last one
+! Test 2: element numbers out of range
 BLOCK
   CALL OK(.NOT. obj%IsElementPresent(globalElement=5), &
           "IsElementPresent: element 5")
+  CALL OK(.NOT. obj%IsElementPresent(globalElement=0), &
+          "IsElementPresent: element 0")
+  CALL OK(.NOT. obj%IsElementPresent(globalElement=-1), &
+          "IsElementPresent: element -1")
 END BLOCK
 
 CALL obj%DEALLOCATE()

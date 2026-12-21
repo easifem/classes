@@ -6,8 +6,8 @@
 !
 !- allocates vec with newsize entries if it is not allocated,
 !- does nothing if SIZE(vec) >= newsize,
-!- otherwise deallocates vec (and each field it points to, see
-!  STScalarFieldDeallocate) and allocates it with newsize entries.
+!- otherwise makes vec larger and keeps its pointers. The fields are not
+!  changed.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
@@ -52,13 +52,13 @@ BLOCK
   CALL OK(u%IsInitiated(), "smaller size: field kept")
 END BLOCK
 
-! Test 3: a larger size makes a new vector, the old fields are
-! deallocated
+! Test 3: a larger size keeps the pointers and the fields
 BLOCK
   CALL STScalarFieldSafeAllocate(vec, 4)
   CALL OK(SIZE(vec) .EQ. 4, "larger size: size 4")
-  CALL OK(.NOT. ASSOCIATED(vec(1)%ptr), "larger size: ptr null")
-  CALL OK(.NOT. u%IsInitiated(), "larger size: old field deallocated")
+  CALL OK(ASSOCIATED(vec(1)%ptr, u), "larger size: ptr kept")
+  CALL OK(.NOT. ASSOCIATED(vec(4)%ptr), "larger size: new ptr null")
+  CALL OK(u%IsInitiated(), "larger size: field kept")
 END BLOCK
 
 CALL STScalarFieldDeallocate(vec)
