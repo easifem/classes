@@ -38,8 +38,8 @@ PUBLIC :: LinSolver_
 PUBLIC :: TypeLinSolver
 
 CHARACTER(*), PARAMETER :: myengine = "NATIVE_SERIAL"
-INTEGER(I4B), PARAMETER :: IPAR_LENGTH = 14
-INTEGER(I4B), PARAMETER :: FPAR_LENGTH = 14
+INTEGER(I4B), PARAMETER :: IPAR_LENGTH = 16
+INTEGER(I4B), PARAMETER :: FPAR_LENGTH = 16
 
 !----------------------------------------------------------------------------
 !                                                                LinSolver_
@@ -453,6 +453,7 @@ END INTERFACE
 ! Changes:
 !   - 2026-12-16: `SUPERLU` reuses the factors, sets `ierr` and `iter`,
 !     and does not print statistics by default, easifem/classes#670
+!   - 2026-12-21: Use the solvers of the `Sparsekit` module of easifemBase
 !
 ! Examples
 !
@@ -462,6 +463,8 @@ END INTERFACE
 !   with GMRES, BICGSTAB and TFQMR
 ! - [test 3](|classes|LinSolver/examples/Solve_test_3.F90)
 !   with SUPERLU
+! - [test 4](|classes|LinSolver/examples/Solve_test_4.F90)
+!   with CGNR, BICG, DBICG, FOM, FGMRES and DQGMRES
 !
 ! See also: [[LinSolver_:Set]], [[LinSolver_:SetFactored]]
 

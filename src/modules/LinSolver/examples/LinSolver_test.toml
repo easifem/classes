@@ -80,6 +80,69 @@ maxIter = 200
 rtol = 1.0e-12
 atol = 1.0e-14
 
+[cgnr]
+engine = "NATIVE_SERIAL"
+solverName = "CGNR"
+convergenceIn = "Residual"
+convergenceType = "Relative"
+relativeToRHS = false
+maxIter = 200
+rtol = 1.0e-12
+atol = 1.0e-14
+
+[bicg]
+engine = "NATIVE_SERIAL"
+solverName = "BICG"
+convergenceIn = "Residual"
+convergenceType = "Relative"
+relativeToRHS = false
+maxIter = 200
+rtol = 1.0e-12
+atol = 1.0e-14
+
+[dbicg]
+engine = "NATIVE_SERIAL"
+solverName = "DBICG"
+convergenceIn = "Residual"
+convergenceType = "Relative"
+relativeToRHS = false
+maxIter = 200
+rtol = 1.0e-12
+atol = 1.0e-14
+
+[fom]
+engine = "NATIVE_SERIAL"
+solverName = "FOM"
+convergenceIn = "Residual"
+convergenceType = "Relative"
+relativeToRHS = false
+maxIter = 200
+krylovSubspaceSize = 10
+rtol = 1.0e-12
+atol = 1.0e-14
+
+[fgmres]
+engine = "NATIVE_SERIAL"
+solverName = "FGMRES"
+convergenceIn = "Residual"
+convergenceType = "Relative"
+relativeToRHS = false
+maxIter = 200
+krylovSubspaceSize = 10
+rtol = 1.0e-12
+atol = 1.0e-14
+
+[dqgmres]
+engine = "NATIVE_SERIAL"
+solverName = "DQGMRES"
+convergenceIn = "Residual"
+convergenceType = "Relative"
+relativeToRHS = false
+maxIter = 200
+krylovSubspaceSize = 10
+rtol = 1.0e-12
+atol = 1.0e-14
+
 # direct solver, no key of the Krylov solvers is needed
 [superlu]
 engine = "NATIVE_SERIAL"

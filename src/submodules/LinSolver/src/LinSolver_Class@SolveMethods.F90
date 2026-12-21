@@ -24,6 +24,17 @@ USE Display_Method, ONLY: EqualLine
 USE Display_Method, ONLY: ToString
 USE GlobalData, ONLY: stdout
 USE MatrixField_Class, ONLY: MatrixField_
+USE Sparsekit_IterativeSolverMethods, ONLY: BiCG
+USE Sparsekit_IterativeSolverMethods, ONLY: BiCGPivot
+USE Sparsekit_IterativeSolverMethods, ONLY: BiCGStab
+USE Sparsekit_IterativeSolverMethods, ONLY: CG
+USE Sparsekit_IterativeSolverMethods, ONLY: CGNR
+USE Sparsekit_IterativeSolverMethods, ONLY: DQGMRES
+USE Sparsekit_IterativeSolverMethods, ONLY: FGMRES
+USE Sparsekit_IterativeSolverMethods, ONLY: FOM
+USE Sparsekit_IterativeSolverMethods, ONLY: GMRES
+USE Sparsekit_IterativeSolverMethods, ONLY: SolverState_
+USE Sparsekit_IterativeSolverMethods, ONLY: TFQMR
 USE SuperLU_Types, ONLY: yes_no_t
 IMPLICIT NONE
 
@@ -393,6 +404,7 @@ SUBROUTINE _SUBROUTINE_NAME_(obj, sol, rhs)
   CHARACTER(*), PARAMETER :: myName = _MY_NAME_
   INTEGER(I4B) :: n
   CLASS(AbstractMatrixField_), POINTER :: amat
+  TYPE(SolverState_) :: state
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -406,7 +418,7 @@ SUBROUTINE _SUBROUTINE_NAME_(obj, sol, rhs)
 
   main_loop: DO
 
-    CALL _LIS_NAME_(n, rhs, sol, obj%ipar, obj%fpar, obj%w)
+    CALL _LIS_NAME_(n, rhs, sol, obj%ipar, obj%fpar, obj%w, state)
 
     IF (obj%IPAR(1) .GT. math%zero_i) THEN
 
@@ -466,7 +478,7 @@ END SUBROUTINE _SUBROUTINE_NAME_
 !----------------------------------------------------------------------------
 
 #define _SUBROUTINE_NAME_ LS_SOLVE_BCG
-#define _LIS_NAME_ BCG
+#define _LIS_NAME_ BiCG
 #define _MY_NAME_ "LS_SOLVE_BCG"
 #include "./include/LIS_SOLVE.F90"
 #undef _SUBROUTINE_NAME_
@@ -478,7 +490,7 @@ END SUBROUTINE _SUBROUTINE_NAME_
 !----------------------------------------------------------------------------
 
 #define _SUBROUTINE_NAME_ LS_SOLVE_DBCG
-#define _LIS_NAME_ DBCG
+#define _LIS_NAME_ BiCGPivot
 #define _MY_NAME_ "LS_SOLVE_DBCG"
 #include "./include/LIS_SOLVE.F90"
 #undef _SUBROUTINE_NAME_
@@ -490,7 +502,7 @@ END SUBROUTINE _SUBROUTINE_NAME_
 !----------------------------------------------------------------------------
 
 #define _SUBROUTINE_NAME_ LS_SOLVE_BCGSTAB
-#define _LIS_NAME_ BCGSTAB
+#define _LIS_NAME_ BiCGStab
 #define _MY_NAME_ "LS_SOLVE_BCGSTAB"
 #include "./include/LIS_SOLVE.F90"
 #undef _SUBROUTINE_NAME_
