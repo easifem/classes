@@ -3,8 +3,9 @@
 ! summary: Export the preconditioner to HDF5 and import it back
 !
 ! The matrix field is initiated from the scalar field u (6 x 6). Its
-! preconditioner `pmat` is filled by hand, because no routine builds it
-! yet.
+! preconditioner `pmat` is filled by hand, so every entry is known.
+! SetPrecondition_test_2.F90 does the same with factors of
+! SetPrecondition.
 !
 !- Export calls ExportPmat, which writes `pmat` to "/K/pmat".
 !- Import finds "/K/pmat" and calls ImportPmat, so the imported field

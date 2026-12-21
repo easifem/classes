@@ -23,6 +23,7 @@ SUBMODULE(MatrixField_Class) LUSolveMethods
 USE CSRMatrix_Method, ONLY: LUSOLVE
 USE CSRMatrix_Method, ONLY: LUTSOLVE
 USE InputUtility, ONLY: Input
+USE SafeSizeUtility, ONLY: SafeSize
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -43,7 +44,9 @@ INTEGER(I4B) :: s(2)
 LOGICAL(LGT) :: isok
 #endif
 
-LOGICAL(LGT) :: isTranspose0
+LOGICAL(LGT) :: isTranspose0, isPermuted
+INTEGER(I4B) :: ii, tsize
+REAL(DFP), ALLOCATABLE :: work(:)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -75,13 +78,48 @@ CALL AssertError2(SIZE(sol), s(1), myName, &
 
 isTranspose0 = Input(default=math%no, option=isTranspose)
 
+! ILUTP and ILUDP factor A P, where column j of A P is column IPERM(j)
+! of A. The other methods do not allocate IPERM.
+isPermuted = SafeSize(obj%pmat%IPERM) .GT. 0
+
+IF (.NOT. isPermuted) THEN
+  IF (isTranspose0) THEN
+    CALL LUTSOLVE(sol=sol, rhs=rhs, alu=obj%pmat%A, jlu=obj%pmat%JA, &
+                  ju=obj%pmat%JU)
+  ELSE
+    CALL LUSOLVE(sol=sol, rhs=rhs, alu=obj%pmat%A, jlu=obj%pmat%JA, &
+                 ju=obj%pmat%JU)
+  END IF
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+  RETURN
+END IF
+
+tsize = SIZE(rhs)
+ALLOCATE (work(tsize))
+
 IF (isTranspose0) THEN
-  CALL LUTSOLVE(sol=sol, rhs=rhs, alu=obj%pmat%A, jlu=obj%pmat%JA, &
+  ! (L U P^T)^T sol = rhs, so (L U)^T sol = P^T rhs
+  DO ii = 1, tsize
+    work(ii) = rhs(obj%pmat%IPERM(ii))
+  END DO
+
+  CALL LUTSOLVE(sol=sol, rhs=work, alu=obj%pmat%A, jlu=obj%pmat%JA, &
                 ju=obj%pmat%JU)
 ELSE
-  CALL LUSOLVE(sol=sol, rhs=rhs, alu=obj%pmat%A, jlu=obj%pmat%JA, &
+  ! (L U P^T) sol = rhs, so sol = P work with (L U) work = rhs
+  CALL LUSOLVE(sol=work, rhs=rhs, alu=obj%pmat%A, jlu=obj%pmat%JA, &
                ju=obj%pmat%JU)
+
+  DO ii = 1, tsize
+    sol(obj%pmat%IPERM(ii)) = work(ii)
+  END DO
 END IF
+
+DEALLOCATE (work)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
