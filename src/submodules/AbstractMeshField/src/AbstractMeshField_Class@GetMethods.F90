@@ -17,6 +17,7 @@
 SUBMODULE(AbstractMeshField_Class) GetMethods
 USE BaseType, ONLY: math => TypeMathOpt
 USE Display_Method, ONLY: ToString
+USE FEVariable_Method, ONLY: FEVariableInitiate => Initiate
 USE ReallocateUtility, ONLY: Reallocate
 IMPLICIT NONE
 
@@ -266,6 +267,37 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_Get_
+
+!----------------------------------------------------------------------------
+!                                                          InitiateFEVariable
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_InitiateFEVariable
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_InitiateFEVariable()"
+#endif
+
+INTEGER(I4B) :: tshape
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+CALL AssertError1(obj%isInit, myName, "The mesh field is not initiated")
+#endif
+
+tshape = obj%totalShape
+CALL FEVariableInitiate( &
+  obj=fevar, s=obj%maxShape(1:tshape), defineOn=obj%defineOn, &
+  varType=obj%varType, rank=obj%rank, len=PRODUCT(obj%maxShape(1:tshape)))
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_InitiateFEVariable
 
 !----------------------------------------------------------------------------
 !                                                            GetElementValue_
