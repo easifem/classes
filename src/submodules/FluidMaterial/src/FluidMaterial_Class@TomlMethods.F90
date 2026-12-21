@@ -16,15 +16,12 @@
 !
 
 SUBMODULE(FluidMaterial_Class) TomlMethods
-USE MeshSelection_Class, ONLY: MeshSelectionReallocate
-USE Display_Method, ONLY: ToString, Display
-USE MaterialFactory, ONLY: FluidMechanicsModelFactory
-USE MaterialFactory, ONLY: FluidMaterialFactory
-USE TomlUtility, ONLY: GetValue
-USE tomlf, ONLY: toml_get => get_value
 USE AbstractMaterial_Class, ONLY: AbstractMaterialImportFromToml
+USE MaterialFactory, ONLY: FluidMechanicsModelFactory
+USE MeshSelection_Class, ONLY: MeshSelectionReallocate
 USE StringUtility, ONLY: StringDeallocate => DEALLOCATE
-
+USE tomlf, ONLY: toml_get => get_value
+USE TomlUtility, ONLY: GetValue
 IMPLICIT NONE
 CONTAINS
 

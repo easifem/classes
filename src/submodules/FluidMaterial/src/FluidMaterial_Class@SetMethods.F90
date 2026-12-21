@@ -15,9 +15,8 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(FluidMaterial_Class) SetMethods
-USE Display_Method, ONLY: ToString, Display
+USE Display_Method, ONLY: ToString
 USE MaterialFactory, ONLY: FluidMaterialFactory
-! USE FPL_Method
 IMPLICIT NONE
 CONTAINS
 
