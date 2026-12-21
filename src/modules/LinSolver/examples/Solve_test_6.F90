@@ -7,7 +7,8 @@
 ! [cg_limit] and [bicgstab_limit] of LinSolver_test.toml stop after two
 ! matrix-vector products, which is too early. Solve must raise an error,
 ! and ierr and iter must belong to this solve. CG hid the early stop
-! before (easifem/classes#1321).
+! before (easifem/classes#1321). With the argument ierr, Solve must raise
+! no error (easifem/classes#672).
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
@@ -89,7 +90,7 @@ SUBROUTINE CheckLimit(tomlName)
   !! name of the solver table in the toml file
 
   TYPE(LinSolver_) :: solver
-  REAL(DFP) :: found(6)
+  REAL(DFP) :: found(6), normRes
   INTEGER(I4B) :: tsize, ierr, iter, nerr
 
   CALL sol%SetMultiple(istart=1, iend=6, stride=1, VALUE=0.0_DFP)
@@ -109,6 +110,28 @@ SUBROUTINE CheckLimit(tomlName)
   CALL solver%GetParam(ierr=ierr, iter=iter)
   CALL OK(ierr .EQ. -1, tomlName//": ierr = -1")
   CALL OK(iter .GE. 2, tomlName//": iter")
+
+  ! the caller asks for ierr
+  CALL solver%SetParam(ierr=0_I4B, iter=0_I4B, normRes=0.0_DFP)
+  CALL sol%SetMultiple(istart=1, iend=6, stride=1, VALUE=0.0_DFP)
+  nerr = e%GetCounter(EXCEPTION_ERROR)
+  CALL solver%Solve(sol=sol, rhs=rhs, ierr=ierr)
+  CALL OK(ierr .EQ. -1, tomlName//", ierr: ierr = -1")
+  CALL OK(e%GetCounter(EXCEPTION_ERROR) .EQ. nerr, &
+          tomlName//", ierr: no error")
+  CALL solver%GetParam(ierr=ierr, iter=iter, normRes=normRes)
+  CALL OK(ierr .EQ. -1 .AND. iter .GE. 2 .AND. normRes .GT. tol, &
+          tomlName//", ierr: GetParam")
+
+  ! more iterations, the same solver converges. Initiate reads maxIter.
+  CALL solver%SetParam(maxIter=200_I4B)
+  CALL solver%Initiate()
+  CALL solver%Set(amat=amat)
+  CALL solver%Solve(sol=sol, rhs=rhs, ierr=ierr)
+  CALL sol%GetMultiple(istart=1, iend=6, stride=1, VALUE=found, &
+                       tsize=tsize)
+  CALL OK(ierr .EQ. 0 .AND. ALL(ABS(found - xexact) .LT. tol), &
+          tomlName//", ierr: converges")
   CALL solver%DEALLOCATE()
 END SUBROUTINE CheckLimit
 

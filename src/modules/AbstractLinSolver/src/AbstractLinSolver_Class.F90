@@ -213,21 +213,32 @@ END INTERFACE
 ! Deferred. Each child class solves `A sol = rhs` for `sol`.
 ! `A` is the matrix given by `Set`.
 !
+! If the solver fails, for example because it reaches `maxIter`, `Solve`
+! raises an error. If you give the argument `ierr`, it raises no error and
+! returns the code in `ierr`. The code is 0 on success. The other codes
+! depend on the class.
+!
 ! @note
 ! Call `Set` before `Solve`, so that the solver has a matrix.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-22: Added `ierr`, easifem/classes#672
+!
 ! See also: [[AbstractLinSolver_:Set]]
 
 ABSTRACT INTERFACE
-  SUBROUTINE obj_Solve(obj, sol, rhs)
-    IMPORT :: AbstractLinSolver_, AbstractNodeField_
+  SUBROUTINE obj_Solve(obj, sol, rhs, ierr)
+    IMPORT :: AbstractLinSolver_, AbstractNodeField_, I4B
     CLASS(AbstractLinSolver_), INTENT(INOUT) :: obj
     !! the linear solver
     CLASS(AbstractNodeField_), TARGET, INTENT(INOUT) :: sol
     !! solution field
     CLASS(AbstractNodeField_), TARGET, INTENT(INOUT) :: rhs
     !! right-hand side field
+    INTEGER(I4B), OPTIONAL, INTENT(OUT) :: ierr
+    !! 0 if the solver succeeds. If it is present, a failure raises no
+    !! error.
   END SUBROUTINE obj_Solve
 END INTERFACE
 
