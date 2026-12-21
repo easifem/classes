@@ -308,28 +308,27 @@ END INTERFACE PorousMaterialReallocate
 ! Reads a porous material that [[PorousMaterial_:Export]] wrote under
 ! `group`.
 !
-! 1. It frees the stress-strain model and the capillary model of `obj`.
+! 1. It deallocates `obj` with its stress-strain model and its capillary
+!    model.
 ! 2. It reads the data of `AbstractMaterial_` with
 !    [[AbstractMaterialImport]]: the name and the properties.
-! 3. If `group/stressStrainModel` exists, it creates the model named by
-!    `group/stressStrainModel/name` with `PoroMechanicsModelFactory`
-!    and calls its `Import` with `group/stressStrainModel`. Otherwise
-!    the stress-strain model stays null.
+! 3. If `group/stressStrainModel` exists, it creates the model with
+!    `PoroMechanicsModelFactory` from the name in
+!    `group/stressStrainModel/StringR0/className`. Then it calls its
+!    `Import` with `group/stressStrainModel`.
+! 4. It does the same for `group/capillaryModel` with
+!    `CapillaryModelFactory`.
 !
-! @note
-! The models are not restored yet (#1292, #1293).
+! A model that is not in the file stays null.
 !
-! - The capillary model is not read; it stays null.
-! - No stress-strain model writes `group/stressStrainModel` today:
-!   `LinearPoroElasticModel_` has no HDF5 methods, see
-!   [[PorousMaterial_:Export]]. So the stress-strain model stays null
-!   after an `Export` and `Import`.
-! @endnote
+! Changes:
+!   - 2026-12-21: Reads the capillary model, easifem/classes#1292. Creates
+!     the stress-strain model from its class name, easifem/classes#1293.
+!     It deallocates `obj` first.
 !
-! @note
-! Call `DEALLOCATE` on an initiated `obj` first.
-! Debug builds check this in [[AbstractMaterialImport]].
-! @endnote
+! Examples
+!
+! - [test 1](|classes|PorousMaterial/examples/Export_test_1.F90)
 !
 ! See also: [[PorousMaterial_:Export]]
 
@@ -356,23 +355,26 @@ END INTERFACE
 !
 ! 1. It writes the data of `AbstractMaterial_` with
 !    [[AbstractMaterialExport]]: `group/name` and the properties.
-! 2. If the stress-strain model is associated, it calls its `Export`
-!    with `group/stressStrainModel`.
+! 2. If the stress-strain model is associated, it writes the name of its
+!    class to `group/stressStrainModel/StringR0/className` and calls its
+!    `Export` with `group/stressStrainModel`.
+! 3. It does the same for the capillary model with `group/capillaryModel`.
 !
-! @note
-! The models are not written yet (#1292, #1293).
-!
-! - The capillary model is not written.
-! - `LinearPoroElasticModel_`, the only stress-strain model of a porous
-!   material, has no HDF5 methods. Its `Export` is the one of
-!   `AbstractMaterialModel_`: it raises an error in a debug build and
-!   writes nothing in a release build.
-! @endnote
+! `Import` needs the class name to create the model again. The name of a
+! model, which `GetName` returns, can be any text.
 !
 ! @note
 ! `obj` must be initiated, and `hdf5` open with write access.
 ! Debug builds check this in [[AbstractMaterialExport]].
 ! @endnote
+!
+! Changes:
+!   - 2026-12-21: Writes the capillary model, easifem/classes#1292, and
+!     the class names of the models, easifem/classes#1293
+!
+! Examples
+!
+! - [test 1](|classes|PorousMaterial/examples/Export_test_1.F90)
 !
 ! See also: [[PorousMaterial_:Import]]
 
