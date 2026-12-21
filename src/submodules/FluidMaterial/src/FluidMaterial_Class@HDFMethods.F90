@@ -16,9 +16,8 @@
 !
 
 SUBMODULE(FluidMaterial_Class) HDFMethods
-USE Display_Method, ONLY: ToString
-USE AbstractMaterial_Class, ONLY: AbstractMaterialImport, &
-                                  AbstractMaterialExport
+USE AbstractMaterial_Class, ONLY: AbstractMaterialExport
+USE AbstractMaterial_Class, ONLY: AbstractMaterialImport
 USE MaterialFactory, ONLY: FluidMechanicsModelFactory
 IMPLICIT NONE
 CONTAINS
@@ -80,25 +79,27 @@ END PROCEDURE obj_Import
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Export
-CHARACTER(*), PARAMETER :: myName = "obj_Export"
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Export()"
+#endif
+
 TYPE(String) :: dsetname
 
 #ifdef DEBUG_VER
-CALL e%raiseInformation(modName//"::"//myName//" - "// &
-  & "[START] Export()")
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
 #endif
 
 CALL AbstractMaterialExport(obj=obj, hdf5=hdf5, group=group)
 IF (ASSOCIATED(obj%stressStrainModel)) THEN
   dsetname = TRIM(group)//"/stressStrainModel"
-  CALL obj%stressStrainModel%export(hdf5=hdf5, group=dsetname%chars())
+  CALL obj%stressStrainModel%Export(hdf5=hdf5, group=dsetname%chars())
 END IF
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-  & '[END] Export()')
+                        '[END] ')
 #endif
-
 END PROCEDURE obj_Export
 
 !----------------------------------------------------------------------------

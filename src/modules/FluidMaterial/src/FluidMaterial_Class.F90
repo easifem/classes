@@ -28,14 +28,16 @@
 !
 
 MODULE FluidMaterial_Class
-USE GlobalData, ONLY: I4B, LGT, DFP
-USE String_Class, ONLY: String
-USE ExceptionHandler_Class, ONLY: e
-USE HDF5File_Class, ONLY: HDF5File_
-USE AbstractMaterial_Class, ONLY: AbstractMaterial_
-USE AbstractFluidMechanicsModel_Class, ONLY: AbstractFluidMechanicsModel_
-USE MeshSelection_Class, ONLY: MeshSelectionPointer_, MeshSelection_
 USE AbstractDomain_Class, ONLY: AbstractDomain_
+USE AbstractFluidMechanicsModel_Class, ONLY: AbstractFluidMechanicsModel_
+USE AbstractMaterial_Class, ONLY: AbstractMaterial_
+USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
+USE HDF5File_Class, ONLY: HDF5File_
+USE MeshSelection_Class, ONLY: MeshSelection_
+USE MeshSelection_Class, ONLY: MeshSelectionPointer_
+USE String_Class, ONLY: String
 USE tomlf, ONLY: toml_table
 USE TxtFile_Class, ONLY: TxtFile_
 
@@ -597,6 +599,7 @@ INTERFACE
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
     !! Name of the toml file
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
+    !! Not used yet: the toml table is not printed
     INTEGER(I4B), INTENT(OUT) :: tsize
     !! See docs of `obj_ImportFromToml2`
     TYPE(MeshSelectionPointer_), OPTIONAL, ALLOCATABLE, INTENT(INOUT) :: &
