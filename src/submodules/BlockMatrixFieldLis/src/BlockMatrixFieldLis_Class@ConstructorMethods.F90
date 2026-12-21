@@ -14,9 +14,9 @@
 ! You should have received a copy of the GNU General Public License
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 16 July 2021
-! summary: This module contains constructor method for [[BlockMatrixField_]]
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-07-16
+! summary: Constructor methods of BlockMatrixFieldLis_
 
 SUBMODULE(BlockMatrixFieldLis_Class) ConstructorMethods
 USE CSRMatrix_Method, ONLY: GetNNZ
@@ -24,15 +24,91 @@ IMPLICIT NONE
 
 #include "lisf.h"
 
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = &
+                           "BlockMatrixFieldLis_Class@ConstructorMethods.F90"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
-!                                                                   Initiate
+!                                                                    Initiate
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Initiate1
 #ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Initiate1()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+! free the LIS matrix of an earlier Initiate
+IF (obj%IsInitiated()) CALL obj%DEALLOCATE()
+
+CALL obj%BlockMatrixField_%Initiate( &
+  obj2=obj2, copyFull=copyFull, copyStructure=copyStructure, &
+  usePointer=usePointer)
+
+CALL MakeLisMatrix( &
+  mat=obj%mat, comm=obj%comm, local_n=obj%local_n, global_n=obj%global_n, &
+  ia=obj%lis_ia, ja=obj%lis_ja, lis_ptr=obj%lis_ptr, is=obj%is, ie=obj%ie)
+
+! A copy of a matrix field with the Dirichlet submatrix also needs
+! its own LIS submatrix
+IF (obj%isSubmatInit) THEN
+  CALL MakeLisMatrix( &
+    mat=obj%submat, comm=obj%comm, local_n=obj%local_n, &
+    global_n=obj%global_n, ia=obj%submat_lis_ia, ja=obj%submat_lis_ja, &
+    lis_ptr=obj%submat_lis_ptr, is=obj%submat_is, ie=obj%submat_ie)
+END IF
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_Initiate1
+
+!----------------------------------------------------------------------------
+!                                                                    Initiate
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_Initiate2
+#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_Initiate2()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+! free the LIS matrix of an earlier Initiate
+IF (obj%IsInitiated()) CALL obj%DEALLOCATE()
+
+CALL obj%BlockMatrixField_%Initiate(rowObj=rowObj, colObj=colObj)
+
+! LIS matrix with local_n rows; the CSR column indices may go up to
+! the number of columns of obj (rectangle matrix)
+CALL MakeLisMatrix( &
+  mat=obj%mat, comm=obj%comm, local_n=obj%local_n, global_n=obj%global_n, &
+  ia=obj%lis_ia, ja=obj%lis_ja, lis_ptr=obj%lis_ptr, is=obj%is, ie=obj%ie)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_Initiate2
+
+!----------------------------------------------------------------------------
+!                                                               MakeLisMatrix
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE MakeLisMatrix
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "MakeLisMatrix()"
 #endif
 
 INTEGER(I4B) :: ierr, nnz
@@ -42,42 +118,37 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-CALL obj%MatrixField_%Initiate(obj2=obj2, copyFull=copyFull, &
-                               copyStructure=copyStructure, &
-                               usePointer=usePointer)
-
-CALL lis_matrix_create(obj%comm, obj%lis_ptr, ierr)
+CALL lis_matrix_create(comm, lis_ptr, ierr)
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
 #endif
 
-CALL lis_matrix_set_size(obj%lis_ptr, obj%local_n, obj%global_n, ierr)
+CALL lis_matrix_set_size(lis_ptr, local_n, global_n, ierr)
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
 #endif
 
-nnz = GetNNZ(obj%mat)
-obj%lis_ia = obj%mat%csr%ia - 1
-obj%lis_ja = obj%mat%csr%ja - 1
+! LIS uses zero-based indices
+nnz = GetNNZ(mat)
+ia = mat%csr%ia - 1
+ja = mat%csr%ja - 1
 
-CALL lis_matrix_set_csr(nnz, obj%lis_ia, obj%lis_ja, obj%mat%a, obj%lis_ptr, &
-                        ierr)
-
+CALL lis_matrix_set_csr(nnz, ia, ja, mat%a, lis_ptr, ierr)
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
 #endif
 
-CALL lis_matrix_assemble(obj%lis_ptr, ierr)
+CALL lis_matrix_assemble(lis_ptr, ierr)
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
 #endif
 
-CALL lis_matrix_get_size(obj%lis_ptr, obj%local_n, obj%global_n, ierr)
+CALL lis_matrix_get_size(lis_ptr, local_n, global_n, ierr)
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
 #endif
 
-CALL lis_matrix_get_range(obj%lis_ptr, obj%is, obj%ie, ierr)
+CALL lis_matrix_get_range(lis_ptr, is, ie, ierr)
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
 #endif
@@ -86,134 +157,73 @@ CALL CHKERR(ierr)
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
-END PROCEDURE obj_Initiate1
+END PROCEDURE MakeLisMatrix
 
 !----------------------------------------------------------------------------
-!                                                                  Initiate
+!                                                               FreeLisMatrix
 !----------------------------------------------------------------------------
 
-! MODULE PROCEDURE obj_Initiate1
-! #ifdef DEBUG_VER
-! CHARACTER(*), PARAMETER :: myName = "obj_Initiate1()"
-! #endif
-!
-! INTEGER(I4B) :: ierr, nnz
-!
-! #ifdef DEBUG_VER
-! CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-!                         '[START] ')
-! #endif
-!
-! CALL BlockMatrixFieldInitiate(obj=obj, param=param, fedof=fedof, &
-!                               geofedof=geofedof)
-!
-! CALL lis_matrix_create(obj%comm, obj%lis_ptr, ierr)
-! CALL CHKERR(ierr)
-!
-! CALL lis_matrix_set_size(obj%lis_ptr, obj%local_n, obj%global_n, ierr)
-! CALL CHKERR(ierr)
-!
-! nnz = GetNNZ(obj%mat)
-! obj%lis_ia = obj%mat%csr%ia - 1
-! obj%lis_ja = obj%mat%csr%ja - 1
-!
-! CALL lis_matrix_set_csr(nnz, obj%lis_ia, obj%lis_ja, obj%mat%a, obj%lis_ptr, &
-!                         ierr)
-! CALL CHKERR(ierr)
-!
-! CALL lis_matrix_assemble(obj%lis_ptr, ierr)
-! CALL CHKERR(ierr)
-!
-! CALL lis_matrix_get_size(obj%lis_ptr, obj%local_n, obj%global_n, ierr)
-! CALL CHKERR(ierr)
-!
-! CALL lis_matrix_get_range(obj%lis_ptr, obj%is, obj%ie, ierr)
-! CALL CHKERR(ierr)
-!
-! #ifdef DEBUG_VER
-! CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-!                         '[END] ')
-! #endif
-!
-! END PROCEDURE obj_Initiate1
-
-!----------------------------------------------------------------------------
-!                                                                   Initiate
-!----------------------------------------------------------------------------
-
-! MODULE PROCEDURE obj_Initiate3
-! #ifdef DEBUG_VER
-! CHARACTER(*), PARAMETER :: myName = "obj_Initiate3()"
-! #endif
-!
-! INTEGER(I4B) :: ierr, nnz
-!
-! #ifdef DEBUG_VER
-! CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-!                         '[START] ')
-! #endif
-!
-! CALL BlockMatrixFieldInitiate(obj=obj, param=param, fedof=fedof, &
-!                               geofedof=geofedof)
-! CALL lis_matrix_create(obj%comm, obj%lis_ptr, ierr)
-! CALL CHKERR(ierr)
-! CALL lis_matrix_set_size(obj%lis_ptr, obj%local_n, obj%global_n, ierr)
-! CALL CHKERR(ierr)
-!
-! nnz = GetNNZ(obj%mat)
-! obj%lis_ia = obj%mat%csr%ia - 1
-! obj%lis_ja = obj%mat%csr%ja - 1
-!
-! CALL lis_matrix_set_csr(nnz, obj%lis_ia, obj%lis_ja, obj%mat%a, obj%lis_ptr, &
-!                         ierr)
-! CALL CHKERR(ierr)
-!
-! CALL lis_matrix_assemble(obj%lis_ptr, ierr)
-! CALL CHKERR(ierr)
-!
-! CALL lis_matrix_get_size(obj%lis_ptr, obj%local_n, obj%global_n, ierr)
-! CALL CHKERR(ierr)
-!
-! CALL lis_matrix_get_range(obj%lis_ptr, obj%is, obj%ie, ierr)
-! CALL CHKERR(ierr)
-!
-! #ifdef DEBUG_VER
-! CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-!                         '[END] ')
-! #endif
-!
-! END PROCEDURE obj_Initiate3
-
-!----------------------------------------------------------------------------
-!                                                                 Deallocate
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE obj_Deallocate
+MODULE PROCEDURE FreeLisMatrix
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_Deallocate()"
+CHARACTER(*), PARAMETER :: myName = "FreeLisMatrix()"
 #endif
+
 INTEGER(I4B) :: ierr
+LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-CALL lis_matrix_unset(obj%lis_ptr, ierr)
-
+! a null pointer means that there is no LIS matrix
+isok = lis_ptr .NE. 0
+IF (isok) THEN
+  CALL lis_matrix_unset(lis_ptr, ierr)
 #ifdef DEBUG_VER
-CALL CHKERR(ierr)
+  CALL CHKERR(ierr)
 #endif
 
-CALL lis_matrix_destroy(obj%lis_ptr, ierr)
+  CALL lis_matrix_destroy(lis_ptr, ierr)
 #ifdef DEBUG_VER
-CALL CHKERR(ierr)
+  CALL CHKERR(ierr)
 #endif
+
+  lis_ptr = 0
+END IF
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE FreeLisMatrix
+
+!----------------------------------------------------------------------------
+!                                                                  Deallocate
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_Deallocate
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Deallocate()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+CALL FreeLisMatrix(obj%lis_ptr)
+CALL FreeLisMatrix(obj%submat_lis_ptr)
 
 IF (ALLOCATED(obj%lis_ia)) DEALLOCATE (obj%lis_ia)
 IF (ALLOCATED(obj%lis_ja)) DEALLOCATE (obj%lis_ja)
+IF (ALLOCATED(obj%submat_lis_ia)) DEALLOCATE (obj%submat_lis_ia)
+IF (ALLOCATED(obj%submat_lis_ja)) DEALLOCATE (obj%submat_lis_ja)
 
-CALL obj%MatrixField_%DEALLOCATE()
+obj%submat_is = 0
+obj%submat_ie = 0
+
+CALL obj%BlockMatrixField_%DEALLOCATE()
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -222,7 +232,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_Deallocate
 
 !----------------------------------------------------------------------------
-!                                                                     Final
+!                                                                       Final
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Final
@@ -230,7 +240,7 @@ CALL obj%DEALLOCATE()
 END PROCEDURE obj_Final
 
 !----------------------------------------------------------------------------
-!                                                              Include error
+!                                                              Include errors
 !----------------------------------------------------------------------------
 
 #include "../../include/errors.F90"
