@@ -77,6 +77,7 @@ END INTERFACE StfemAlgorithm2Factory
 !
 ! - `"UST"` gives a `UStfemAlgorithm2_` object.
 ! - `"VST"` gives a `VStfemAlgorithm2_` object.
+! - `"LCV"` gives a `LCVStfemAlgorithm2_` object.
 ! - Any other name gives a result that is not associated, and raises an
 !   error in debug builds. This includes a name shorter than three
 !   characters, also an empty one.
@@ -92,9 +93,13 @@ END INTERFACE StfemAlgorithm2Factory
 ! - [test 1](|classes|StfemAlgorithm2Factory/examples/StfemAlgorithm2Factory_test_1.F90)
 ! - [test 2](|classes|StfemAlgorithm2Factory/examples/StfemAlgorithm2Factory_test_2.F90)
 !   unknown and short names
+! - [test 3](|classes|StfemAlgorithm2Factory/examples/StfemAlgorithm2Factory_test_3.F90)
+!   the name `"LCV"`
 !
 ! Changes:
 !
+!   - 2026-12-19: The name `"LCV"` gives a `LCVStfemAlgorithm2_`
+!     object (#1772).
 !   - 2026-12-18: A name shorter than three characters is allowed.
 !     Before, the function read past the end of `name`.
 !   - 2026-12-18: An unknown name gives a result that is not associated,
@@ -107,7 +112,7 @@ INTERFACE StfemAlgorithm2Factory
   MODULE FUNCTION StfemAlgorithm2Factory2(name) RESULT(ans)
     CHARACTER(*), INTENT(IN) :: name
     !! name of the algorithm, only its first three characters count
-    !! Examples are `ustfem` and `vstfem`.
+    !! Examples are `ustfem`, `vstfem` and `lcvstfem`.
     CLASS(AbstractStfemAlgorithm2_), POINTER :: ans
     !! pointer to the new algorithm object, not associated if `name`
     !! is unknown

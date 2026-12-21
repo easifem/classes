@@ -71,6 +71,34 @@ PUBLIC :: AbstractStfemAlgorithm2_
 !
 ! [[AbstractStfemAlgorithm2_:AllocateData]] allocates the components.
 !
+! A kernel with a nonlinear material needs the solution at the time
+! quadrature points `t_q` of `elemsd`. `Initiate` of each child fills:
+!
+! - `disQP(:, q)`: `u(t_q) = disQP(1,q) u0 + disQP(2,q) v0 +
+!   disQP(3,q) a0 + disQP(4:,q) . sol`
+! - `velQP(:, q)`: the same for `v(t_q)`
+! - `testQP(:, q) = forceCoeff T(t_q) w_q`, where `w_q` is the
+!   quadrature weight times the Jacobian and the thickness
+!
+! The kernel replaces `K u` by the sum over `q` of
+! `testQP(:, q) f(u(t_q))`. For a linear material this gives the same
+! system: the sum of `testQP(:, q) disQP(4:, q)^T` is `stiffMatCoeff`,
+! the sum of `testQP(:, q) disQP(1, q)` is `-rhs_k_u1`, the sum of
+! `testQP(:, q) velQP(4:, q)^T` is `dampMatCoeff` and the sum of
+! `testQP(:, q) velQP(1, q)` is `-rhs_c_u1`.
+!
+! `Initiate` of each child also fills the coefficients of the velocity
+! and displacement in the time basis, the "nodal" values:
+!
+! - `vNodal = stvel_u0 u0 + stvel_sol sol`, `v_h(t) = T(t) . vNodal`
+! - `uNodal = stdisp_u0 u0 + stdisp_sol sol`, `u_h(t) = T(t) . uNodal`
+!
+! They are the L2 projection of `v` and `u` onto the time shape
+! functions: `stdisp_sol = kt_inv SUM_q w_q T(t_q) disQP(4:, q)^T`, and
+! the same for the others. When `u` is in the span of `T` the projection
+! is exact. They do not depend on `scalingOpt`. For a Lagrange time
+! element the entries are the values at the time nodes.
+!
 ! @note
 ! This type is the concrete parent of `UStfemAlgorithm2_` and
 ! `VStfemAlgorithm2_`. Its methods do the part that is common to all
@@ -85,11 +113,20 @@ PUBLIC :: AbstractStfemAlgorithm2_
 !   - 2026-12-19: Concrete parent: `Initiate` does the common part,
 !     the component `dt` is new, and `AllocateData`, `Display`,
 !     `Deallocate` and `ImportFromToml` can be overridden (#1771).
+!   - 2026-12-19: New components `nips`, `disQP`, `velQP` and `testQP`:
+!     the solution and the test functions at the time quadrature
+!     points (#1775).
+!   - 2026-12-19: The children fill `stvel_u0`, `stvel_sol`,
+!     `stdisp_u0` and `stdisp_sol`. Before, they stayed zero (#1788).
 !
 ! Examples
 !
 ! - [test 1](|classes|AbstractStfemAlgorithm2/examples/AllocateData_test_1.F90)
 ! - [test 2](|classes|AbstractStfemAlgorithm2/examples/Initiate_test_1.F90)
+! - [test 3](|classes|AbstractStfemAlgorithm2/examples/SetTestQP_test_1.F90)
+!   values at the time quadrature points
+! - [test 4](|classes|AbstractStfemAlgorithm2/examples/Initiate_test_2.F90)
+!   nodal velocity and displacement
 !
 ! See also: [[AbstractStfemAlgorithm2_:Initiate]]
 
@@ -102,6 +139,8 @@ TYPE :: AbstractStfemAlgorithm2_
   !! number of rows and columns of the time matrices
   REAL(DFP) :: dt = math%zero
   !! time step size `tn+1 - tn`, set by `Initiate`
+  INTEGER(I4B) :: nips = math%zero_i
+  !! number of time quadrature points of `elemsd`, set by `Initiate`
   LOGICAL(LGT), ALLOCATABLE, DIMENSION(:) :: rhs_m_u1_zero, &
                                              rhs_k_u1_zero, &
                                              rhs_c_u1_zero, &
@@ -134,6 +173,8 @@ TYPE :: AbstractStfemAlgorithm2_
   !! `vel` and `acc` have `nnt + 3` entries. The others have `nnt`
   !! entries. The `rhs_` vectors hold right-hand side coefficients.
   !! Their name gives the matrix (m, k, c) and the quantity (u1, v1).
+  !! `stvel_u0` and `stdisp_u0` are the `u0` parts of the nodal
+  !! velocity and displacement, see `stvel_sol` and `stdisp_sol`.
   REAL(DFP), ALLOCATABLE, DIMENSION(:, :) :: massMatCoeff, &
                                              dampMatCoeff, &
                                              stiffMatCoeff, &
@@ -152,6 +193,14 @@ TYPE :: AbstractStfemAlgorithm2_
   !! `dampMatCoeff`, `stiffMatCoeff` and `forceCoeff` multiply the mass,
   !! damping and stiffness matrices and the force vector. `kt` and `mt`
   !! are the time matrices. Names with `inv` hold inverses and products.
+  !! `stvel_sol` and `stdisp_sol` give the nodal velocity
+  !! `stvel_u0 u0 + stvel_sol sol` and displacement
+  !! `stdisp_u0 u0 + stdisp_sol sol`.
+  REAL(DFP), ALLOCATABLE, DIMENSION(:, :) :: disQP, velQP, testQP
+  !! values at the time quadrature points, one column per point.
+  !! `disQP` and `velQP` have `nnt + 3` rows: column `q` gives `u(t_q)`
+  !! and `v(t_q)` as coefficients of `[u0, v0, a0, sol]`.
+  !! `testQP(:, q) = forceCoeff T(t_q) w_q` has `nnt` rows.
 CONTAINS
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: &
     IsInitiated => obj_IsInitiated
@@ -167,6 +216,9 @@ CONTAINS
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: &
     MakeZeros => obj_MakeZeros
   !! Updates the zero flags from the coefficient vectors
+  PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: &
+    SetTestQP => obj_SetTestQP
+  !! Computes testQP from forceCoeff and the time shape data
   PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml1 => obj_ImportFromToml1
   !! Imports the settings from a toml table
   PROCEDURE, PRIVATE, NON_OVERRIDABLE, PASS(obj) :: &
@@ -253,7 +305,8 @@ END INTERFACE
 ! 1. If `scalingOpt` is present, it stores it in upper case.
 ! 2. It sets `nrow` and `ncol` to the number of time nodes
 !    `elemsd%nns` and calls [[AbstractStfemAlgorithm2_:AllocateData]].
-!    All arrays are zero after this step.
+!    It sets `nips = elemsd%nips` and allocates `disQP`, `velQP` and
+!    `testQP`. All arrays are zero after this step.
 ! 3. It computes `kt = (T,T)_In`, `mt = (T,dTdt)_In + TnxTn` and their
 !    inverses `kt_inv` and `mt_inv`.
 ! 4. It stores `dt = tn+1 - tn` and marks the object as initiated.
@@ -279,6 +332,8 @@ END INTERFACE
 !   - 2026-12-19: Computes `kt`, `mt`, their inverses and `dt`, and
 !     checks `scalingOpt`. Before, it was a placeholder that raised an
 !     error. New optional arguments `fe` and `alpha` (#1771).
+!   - 2026-12-19: Sets `nips` and allocates `disQP`, `velQP` and
+!     `testQP` (#1775).
 !
 ! Examples
 !
@@ -303,6 +358,36 @@ INTERFACE
     REAL(DFP), OPTIONAL, INTENT(IN) :: alpha
     !! method parameter, for a child that needs it; not used here
   END SUBROUTINE obj_Initiate
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                          SetTestQP@Methods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-12-19
+! summary: Computes testQP from forceCoeff and the time shape data
+!
+! Column `q` of `testQP` is `forceCoeff T(t_q) w_q`. `T(t_q)` holds the
+! time shape functions at quadrature point `q` of `elemsd`, and
+! `w_q = ws(q) js(q) thickness(q)`.
+!
+! A child calls this routine at the end of its `Initiate`, after it has
+! set `forceCoeff`. `elemsd` must be the one given to `Initiate`.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractStfemAlgorithm2/examples/SetTestQP_test_1.F90)
+!
+! See also: [[AbstractStfemAlgorithm2_:Initiate]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_SetTestQP(obj, elemsd)
+    CLASS(AbstractStfemAlgorithm2_), INTENT(INOUT) :: obj
+    !! algorithm object with `forceCoeff` set
+    TYPE(ElemShapeData_), INTENT(IN) :: elemsd
+    !! shape data of the time element given to `Initiate`
+  END SUBROUTINE obj_SetTestQP
 END INTERFACE
 
 !----------------------------------------------------------------------------
