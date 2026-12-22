@@ -22,3 +22,23 @@ pointsOnAxis1 = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]]
 pointsOnAxis2 = [[0.0, 0.0, 0.0], [0.0, 1.0, 0.0]]
 transfinitePointsOnAxis1 = [4]
 transfinitePointsOnAxis2 = [6]
+
+# Mesh type names: the full name counts, in any case. "PROGRESSION"
+# and "bump" are known; "Bumb" and "Parabolic" are not.
+[meshtypes]
+filename = "meshtypes.msh"
+pointsOnAxis1 = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [2.0, 0.0, 0.0]]
+pointsOnAxis2 = [[0.0, 0.0, 0.0], [0.0, 1.0, 0.0]]
+transfinitePointsOnAxis1 = [3, 3]
+transfinitePointsOnAxis2 = [3]
+meshTypeOnAxis1 = ["PROGRESSION", "bump"]
+meshTypeOnAxis2 = ["Bump"]
+
+[badmeshtypes]
+filename = "badmeshtypes.msh"
+pointsOnAxis1 = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [2.0, 0.0, 0.0]]
+pointsOnAxis2 = [[0.0, 0.0, 0.0], [0.0, 1.0, 0.0]]
+transfinitePointsOnAxis1 = [3, 3]
+transfinitePointsOnAxis2 = [3]
+meshTypeOnAxis1 = ["Bumb", "Parabolic"]
+meshTypeOnAxis2 = ["Progression"]

@@ -459,14 +459,17 @@ END INTERFACE
 ! The code `TypeGmshStructuredMesh2Opt%progression` gives
 ! `"Progression"`. The code `TypeGmshStructuredMesh2Opt%bump` gives
 ! `"Bump"`.
+! Any other code gives `"Bump"`; in a debug build it is also an error.
 !
-! @note
-! Any other code also gives `"Bump"`.
-! @endnote
+! Changes:
+!   - 2026-12-22: an unknown code is an error in a debug build. Before,
+!     it gave `"Bump"` without a message (#1021).
 !
 ! Examples
 !
 ! - [test 1](|classes|GmshStructuredMesh2/examples/GetMeshTypeName_test_1.F90)
+! - [test 2](|classes|GmshStructuredMesh2/examples/GetMeshTypeName_test_2.F90)
+!   gives an unknown code
 
 INTERFACE
   MODULE FUNCTION obj_GetMeshTypeName(obj, meshType) RESULT(ans)
@@ -618,17 +621,24 @@ END INTERFACE
 ! The table must have the keys `pointsOnAxis1`, `pointsOnAxis2`,
 ! `transfinitePointsOnAxis1` and `transfinitePointsOnAxis2`.
 !
-! A mesh type string that starts with `P` or `p` means `Progression`.
-! Any other string means `Bump`.
+! A mesh type string is `Progression` or `Bump`, in any case.
+! Any other string means `Bump`; in a debug build it is also an error.
 ! If `meshTypeOnAxis1` or `meshTypeOnAxis2` has one entry, the
 ! routine applies that entry to every segment of the axis.
 ! The same holds for `coeffOnAxis1` and `coeffOnAxis2`.
 ! If a mesh type key is absent, `Initiate` uses its default.
 !
+! Changes:
+!   - 2026-12-22: the full mesh type name counts, and an unknown name
+!     is an error in a debug build. Before, a name that started with
+!     `P` meant `Progression` and any other name meant `Bump` (#1021).
+!
 ! Examples
 !
 ! - [test 1](|classes|GmshStructuredMesh2/examples/ImportFromToml_test_1.F90)
 !   reads the table `mesh` of `GmshStructuredMesh2.toml`
+! - [test 4](|classes|GmshStructuredMesh2/examples/ImportFromToml_test_4.F90)
+!   reads known and unknown mesh type names
 !
 ! See also: [[obj_ImportFromToml2]], [[obj_Initiate]]
 

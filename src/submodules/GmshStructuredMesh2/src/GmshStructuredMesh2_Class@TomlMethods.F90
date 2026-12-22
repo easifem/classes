@@ -310,6 +310,35 @@ SUBROUTINE ImportTransfinitePointsOnAxis2FromToml(table, ans)
 END SUBROUTINE ImportTransfinitePointsOnAxis2FromToml
 
 !----------------------------------------------------------------------------
+!                                                           MeshTypeFromName
+!----------------------------------------------------------------------------
+
+!> Mesh type code of a mesh type name. The full name counts, in any
+! case: `Progression` or `Bump`. Any other name gives `Bump`; in a
+! debug build it is also an error.
+FUNCTION MeshTypeFromName(name) RESULT(ans)
+  CHARACTER(*), INTENT(IN) :: name
+  INTEGER(I4B) :: ans
+
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "MeshTypeFromName()"
+#endif
+
+  SELECT CASE (UpperCase(TRIM(name)))
+  CASE ("PROGRESSION")
+    ans = TypeGmshStructuredMesh2Opt%progression
+  CASE ("BUMP")
+    ans = TypeGmshStructuredMesh2Opt%bump
+  CASE DEFAULT
+#ifdef DEBUG_VER
+    CALL AssertError1(.FALSE., myName, "unknown mesh type '"// &
+                      TRIM(name)//"'; use Progression or Bump.")
+#endif
+    ans = TypeGmshStructuredMesh2Opt%bump
+  END SELECT
+END FUNCTION MeshTypeFromName
+
+!----------------------------------------------------------------------------
 !                                              ImportMeshTypeOnAxis1FromToml
 !----------------------------------------------------------------------------
 
@@ -322,10 +351,9 @@ SUBROUTINE ImportMeshTypeOnAxis1FromToml(table, ans, defaultSize)
   CHARACTER(*), PARAMETER :: &
     myName = "ImportMeshTypeOnAxis1FromToml()"
 #endif
-  INTEGER(I4B) :: origin, stat, tsize, ii, meshtype
+  INTEGER(I4B) :: origin, stat, tsize, ii
   LOGICAL(LGT) :: isok
   TYPE(String), ALLOCATABLE :: strs(:)
-  CHARACTER(1) :: oneChar
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -342,30 +370,14 @@ SUBROUTINE ImportMeshTypeOnAxis1FromToml(table, ans, defaultSize)
     IF (tsize .EQ. 1) THEN
 
       CALL Reallocate(ans, defaultSize)
-      oneChar(1:1) = strs(1)%slice(1, 1)
-      oneChar = UpperCase(oneChar)
-      IF (oneChar .EQ. "P") THEN
-        meshType = TypeGmshStructuredMesh2Opt%progression
-      ELSE
-        meshType = TypeGmshStructuredMesh2Opt%bump
-      END IF
-      ans = meshType
+      ans = MeshTypeFromName(strs(1)%chars())
 
     ELSE
 
       CALL Reallocate(ans, tsize)
 
       DO ii = 1, tsize
-
-        oneChar(1:1) = strs(ii)%slice(1, 1)
-        oneChar = UpperCase(oneChar)
-        IF (oneChar .EQ. "P") THEN
-          meshType = TypeGmshStructuredMesh2Opt%progression
-        ELSE
-          meshType = TypeGmshStructuredMesh2Opt%bump
-        END IF
-        ans(ii) = meshType
-
+        ans(ii) = MeshTypeFromName(strs(ii)%chars())
       END DO
 
     END IF
@@ -391,10 +403,9 @@ SUBROUTINE ImportMeshTypeOnAxis2FromToml(table, ans, defaultSize)
   CHARACTER(*), PARAMETER :: &
     myName = "ImportMeshTypeOnAxis2FromToml()"
 #endif
-  INTEGER(I4B) :: origin, stat, tsize, ii, meshtype
+  INTEGER(I4B) :: origin, stat, tsize, ii
   LOGICAL(LGT) :: isok
   TYPE(String), ALLOCATABLE :: strs(:)
-  CHARACTER(1) :: oneChar
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -411,30 +422,14 @@ SUBROUTINE ImportMeshTypeOnAxis2FromToml(table, ans, defaultSize)
     IF (tsize .EQ. 1) THEN
 
       CALL Reallocate(ans, defaultSize)
-      oneChar(1:1) = strs(1)%slice(1, 1)
-      oneChar = UpperCase(oneChar)
-      IF (oneChar .EQ. "P") THEN
-        meshType = TypeGmshStructuredMesh2Opt%progression
-      ELSE
-        meshType = TypeGmshStructuredMesh2Opt%bump
-      END IF
-      ans = meshType
+      ans = MeshTypeFromName(strs(1)%chars())
 
     ELSE
 
       CALL Reallocate(ans, tsize)
 
       DO ii = 1, tsize
-
-        oneChar(1:1) = strs(ii)%slice(1, 1)
-        oneChar = UpperCase(oneChar)
-        IF (oneChar .EQ. "P") THEN
-          meshType = TypeGmshStructuredMesh2Opt%progression
-        ELSE
-          meshType = TypeGmshStructuredMesh2Opt%bump
-        END IF
-        ans(ii) = meshType
-
+        ans(ii) = MeshTypeFromName(strs(ii)%chars())
       END DO
 
     END IF

@@ -16,6 +16,9 @@
 !
 
 SUBMODULE(GmshStructuredMesh2_Class) GetMethods
+#ifdef DEBUG_VER
+USE Display_Method, ONLY: ToString
+#endif
 
 IMPLICIT NONE
 #ifdef DEBUG_VER
@@ -117,6 +120,10 @@ CASE (TypeGmshStructuredMesh2Opt%progression)
 CASE (TypeGmshStructuredMesh2Opt%bump)
   ans = TypeGmshStructuredMesh2Opt%bump_char
 CASE DEFAULT
+#ifdef DEBUG_VER
+  CALL AssertError1(.FALSE., myName, "unknown mesh type code "// &
+                    ToString(meshType)//"; use progression or bump.")
+#endif
   ans = TypeGmshStructuredMesh2Opt%bump_char
 END SELECT
 
