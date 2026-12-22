@@ -412,6 +412,12 @@ CONTAINS
   GENERIC, PUBLIC :: Append => obj_Append_d1, obj_Append_d2, obj_Append_n1, &
     obj_Append_n2, obj_Append_u1
   !! Append values to an extendable dataset along the last dimension
+  PROCEDURE, PRIVATE, PASS(obj) :: AppendColumn1 => obj_AppendColumn1
+  !! Append one column of real values
+  PROCEDURE, PRIVATE, PASS(obj) :: AppendColumn2 => obj_AppendColumn2
+  !! Append one column of integer values
+  GENERIC, PUBLIC :: AppendColumn => AppendColumn1, AppendColumn2
+  !! Append a rank-1 array as one column of a rank-2 extendable dataset
 
   !@ReadSlabMethods
   PROCEDURE, PRIVATE, PASS(obj) :: &
@@ -7559,7 +7565,7 @@ END INTERFACE
 ! - [test 1](|classes|HDF5File/examples/ReadSlab__test_1.F90)
 !   with `ReadSlab_`
 !
-! See also: [[obj_Append_d1]]
+! See also: [[obj_Append_d1]], [[obj_AppendColumn1]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Append_d2(obj, dsetname, vals, offset)
@@ -7711,6 +7717,96 @@ INTERFACE
     !! zero-based index of the first appended value
     !! the size of the dataset before the call
   END SUBROUTINE obj_Append_u1
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                 AppendColumn@AppendMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-22
+! summary: Append real values as one column of a dataset
+!
+! Adds `vals` as a new last column to the extendable dataset `dsetname`.
+! The dataset has rank 2. Use this method for a time series with one
+! column per time step.
+!
+! If the dataset does not exist, the routine creates it. This call fixes
+! the number of rows, `SIZE(vals)`. The number of columns can grow without
+! limit. The routine also creates missing parent groups.
+!
+! Later calls must use the same `SIZE(vals)`. If the rank or the number of
+! rows does not match, nothing is written.
+!
+! The result is the same as [[obj_Append_d2]] with an array of one column.
+! You can use both methods for one dataset. Note that `Append` with a
+! rank-1 array makes a rank-1 dataset.
+!
+!```fortran
+! DO istep = 1, nstep
+!   CALL file%AppendColumn("/load", load)
+! END DO
+! ! the shape of /load is (SIZE(load), nstep)
+!```
+!
+! @note
+! The file must be open with write access. A dataset created by `Write`
+! cannot be extended.
+! @endnote
+!
+! In DEBUG mode, the routine raises an error when it fails to write.
+!
+! Examples
+!
+! - [test 1](|classes|HDF5File/examples/AppendColumn_test_1.F90)
+!
+! See also: [[obj_AppendColumn2]], [[obj_Append_d2]], [[obj_GetExtent]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_AppendColumn1(obj, dsetname, vals, offset)
+    CLASS(HDF5File_), INTENT(INOUT) :: obj
+    !! HDF5 file object
+    CHARACTER(LEN=*), INTENT(IN) :: dsetname
+    !! path of the dataset
+    REAL(DFP), CONTIGUOUS, INTENT(IN) :: vals(:)
+    !! values of the new column
+    INTEGER(I4B), INTENT(OUT), OPTIONAL :: offset
+    !! zero-based index of the new column
+    !! (the number of columns before the call)
+  END SUBROUTINE obj_AppendColumn1
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                 AppendColumn@AppendMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-22
+! summary: Append integer values as one column of a dataset
+!
+! Adds `vals` as a new last column to the extendable dataset `dsetname`.
+! The dataset stores integers of the kind of `vals`.
+!
+! The routine follows the same rules as [[obj_AppendColumn1]].
+!
+! Examples
+!
+! - [test 1](|classes|HDF5File/examples/AppendColumn_test_1.F90)
+!
+! See also: [[obj_AppendColumn1]], [[obj_Append_n2]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_AppendColumn2(obj, dsetname, vals, offset)
+    CLASS(HDF5File_), INTENT(INOUT) :: obj
+    !! HDF5 file object
+    CHARACTER(LEN=*), INTENT(IN) :: dsetname
+    !! path of the dataset
+    INTEGER(I4B), CONTIGUOUS, INTENT(IN) :: vals(:)
+    !! values of the new column
+    INTEGER(I4B), INTENT(OUT), OPTIONAL :: offset
+    !! zero-based index of the new column
+    !! (the number of columns before the call)
+  END SUBROUTINE obj_AppendColumn2
 END INTERFACE
 
 !----------------------------------------------------------------------------
