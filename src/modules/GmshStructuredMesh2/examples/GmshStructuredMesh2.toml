@@ -1,4 +1,4 @@
-# Input of ImportFromToml_test_1.F90 and ImportFromToml_test_2.F90
+# Input of ImportFromToml_test_1.F90 to ImportFromToml_test_3.F90
 
 # A 3 x 3 grid with all the options.
 # meshTypeOnAxis1 and coeffOnAxis1 have one value; it is used on
@@ -22,3 +22,11 @@ pointsOnAxis1 = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]]
 pointsOnAxis2 = [[0.0, 0.0, 0.0], [0.0, 1.0, 0.0]]
 transfinitePointsOnAxis1 = [4]
 transfinitePointsOnAxis2 = [6]
+
+# A 2 x 2 grid without filename: the file name gets the default
+# GmshStructuredMesh2.msh.
+[nofilename]
+pointsOnAxis1 = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]]
+pointsOnAxis2 = [[0.0, 0.0, 0.0], [0.0, 1.0, 0.0]]
+transfinitePointsOnAxis1 = [3]
+transfinitePointsOnAxis2 = [3]

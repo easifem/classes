@@ -123,13 +123,10 @@ SUBROUTINE ImportFileNameFromToml(table, ans)
                           '[START] ')
 #endif
 
+  ! A missing filename gives default_value
   CALL GetValue(table=table, key="filename", VALUE=ans, &
                 origin=origin, stat=stat, isfound=isok, &
                 default_value=default_value)
-
-#ifdef DEBUG_VER
-  CALL AssertError1(isok, myName, "filename not found.")
-#endif
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
