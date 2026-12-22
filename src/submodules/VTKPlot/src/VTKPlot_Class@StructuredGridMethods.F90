@@ -158,9 +158,7 @@ END PROCEDURE vts_plot_x3y3z3w2
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE vts_plot_x2y2
-REAL(DFP) :: z(1)
 REAL(DFP), DIMENSION(SIZE(x, 1), SIZE(x, 2), 1) :: xx, yy, zz
-z = 0.0_DFP
 xx(:, :, 1) = x
 yy(:, :, 1) = y
 zz = 0.0_DFP
@@ -172,9 +170,7 @@ END PROCEDURE vts_plot_x2y2
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE vts_plot_x2y2w2
-REAL(DFP) :: z(1)
 REAL(DFP), DIMENSION(SIZE(x, 1), SIZE(x, 2), 1) :: xx, yy, zz, ww
-z = 0.0_DFP
 xx(:, :, 1) = x
 yy(:, :, 1) = y
 ww(:, :, 1) = w
@@ -187,9 +183,7 @@ END PROCEDURE vts_plot_x2y2w2
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE vts_plot_x2y2w2b
-REAL(DFP) :: z(1)
 REAL(DFP), DIMENSION(SIZE(x, 1), SIZE(x, 2), 1) :: xx, yy, zz
-z = 0.0_DFP
 xx(:, :, 1) = x
 yy(:, :, 1) = y
 zz = 0.0_DFP
@@ -201,10 +195,8 @@ END PROCEDURE vts_plot_x2y2w2b
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE vts_plot_x2y2w3
-REAL(DFP) :: z(1)
 REAL(DFP), DIMENSION(SIZE(x, 1), SIZE(x, 2), 1) :: xx, yy, zz
 REAL(DFP), DIMENSION(SIZE(w, 1), SIZE(w, 2), 1, SIZE(w, 3)) :: ww
-z = 0.0_DFP
 xx(:, :, 1) = x
 yy(:, :, 1) = y
 ww(:, :, 1, :) = w
@@ -352,7 +344,6 @@ END PROCEDURE vts_plot_x3y3z3w4
 
 MODULE PROCEDURE vts_plot_x1y1f
 REAL(DFP), ALLOCATABLE :: xx(:, :, :), yy(:, :, :), zz(:, :, :)
-REAL(DFP), PARAMETER :: zgv(1) = [0.0_DFP]
 
 CALL MeshGrid(x=xx, y=yy, z=zz, xgv=x, ygv=y, zgv=[0.0_DFP])
 CALL obj%plot(x=xx, y=yy, z=zz, f=f, filename=filename)

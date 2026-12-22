@@ -104,7 +104,6 @@ LOGICAL(LGT) :: isok
 INTEGER(I4B) :: nPoints, ii, ndata
 TYPE(VTKFile_) :: aVTKfile
 TYPE(String) :: labelstr, node_str, open_str, close_str
-REAL(DFP), ALLOCATABLE :: temp(:)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -143,7 +142,6 @@ CALL aVTKfile%WritePoints(x=x, y=y, z=z(:, 1))
 
 CALL aVTKfile%WriteDataArray(location=node_str, action=open_str)
 
-temp = zeros(nPoints, 1.0_DFP)
 DO ii = 1, ndata
   labelstr = TRIM(label)//tostring(ii)
   CALL aVTKfile%WriteDataArray(name=labelstr, x=z(:, ii))
@@ -155,7 +153,6 @@ CALL WritePointVerts(vtk=aVTKfile, nPoints=nPoints)
 
 CALL aVTKfile%WritePiece()
 CALL aVTKfile%DEALLOCATE()
-IF (ALLOCATED(temp)) DEALLOCATE (temp)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
