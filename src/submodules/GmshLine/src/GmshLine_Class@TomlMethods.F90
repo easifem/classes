@@ -24,7 +24,6 @@ USE tomlf, ONLY: toml_get => get_value
 USE tomlf, ONLY: toml_len => len
 USE tomlf, ONLY: toml_serialize
 USE TomlUtility, ONLY: GetValue
-USE TomlUtility, ONLY: GetValue_
 USE BaseType, ONLY: math => TypeMathOpt
 USE ReallocateUtility, ONLY: Reallocate
 USE StringUtility, ONLY: Uppercase
@@ -76,6 +75,7 @@ SUBROUTINE ImportPointIdFromToml(table, ans)
   CHARACTER(*), PARAMETER :: myName = "ImportPointIdFromToml()"
 #endif
   INTEGER(I4B) :: origin, stat, tsize
+  INTEGER(I4B), ALLOCATABLE :: temp(:)
   LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
@@ -88,19 +88,28 @@ SUBROUTINE ImportPointIdFromToml(table, ans)
                     'Reading point from toml...')
 #endif
 
-  CALL GetValue_(table=table, key="point", VALUE=ans, &
-                 origin=origin, stat=stat, isfound=isok, &
-                 tsize=tsize)
+  ! the toml entry can hold any number of tags, so read it into an
+  ! allocatable vector, not into ans
+  CALL GetValue(table=table, key="point", VALUE=temp, &
+                origin=origin, stat=stat, isfound=isok)
+
+#ifdef DEBUG_VER
+  CALL AssertError1(isok, myName, &
+                    "point not found in toml table.")
+#endif
+
+  tsize = 0
+  IF (ALLOCATED(temp)) tsize = SIZE(temp)
 
 #ifdef DEBUG_VER
   CALL AssertError2(tsize, math%two_i, myName, &
                     "a=size of points from toml table, b=2")
 #endif
 
-#ifdef DEBUG_VER
-  CALL AssertError1(isok, myName, &
-                    "point not found in toml table.")
-#endif
+  ! keep the first two tags; a missing tag is 0
+  ans = math%zero_i
+  tsize = MIN(tsize, math%two_i)
+  IF (tsize .GT. 0) ans(1:tsize) = temp(1:tsize)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
