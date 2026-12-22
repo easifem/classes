@@ -323,16 +323,24 @@ END INTERFACE
 ! date: 2026-03-24
 ! summary: Display GmshPhysicalGroup
 !
-! Prints the message `msg`, then the id, name, dimension and tags of
-! the physical group.
+! Prints the message `msg`, then the id, name and dimension of the
+! physical group, whether the tags are allocated, and the tags if they
+! are.
+!
+! Changes:
+!   - 2026-12-22: prints whether the tags are allocated. Before, a group
+!     without tags passed an unallocated array to `Display` (#1013).
+!   - 2026-12-22: `obj` is INTENT(IN). Before, it was INTENT(INOUT),
+!     although the method only reads it (#1013).
 !
 ! Examples
 !
 ! - [test 1](|classes|GmshPhysicalGroup/examples/Display_test_1.F90)
+! - [test 2](|classes|GmshPhysicalGroup/examples/Display_test_2.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitno)
-    CLASS(GmshPhysicalGroup_), INTENT(INOUT) :: obj
+    CLASS(GmshPhysicalGroup_), INTENT(IN) :: obj
     !! the physical group to print
     CHARACTER(*), INTENT(IN) :: msg
     !! message printed before the group
