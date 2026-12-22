@@ -4,6 +4,7 @@
 # 1 (0,0), 2 (10,0), 3 (10,10), 4 (0,10), 5 (5,0), 6 (5,10).
 # u: scalar field, v: vector field with two components; both use order
 # 1 Lagrange on the same FEDOF.
+# u2: like u, but of order 2.
 
 [domain]
 filename = "./meshdata/square_3x2.h5"
@@ -66,5 +67,35 @@ scaleForQuadOrder = 2
 quadOptName = "quadOpt"
 
 [v.space.quadOpt]
+isHomogeneous = true
+quadratureType = "GaussLegendre"
+
+[u2]
+name = "u2"
+engine = "NATIVE_SERIAL"
+fieldType = "Normal"
+spaceCompo = 1
+timeCompo = 1
+fedofName = "space"
+geofedofName = "geofedof"
+
+[u2.geofedof]
+baseContinuity = "H1"
+baseInterpolation = "Lagrange"
+brokenSpace = false
+ipType = "Equidistance"
+basisType = "Monomial"
+
+[u2.space]
+baseContinuity = "H1"
+baseInterpolation = "Lagrange"
+brokenSpace = false
+ipType = "Equidistance"
+basisType = "Monomial"
+order = 2
+scaleForQuadOrder = 2
+quadOptName = "quadOpt"
+
+[u2.space.quadOpt]
 isHomogeneous = true
 quadratureType = "GaussLegendre"
