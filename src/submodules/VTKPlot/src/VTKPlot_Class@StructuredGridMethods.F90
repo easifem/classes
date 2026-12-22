@@ -494,6 +494,8 @@ f0 => f
 
 xx(:, :, 1) = x
 yy(:, :, 1) = y
+! f gets the point [x, y, 0], as in vts_surface_x1y1f (#1184).
+zz = 0.0_DFP
 DO kk = 1, SIZE(xx, 3)
   DO jj = 1, SIZE(xx, 2)
     DO ii = 1, SIZE(xx, 1)

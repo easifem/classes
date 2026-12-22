@@ -1039,22 +1039,20 @@ END INTERFACE
 ! This is a specific form of the generic `Surface`.
 !
 ! @note
-! `f` must point to a function. It takes a point `[x, y, z]` and
+! `f` must point to a function. It takes the point `[x, y, 0]` and
 ! returns a scalar. `x` and `y` must have the same shape.
 ! @endnote
-!
-! @warning
-! The routine does not set the third entry of the point before it calls
-! `f`. Do not use that entry in `f`.
-! @endwarning
 !
 ! Changes:
 !   - 2026-12-22: no longer crashes when it calls `f`. gfortran called
 !     `f` without the array descriptor of the point (#1188).
+!   - 2026-12-22: calls `f` with `z = 0`, as the grid vector form does.
+!     The third entry of the point was not set before (#1184).
 !
 ! Examples
 !
 ! - [test 1](|classes|VTKPlot/examples/Surface_test_1.F90)
+! - [test 2](|classes|VTKPlot/examples/Surface_test_2.F90)
 !
 ! See also: [[VTKPlot_:vts_surface_x1y1f]]
 
@@ -1067,7 +1065,7 @@ INTERFACE
     REAL(DFP), INTENT(IN) :: y(:, :)
     !! y coordinate of each grid point, same shape as `x`
     PROCEDURE(iface_SpaceFunction), POINTER :: f
-    !! function that gives the height, called with the point `[x, y, z]`
+    !! function that gives the height, called with the point `[x, y, 0]`
     CHARACTER(*), INTENT(IN) :: filename
     !! name of the output file; give it the extension `.vts`
   END SUBROUTINE vts_surface_x2y2f
