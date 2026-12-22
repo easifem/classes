@@ -152,3 +152,139 @@ solverName = "SUPERLU"
 [cgs]
 engine = "NATIVE_SERIAL"
 solverName = "CGS"
+
+# CG and BICGSTAB that stop at the iteration limit
+[cg_limit]
+engine = "NATIVE_SERIAL"
+solverName = "CG"
+convergenceIn = "Residual"
+convergenceType = "Relative"
+relativeToRHS = false
+maxIter = 2
+rtol = 1.0e-12
+atol = 1.0e-14
+
+[bicgstab_limit]
+engine = "NATIVE_SERIAL"
+solverName = "BICGSTAB"
+convergenceIn = "Residual"
+convergenceType = "Relative"
+relativeToRHS = false
+maxIter = 2
+rtol = 1.0e-12
+atol = 1.0e-14
+
+# Preconditioners that drop no entries, so they are exact
+[ilut]
+engine = "NATIVE_SERIAL"
+solverName = "GMRES"
+convergenceIn = "Residual"
+convergenceType = "Relative"
+relativeToRHS = false
+maxIter = 200
+krylovSubspaceSize = 10
+rtol = 1.0e-12
+atol = 1.0e-14
+
+[ilut.precondition]
+option = "LEFT"
+name = "ILUT"
+
+[ilut.precondition.ILUT]
+lfil = 6
+droptol = 0.0
+
+[ilutp]
+engine = "NATIVE_SERIAL"
+solverName = "BICGSTAB"
+convergenceIn = "Residual"
+convergenceType = "Relative"
+relativeToRHS = false
+maxIter = 200
+krylovSubspaceSize = 10
+rtol = 1.0e-12
+atol = 1.0e-14
+
+[ilutp.precondition]
+option = "RIGHT"
+name = "ILUTP"
+
+[ilutp.precondition.ILUTP]
+lfil = 6
+droptol = 0.0
+permtol = 0.5
+mbloc = 6
+
+[ilud]
+engine = "NATIVE_SERIAL"
+solverName = "GMRES"
+convergenceIn = "Residual"
+convergenceType = "Relative"
+relativeToRHS = false
+maxIter = 200
+krylovSubspaceSize = 10
+rtol = 1.0e-12
+atol = 1.0e-14
+
+[ilud.precondition]
+option = "RIGHT"
+name = "ILUD"
+
+[ilud.precondition.ILUD]
+droptol = 0.0
+alpha = 0.0
+
+[iludp]
+engine = "NATIVE_SERIAL"
+solverName = "BICGSTAB"
+convergenceIn = "Residual"
+convergenceType = "Relative"
+relativeToRHS = false
+maxIter = 200
+krylovSubspaceSize = 10
+rtol = 1.0e-12
+atol = 1.0e-14
+
+[iludp.precondition]
+option = "LEFT"
+name = "ILUDP"
+
+[iludp.precondition.ILUDP]
+droptol = 0.0
+alpha = 0.0
+permtol = 0.5
+mbloc = 6
+
+[iluk]
+engine = "NATIVE_SERIAL"
+solverName = "GMRES"
+convergenceIn = "Residual"
+convergenceType = "Relative"
+relativeToRHS = false
+maxIter = 200
+krylovSubspaceSize = 10
+rtol = 1.0e-12
+atol = 1.0e-14
+
+[iluk.precondition]
+option = "LEFT"
+name = "ILUK"
+
+[iluk.precondition.ILUK]
+lfil = 6
+
+# The caller builds the preconditioner
+[caller]
+engine = "NATIVE_SERIAL"
+solverName = "GMRES"
+convergenceIn = "Residual"
+convergenceType = "Relative"
+relativeToRHS = false
+maxIter = 200
+krylovSubspaceSize = 10
+rtol = 1.0e-12
+atol = 1.0e-14
+
+[caller.precondition]
+option = "LEFT"
+name = "NONE"

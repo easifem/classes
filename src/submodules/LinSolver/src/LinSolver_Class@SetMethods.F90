@@ -18,7 +18,6 @@
 SUBMODULE(LinSolver_Class) SetMethods
 USE BaseType, ONLY: TypeSolverNameOpt
 USE BaseType, ONLY: math => TypeMathOpt
-USE InputUtility, ONLY: Input
 USE ReallocateUtility, ONLY: Reallocate
 #ifdef DEBUG_VER
 USE LinSolverOpt_Class, ONLY: TypeLinSolverOpt
@@ -61,6 +60,10 @@ SUBROUTINE AllocateWorkSpace(W, IPAR, solverName, n)
 
   i = 0
 
+  ! the solvers of base use the same rule for the subspace size
+  m = IPAR(5)
+  IF (m .LE. 1) m = 15
+
   SELECT CASE (solverName)
 
   CASE (TypeSolverNameOpt%SUPERLU)
@@ -83,15 +86,14 @@ SUBROUTINE AllocateWorkSpace(W, IPAR, solverName, n)
     i = 11 * n
 
   CASE (TypeSolverNameOpt%ORTHOMIN, TypeSolverNameOpt%GMRES)
-    m = INPUT(default=15, option=IPAR(5))
+    ! FOM has the code of ORTHOMIN
     i = (n + 3) * (m + 2) + (m + 1) * m / 2
 
   CASE (TypeSolverNameOpt%FGMRES)
-    m = INPUT(default=15, option=IPAR(5))
     i = 2 * n * (m + 1) + (m + 1) * m / 2 + 3 * m + 2
 
   CASE (TypeSolverNameOpt%DQGMRES)
-    m = INPUT(default=15, option=IPAR(5)) + 1
+    m = m + 1
     i = n + m * (2 * n + 4)
 
   CASE DEFAULT
@@ -140,6 +142,7 @@ CALL obj%GetParam(solverName=solverName)
 CALL AllocateWorkSpace(w=obj%w, n=s(1), solverName=solverName, ipar=obj%ipar)
 
 obj%isFact = math%no
+obj%isPrecondOutdated = math%yes
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -162,6 +165,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 obj%isFact = isFactored
+obj%isPrecondOutdated = .NOT. isFactored
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

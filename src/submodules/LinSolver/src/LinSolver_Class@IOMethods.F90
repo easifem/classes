@@ -48,6 +48,8 @@ CALL AbstractLinSolverDisplay(obj=obj, msg=msg, unitno=unitno)
 
 IF (obj%isInit) THEN
   CALL Display(obj%isFact, "isFactored: ", unitNo=unitno)
+  CALL Display(obj%isPrecondOutdated, "isPrecondOutdated: ", &
+               unitNo=unitno)
 END IF
 
 #ifdef DEBUG_VER
