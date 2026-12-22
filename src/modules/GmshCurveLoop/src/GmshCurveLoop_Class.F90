@@ -73,10 +73,14 @@ CONTAINS
   !! Sets the curve ids of the loop
   PROCEDURE, PUBLIC, PASS(obj) :: SetIndx => obj_SetIndx
   !! Sets the id of the loop
+  PROCEDURE, PUBLIC, PASS(obj) :: SetReorient => obj_SetReorient
+  !! Sets the reorient flag of the loop
   PROCEDURE, PUBLIC, PASS(obj) :: GetCurveId => obj_GetCurveId
   !! Returns the curve ids of the loop
   PROCEDURE, PUBLIC, PASS(obj) :: GetIndx => obj_GetIndx
   !! Returns the id of the loop
+  PROCEDURE, PUBLIC, PASS(obj) :: GetReorient => obj_GetReorient
+  !! Returns the reorient flag of the loop
   PROCEDURE, PUBLIC, PASS(obj) :: Display => obj_Display
   !! Prints the loop
   PROCEDURE, PUBLIC, PASS(obj) :: Copy => obj_Copy
@@ -202,9 +206,19 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-03-24
-! summary: Set Reorient GmshCurveLoop
+! summary: Set the reorient flag of a GmshCurveLoop
 !
-! Sets the reorient flag of the loop.
+! Sets the reorient flag of the loop. The curve ids and the id of the
+! loop do not change.
+!
+! Changes:
+!   - 2026-12-22: bound to the type as `SetReorient`. Before, the type
+!     had no binding, so the flag could not be set after `Initiate`
+!     (#957).
+!
+! Examples
+!
+! - [test 1](|classes|GmshCurveLoop/examples/SetReorient_test_1.F90)
 !
 ! See also: [[GmshCurveLoop_:GetReorient]]
 
@@ -284,12 +298,21 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-03-24
-! summary: Get Reorient from GmshCurveLoop
+! summary: Get the reorient flag of a GmshCurveLoop
 !
-! Returns the reorient flag of the loop.
+! Returns the reorient flag of the loop. A new loop has the flag
+! `.FALSE.`.
+!
+! Changes:
+!   - 2026-12-22: bound to the type as `GetReorient`. Before, the type
+!     had no binding, so the flag could not be read (#957).
 !
 ! Returns:
 !   ans : LOGICAL(LGT) - `.TRUE.` if the loop is reoriented
+!
+! Examples
+!
+! - [test 1](|classes|GmshCurveLoop/examples/SetReorient_test_1.F90)
 !
 ! See also: [[GmshCurveLoop_:SetReorient]]
 
