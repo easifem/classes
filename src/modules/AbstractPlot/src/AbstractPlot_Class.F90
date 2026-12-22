@@ -16,15 +16,13 @@
 !
 
 MODULE AbstractPlot_Class
-USE GlobalData
 USE ExceptionHandler_Class, ONLY: e
-USE ParameterList, ONLY: ParameterList_
+USE GlobalData, ONLY: I4B
 IMPLICIT NONE
 PRIVATE
 PUBLIC :: AbstractPlot_
 PUBLIC :: AbstractPlotPointer_
 
-CHARACTER(*), PARAMETER :: modName = "AbstractPlot_Class"
 INTEGER(I4B), PUBLIC, PARAMETER :: PLOT_ENGINE_PLPLOT = 1
 !! plot engine id for PLplot
 INTEGER(I4B), PUBLIC, PARAMETER :: PLOT_ENGINE_GNUPLOT = 2
@@ -117,6 +115,8 @@ END TYPE AbstractPlotPointer_
 ! Changes:
 !   - 2026-12-22: abstract interface of a deferred binding. Before, a
 !     stub that raised the error "NOT IMPLEMENTED" (#1150).
+!   - 2026-12-22: no `param` argument. No child type read the
+!     `ParameterList_` options (#1151).
 !
 ! Examples
 !
@@ -125,12 +125,10 @@ END TYPE AbstractPlotPointer_
 ! See also: [[plot_Deallocate]], [[plot_Display]]
 
 ABSTRACT INTERFACE
-  SUBROUTINE plot_Initiate(obj, param)
-    IMPORT :: AbstractPlot_, ParameterList_
+  SUBROUTINE plot_Initiate(obj)
+    IMPORT :: AbstractPlot_
     CLASS(AbstractPlot_), INTENT(INOUT) :: obj
     !! the plot object
-    TYPE(ParameterList_), OPTIONAL, INTENT(IN) :: param
-    !! options for the engine
   END SUBROUTINE plot_Initiate
 END INTERFACE
 
