@@ -182,7 +182,8 @@ media_dir: docs/media
 page_dir: docs/pages
 output_dir: /tmp/formal/classes
 exclude_dir: src/submodules/
-exclude: **/NodeDataList_Class.F90
+exclude: **/src/include/*.F90
+         **/NodeDataList_Class.F90
          **/EdgeDataList_Class.F90
          **/ElemDataList_Class.F90
          **/FaceDataList_Class.F90

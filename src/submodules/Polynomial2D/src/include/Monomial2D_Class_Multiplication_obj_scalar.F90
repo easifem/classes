@@ -15,11 +15,11 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 !
 
-!! Monomial2D_Class_Multiplication_obj_scalar.inc
+!! Monomial2D_Class_Multiplication_obj_scalar.F90
 
 REAL( DFP ) :: coeff( 1 )
-INTEGER( I4B ) :: degree( 1, 3 )
-TYPE( String ) :: varname( 3 )
+INTEGER( I4B ) :: degree( 1, 2 )
+TYPE( String ) :: varname( 2 )
 !!
 coeff( 1 ) = obj2
 !!
@@ -30,6 +30,5 @@ CALL ans%Initiate( &
   & coeff=coeff, &
   & degree=degree, &
   & varname1=varname(1)%chars(), &
-  & varname3=varname(3)%chars(), &
   & varname2=varname(2)%chars() )
 !!

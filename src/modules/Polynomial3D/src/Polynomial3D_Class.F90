@@ -767,10 +767,10 @@ END INTERFACE
 !
 !----------------------------------------------------------------------------
 
-#include "./inc/AddOperator.inc"
-#include "./inc/SubtractOperator.inc"
-#include "./inc/MultiplicationOperator.inc"
-#include "./inc/AssignOperator.inc"
+#include "./include/AddOperator.F90"
+#include "./include/SubtractOperator.F90"
+#include "./include/MultiplicationOperator.F90"
+#include "./include/AssignOperator.F90"
 
 !----------------------------------------------------------------------------
 !
