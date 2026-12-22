@@ -46,9 +46,10 @@ MODULE PROCEDURE obj_ImportFromToml1
 CHARACTER(*), PARAMETER :: myName = "obj_ImportFromToml1()"
 #endif
 
-INTEGER(I4B) :: indx
+INTEGER(I4B) :: indx, ii
 TYPE(GmshCurveLoop_) :: outerloop
 TYPE(GmshCurveLoopPointer_), ALLOCATABLE :: innerloops(:)
+LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -61,6 +62,12 @@ CALL ImportIndxFromToml(table=table, ans=indx)
 
 CALL obj%Initiate( &
   innerloops=innerloops, outerloop=outerloop, indx=indx)
+
+! Initiate copies the inner loops; free the loops read from toml
+DO ii = 1, SIZE(innerloops)
+  isok = ASSOCIATED(innerloops(ii)%ptr)
+  IF (isok) DEALLOCATE (innerloops(ii)%ptr)
+END DO
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

@@ -85,6 +85,8 @@ CHARACTER(*), PARAMETER :: myName = "obj_AllocateInnerloops()"
 #endif
 
 LOGICAL(LGT) :: isok
+INTEGER(I4B) :: ii
+TYPE(GmshCurveLoopPointer_), ALLOCATABLE :: temp(:)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -97,10 +99,14 @@ IF (isok) THEN
   IF (tsize .LE. obj%innerloopsCapacity) THEN
     obj%innerloopsSize = tsize
   ELSE
+    ! grow the storage and keep the loops it holds; the surface owns them
+    ALLOCATE (temp(tsize))
+    DO ii = 1, obj%innerloopsCapacity
+      temp(ii)%ptr => obj%innerloops(ii)%ptr
+    END DO
+    CALL MOVE_ALLOC(from=temp, to=obj%innerloops)
     obj%innerloopsCapacity = tsize
     obj%innerloopsSize = tsize
-    DEALLOCATE (obj%innerloops)
-    ALLOCATE (obj%innerloops(tsize))
   END IF
 
 ELSE
@@ -116,6 +122,55 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_AllocateInnerloops
+
+!----------------------------------------------------------------------------
+!                                                                 Deallocate
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_Deallocate
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Deallocate()"
+#endif
+
+LOGICAL(LGT) :: isok
+INTEGER(I4B) :: ii
+TYPE(GmshCurveLoop_) :: emptyLoop
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+! the surface owns its inner loops, spare entries included
+isok = ALLOCATED(obj%innerloops)
+IF (isok) THEN
+  DO ii = 1, SIZE(obj%innerloops)
+    isok = ASSOCIATED(obj%innerloops(ii)%ptr)
+    IF (isok) DEALLOCATE (obj%innerloops(ii)%ptr)
+    obj%innerloops(ii)%ptr => NULL()
+  END DO
+  DEALLOCATE (obj%innerloops)
+END IF
+
+CALL obj%outerloop%Copy(emptyLoop)
+obj%indx = math%zero_i
+obj%isInnerLoop = math%no
+obj%innerloopsSize = math%zero_i
+obj%innerloopsCapacity = math%zero_i
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_Deallocate
+
+!----------------------------------------------------------------------------
+!                                                                      Final
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_Final
+CALL obj%DEALLOCATE()
+END PROCEDURE obj_Final
 
 !----------------------------------------------------------------------------
 !                                                              SetInnerloops

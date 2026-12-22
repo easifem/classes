@@ -100,6 +100,10 @@ CONTAINS
   !! get the id of the surface
   PROCEDURE, PUBLIC, PASS(obj) :: Display => obj_Display
   !! print the surface
+  PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => obj_Deallocate
+  !! free the inner loops and reset the surface
+  FINAL :: obj_Final
+  !! free the inner loops when the surface goes out of scope
 
   ! @TomlMethods
   PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml1 => obj_ImportFromToml1
@@ -296,12 +300,17 @@ END INTERFACE
 ! Makes room for `tsize` inner loops and sets their number to `tsize`.
 !
 ! If the current storage is large enough, the routine keeps it.
-! Otherwise the routine reallocates the storage and drops the old pointers.
-! The loops themselves are not set.
+! Otherwise the routine grows the storage and keeps the loops it holds.
+! New entries have no loop; set them with `SetInnerloop`.
+!
+! Changes:
+!   - 2026-12-22: keeps the loops when the storage grows. Before, it
+!     dropped the pointers, and the loops leaked (#979).
 !
 ! Examples
 !
 ! - [test 1](|classes|GmshPlaneSurface/examples/AllocateInnerloops_test_1.F90)
+! - [test 2](|classes|GmshPlaneSurface/examples/Deallocate_test_1.F90)
 !
 ! See also: [[GmshPlaneSurface_:SetInnerloop]]
 
@@ -311,6 +320,55 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: tsize
     !! number of inner loops
   END SUBROUTINE obj_AllocateInnerloops
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                          Deallocate@Methods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-12-22
+! summary: Free the inner loops and reset a GmshPlaneSurface
+!
+! The surface owns copies of its inner loops. Deallocate frees them and
+! the array that holds them. It removes the curve ids of the outer loop,
+! sets the number of inner loops to 0 and the id to 0 (Gmsh picks the
+! tag).
+!
+! @note
+! Pointers from `GetInnerloops` and `GetInnerloopPointer` point to the
+! loops of the surface. They are not valid after Deallocate.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|GmshPlaneSurface/examples/Deallocate_test_1.F90)
+!
+! See also: [[GmshPlaneSurface_:AllocateInnerloops]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_Deallocate(obj)
+    CLASS(GmshPlaneSurface_), INTENT(INOUT) :: obj
+    !! the plane surface
+  END SUBROUTINE obj_Deallocate
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                               Final@Methods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-12-22
+! summary: Finalizer of `GmshPlaneSurface_`
+!
+! The compiler calls this routine when a `GmshPlaneSurface_` object goes
+! out of scope. It frees the inner loops with [[obj_Deallocate]].
+
+INTERFACE
+  MODULE SUBROUTINE obj_Final(obj)
+    TYPE(GmshPlaneSurface_), INTENT(INOUT) :: obj
+    !! the plane surface to finalize
+  END SUBROUTINE obj_Final
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -506,6 +564,10 @@ END INTERFACE
 ! - `innerloops`: an array of tables, one for each inner loop. It is
 !   optional.
 ! - `id`: the id of the surface. The default is 0.
+!
+! Changes:
+!   - 2026-12-22: frees the inner loops read from toml after it copies
+!     them into the surface. Before, they leaked (#979).
 !
 ! Examples
 !
