@@ -1,4 +1,4 @@
-# Inputs of ImportFromToml_test_1.F90
+# Inputs of ImportFromToml_test_1.F90 and ImportFromToml_test_2.F90
 # isActive = false keeps the tests independent of USE_CATALYST.
 
 # case1: all options are given
@@ -21,3 +21,8 @@ frequency = 0
 # case3: no catalyst table
 [case3]
 foo = 1
+
+# case4: catalyst is requested (isActive is true by default), but
+# scripts is missing; ImportFromToml_test_2.F90
+[case4.catalyst]
+frequency = 1
