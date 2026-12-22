@@ -27,7 +27,7 @@
 !   - 2026-10-26: chunk shape and filters from the chunk policy; HDF5
 !     types from the kind of the data; error checks only in DEBUG mode
 !   - 2026-10-28: ReadSlab_, read a slab into a buffer
-!   - 2026-12-22: AppendColumn; the Append routines use no C pointers
+!   - 2026-12-22: AppendColumn; the routines use no C pointers
 
 SUBMODULE(HDF5File_Class) AppendMethods
 USE HDF5, ONLY: SIZE_T
@@ -56,8 +56,6 @@ USE HDF5, ONLY: H5KIND_TO_TYPE
 USE HDF5, ONLY: H5_INTEGER_KIND
 USE HDF5, ONLY: H5_REAL_KIND
 USE HDF5, ONLY: H5T_STD_U8LE
-USE ISO_C_BINDING, ONLY: C_PTR
-USE ISO_C_BINDING, ONLY: C_LOC
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -318,8 +316,9 @@ MODULE PROCEDURE obj_ReadSlab_d1
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_ReadSlab_d1()"
 #endif
-INTEGER(HID_T) :: dset_id, fspace_id
+INTEGER(HID_T) :: dset_id, fspace_id, mspace_id, mem
 INTEGER(HSIZE_T) :: cnt(1)
+INTEGER(I4B) :: ERROR
 LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
@@ -336,8 +335,10 @@ END IF
 IF (.NOT. ALLOCATED(vals)) ALLOCATE (vals(cnt(1)))
 
 IF (isok .AND. icount .GT. 0) THEN
-  CALL SlabRead(dset_id, fspace_id, istart, cnt, &
-                H5KIND_TO_TYPE(KIND(vals), H5_REAL_KIND), C_LOC(vals(1)))
+  mem = H5KIND_TO_TYPE(KIND(vals), H5_REAL_KIND)
+  CALL SlabSelect(fspace_id, istart, cnt, mspace_id)
+  CALL H5DREAD_F(dset_id, mem, vals, cnt, ERROR, mspace_id, fspace_id)
+  CALL SlabReadEnd(mspace_id, ERROR)
 END IF
 CALL SlabClose(dset_id, fspace_id)
 
@@ -355,8 +356,9 @@ MODULE PROCEDURE obj_ReadSlab_d2
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_ReadSlab_d2()"
 #endif
-INTEGER(HID_T) :: dset_id, fspace_id
+INTEGER(HID_T) :: dset_id, fspace_id, mspace_id, mem
 INTEGER(HSIZE_T) :: cnt(2)
+INTEGER(I4B) :: ERROR
 LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
@@ -374,9 +376,10 @@ END IF
 IF (.NOT. ALLOCATED(vals)) ALLOCATE (vals(cnt(1), cnt(2)))
 
 IF (isok .AND. SIZE(vals) .GT. 0) THEN
-  CALL SlabRead(dset_id, fspace_id, istart, cnt, &
-                H5KIND_TO_TYPE(KIND(vals), H5_REAL_KIND), &
-                C_LOC(vals(1, 1)))
+  mem = H5KIND_TO_TYPE(KIND(vals), H5_REAL_KIND)
+  CALL SlabSelect(fspace_id, istart, cnt, mspace_id)
+  CALL H5DREAD_F(dset_id, mem, vals, cnt, ERROR, mspace_id, fspace_id)
+  CALL SlabReadEnd(mspace_id, ERROR)
 END IF
 CALL SlabClose(dset_id, fspace_id)
 
@@ -394,8 +397,9 @@ MODULE PROCEDURE obj_ReadSlab_n1
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_ReadSlab_n1()"
 #endif
-INTEGER(HID_T) :: dset_id, fspace_id
+INTEGER(HID_T) :: dset_id, fspace_id, mspace_id, mem
 INTEGER(HSIZE_T) :: cnt(1)
+INTEGER(I4B) :: ERROR
 LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
@@ -412,9 +416,10 @@ END IF
 IF (.NOT. ALLOCATED(vals)) ALLOCATE (vals(cnt(1)))
 
 IF (isok .AND. icount .GT. 0) THEN
-  CALL SlabRead(dset_id, fspace_id, istart, cnt, &
-                H5KIND_TO_TYPE(KIND(vals), H5_INTEGER_KIND), &
-                C_LOC(vals(1)))
+  mem = H5KIND_TO_TYPE(KIND(vals), H5_INTEGER_KIND)
+  CALL SlabSelect(fspace_id, istart, cnt, mspace_id)
+  CALL H5DREAD_F(dset_id, mem, vals, cnt, ERROR, mspace_id, fspace_id)
+  CALL SlabReadEnd(mspace_id, ERROR)
 END IF
 CALL SlabClose(dset_id, fspace_id)
 
@@ -432,8 +437,9 @@ MODULE PROCEDURE obj_ReadSlab_n2
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_ReadSlab_n2()"
 #endif
-INTEGER(HID_T) :: dset_id, fspace_id
+INTEGER(HID_T) :: dset_id, fspace_id, mspace_id, mem
 INTEGER(HSIZE_T) :: cnt(2)
+INTEGER(I4B) :: ERROR
 LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
@@ -451,9 +457,10 @@ END IF
 IF (.NOT. ALLOCATED(vals)) ALLOCATE (vals(cnt(1), cnt(2)))
 
 IF (isok .AND. SIZE(vals) .GT. 0) THEN
-  CALL SlabRead(dset_id, fspace_id, istart, cnt, &
-                H5KIND_TO_TYPE(KIND(vals), H5_INTEGER_KIND), &
-                C_LOC(vals(1, 1)))
+  mem = H5KIND_TO_TYPE(KIND(vals), H5_INTEGER_KIND)
+  CALL SlabSelect(fspace_id, istart, cnt, mspace_id)
+  CALL H5DREAD_F(dset_id, mem, vals, cnt, ERROR, mspace_id, fspace_id)
+  CALL SlabReadEnd(mspace_id, ERROR)
 END IF
 CALL SlabClose(dset_id, fspace_id)
 
@@ -471,8 +478,9 @@ MODULE PROCEDURE obj_ReadSlab_u1
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_ReadSlab_u1()"
 #endif
-INTEGER(HID_T) :: dset_id, fspace_id
+INTEGER(HID_T) :: dset_id, fspace_id, mspace_id, mem
 INTEGER(HSIZE_T) :: cnt(1)
+INTEGER(I4B) :: ERROR
 LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
@@ -489,9 +497,10 @@ END IF
 IF (.NOT. ALLOCATED(vals)) ALLOCATE (vals(cnt(1)))
 
 IF (isok .AND. icount .GT. 0) THEN
-  CALL SlabRead(dset_id, fspace_id, istart, cnt, &
-                H5KIND_TO_TYPE(KIND(vals), H5_INTEGER_KIND), &
-                C_LOC(vals(1)))
+  mem = H5KIND_TO_TYPE(KIND(vals), H5_INTEGER_KIND)
+  CALL SlabSelect(fspace_id, istart, cnt, mspace_id)
+  CALL H5DREAD_F(dset_id, mem, vals, cnt, ERROR, mspace_id, fspace_id)
+  CALL SlabReadEnd(mspace_id, ERROR)
 END IF
 CALL SlabClose(dset_id, fspace_id)
 
@@ -509,8 +518,9 @@ MODULE PROCEDURE obj_ReadSlab_d1_
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_ReadSlab_d1_()"
 #endif
-INTEGER(HID_T) :: dset_id, fspace_id
+INTEGER(HID_T) :: dset_id, fspace_id, mspace_id, mem
 INTEGER(HSIZE_T) :: cnt(1)
+INTEGER(I4B) :: ERROR
 LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
@@ -528,8 +538,10 @@ CALL AssertError3(tsize, SIZE(vals), myName, &
 #endif
 
 IF (isok .AND. tsize .GT. 0) THEN
-  CALL SlabRead(dset_id, fspace_id, istart, cnt, &
-                H5KIND_TO_TYPE(KIND(vals), H5_REAL_KIND), C_LOC(vals(1)))
+  mem = H5KIND_TO_TYPE(KIND(vals), H5_REAL_KIND)
+  CALL SlabSelect(fspace_id, istart, cnt, mspace_id)
+  CALL H5DREAD_F(dset_id, mem, vals, cnt, ERROR, mspace_id, fspace_id)
+  CALL SlabReadEnd(mspace_id, ERROR)
 END IF
 CALL SlabClose(dset_id, fspace_id)
 
@@ -547,8 +559,9 @@ MODULE PROCEDURE obj_ReadSlab_d2_
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_ReadSlab_d2_()"
 #endif
-INTEGER(HID_T) :: dset_id, fspace_id
+INTEGER(HID_T) :: dset_id, fspace_id, mspace_id, mem
 INTEGER(HSIZE_T) :: cnt(2)
+INTEGER(I4B) :: ERROR
 LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
@@ -571,9 +584,11 @@ CALL AssertError3(ncol, SIZE(vals, 2), myName, &
 
 ! The slab is placed in vals(1:nrow, 1:ncol) of the whole buffer
 IF (isok .AND. nrow * ncol .GT. 0) THEN
-  CALL SlabRead(dset_id, fspace_id, istart, cnt, &
-                H5KIND_TO_TYPE(KIND(vals), H5_REAL_KIND), &
-                C_LOC(vals(1, 1)), SHAPE(vals, KIND=HSIZE_T))
+  mem = H5KIND_TO_TYPE(KIND(vals), H5_REAL_KIND)
+  CALL SlabSelect(fspace_id, istart, cnt, mspace_id, &
+                  mdims=SHAPE(vals, KIND=HSIZE_T))
+  CALL H5DREAD_F(dset_id, mem, vals, cnt, ERROR, mspace_id, fspace_id)
+  CALL SlabReadEnd(mspace_id, ERROR)
 END IF
 CALL SlabClose(dset_id, fspace_id)
 
@@ -591,8 +606,9 @@ MODULE PROCEDURE obj_ReadSlab_n1_
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_ReadSlab_n1_()"
 #endif
-INTEGER(HID_T) :: dset_id, fspace_id
+INTEGER(HID_T) :: dset_id, fspace_id, mspace_id, mem
 INTEGER(HSIZE_T) :: cnt(1)
+INTEGER(I4B) :: ERROR
 LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
@@ -610,8 +626,10 @@ CALL AssertError3(tsize, SIZE(vals), myName, &
 #endif
 
 IF (isok .AND. tsize .GT. 0) THEN
-  CALL SlabRead(dset_id, fspace_id, istart, cnt, &
-                H5KIND_TO_TYPE(KIND(vals), H5_INTEGER_KIND), C_LOC(vals(1)))
+  mem = H5KIND_TO_TYPE(KIND(vals), H5_INTEGER_KIND)
+  CALL SlabSelect(fspace_id, istart, cnt, mspace_id)
+  CALL H5DREAD_F(dset_id, mem, vals, cnt, ERROR, mspace_id, fspace_id)
+  CALL SlabReadEnd(mspace_id, ERROR)
 END IF
 CALL SlabClose(dset_id, fspace_id)
 
@@ -629,8 +647,9 @@ MODULE PROCEDURE obj_ReadSlab_n2_
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_ReadSlab_n2_()"
 #endif
-INTEGER(HID_T) :: dset_id, fspace_id
+INTEGER(HID_T) :: dset_id, fspace_id, mspace_id, mem
 INTEGER(HSIZE_T) :: cnt(2)
+INTEGER(I4B) :: ERROR
 LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
@@ -653,9 +672,11 @@ CALL AssertError3(ncol, SIZE(vals, 2), myName, &
 
 ! The slab is placed in vals(1:nrow, 1:ncol) of the whole buffer
 IF (isok .AND. nrow * ncol .GT. 0) THEN
-  CALL SlabRead(dset_id, fspace_id, istart, cnt, &
-                H5KIND_TO_TYPE(KIND(vals), H5_INTEGER_KIND), &
-                C_LOC(vals(1, 1)), SHAPE(vals, KIND=HSIZE_T))
+  mem = H5KIND_TO_TYPE(KIND(vals), H5_INTEGER_KIND)
+  CALL SlabSelect(fspace_id, istart, cnt, mspace_id, &
+                  mdims=SHAPE(vals, KIND=HSIZE_T))
+  CALL H5DREAD_F(dset_id, mem, vals, cnt, ERROR, mspace_id, fspace_id)
+  CALL SlabReadEnd(mspace_id, ERROR)
 END IF
 CALL SlabClose(dset_id, fspace_id)
 
@@ -673,8 +694,9 @@ MODULE PROCEDURE obj_ReadSlab_u1_
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_ReadSlab_u1_()"
 #endif
-INTEGER(HID_T) :: dset_id, fspace_id
+INTEGER(HID_T) :: dset_id, fspace_id, mspace_id, mem
 INTEGER(HSIZE_T) :: cnt(1)
+INTEGER(I4B) :: ERROR
 LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
@@ -692,8 +714,10 @@ CALL AssertError3(tsize, SIZE(vals), myName, &
 #endif
 
 IF (isok .AND. tsize .GT. 0) THEN
-  CALL SlabRead(dset_id, fspace_id, istart, cnt, &
-                H5KIND_TO_TYPE(KIND(vals), H5_INTEGER_KIND), C_LOC(vals(1)))
+  mem = H5KIND_TO_TYPE(KIND(vals), H5_INTEGER_KIND)
+  CALL SlabSelect(fspace_id, istart, cnt, mspace_id)
+  CALL H5DREAD_F(dset_id, mem, vals, cnt, ERROR, mspace_id, fspace_id)
+  CALL SlabReadEnd(mspace_id, ERROR)
 END IF
 CALL SlabClose(dset_id, fspace_id)
 
@@ -1110,46 +1134,40 @@ SUBROUTINE SlabOpen(obj, path, istart, icount, dset_id, fspace_id, cnt, &
 END SUBROUTINE SlabOpen
 
 !----------------------------------------------------------------------------
-!                                                                  SlabRead
+!                                                                SlabSelect
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-10-26
-! summary: Read a slab of an open dataset into buf
+! summary: Select a slab in the file and in memory
 !
-! If mdims is present, buf is a buffer of shape mdims, and the slab is
-! placed in its first cnt entries of each dimension (buf(1:cnt(1),
-! 1:cnt(2), ...)). Otherwise buf has the shape cnt.
+! Selects the slab in the dataspace fspace_id and creates the dataspace
+! mspace_id of the data in memory. Read the data with H5DREAD_F, and then
+! call SlabReadEnd.
+!
+! If mdims is present, the data in memory is a buffer of shape mdims, and
+! the slab is placed in its first cnt entries of each dimension
+! (1:cnt(1), 1:cnt(2), ...). Otherwise it has the shape cnt.
 !
 ! Changes:
+!   - 2026-12-22: renamed from SlabRead; the caller reads the data, so the
+!     data needs no C pointer
 !   - 2026-10-28: optional mdims, shape of a buffer larger than the slab
 
-SUBROUTINE SlabRead(dset_id, fspace_id, istart, cnt, memtype, buf, mdims)
-  INTEGER(HID_T), INTENT(IN) :: dset_id, fspace_id
-  !! dataset and dataspace ids from SlabOpen
+SUBROUTINE SlabSelect(fspace_id, istart, cnt, mspace_id, mdims)
+  INTEGER(HID_T), INTENT(IN) :: fspace_id
+  !! dataspace id from SlabOpen
   INTEGER(I4B), INTENT(IN) :: istart
   !! zero based start along the last dimension
   INTEGER(HSIZE_T), INTENT(IN) :: cnt(:)
   !! count of the slab from SlabOpen
-  INTEGER(HID_T), INTENT(IN) :: memtype
-  !! data type in memory
-  TYPE(C_PTR), INTENT(IN) :: buf
-  !! address of the data, PRODUCT(cnt) entries (PRODUCT(mdims) entries
-  !! if mdims is present)
+  INTEGER(HID_T), INTENT(OUT) :: mspace_id
+  !! dataspace of the data in memory
   INTEGER(HSIZE_T), INTENT(IN), OPTIONAL :: mdims(:)
-  !! shape of buf, mdims >= cnt; default is cnt
+  !! shape of the buffer, mdims >= cnt; default is cnt
 
-#ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "SlabRead()"
-#endif
-  INTEGER(HID_T) :: mspace_id
   INTEGER(HSIZE_T) :: start(SIZE(cnt)), mstart(SIZE(cnt))
   INTEGER(I4B) :: RANK, ERROR
-
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[START] ')
-#endif
 
   RANK = SIZE(cnt)
   start = 0
@@ -1165,20 +1183,32 @@ SUBROUTINE SlabRead(dset_id, fspace_id, istart, cnt, memtype, buf, mdims)
   ELSE
     CALL H5SCREATE_SIMPLE_F(RANK, cnt, mspace_id, ERROR)
   END IF
+END SUBROUTINE SlabSelect
 
-  CALL H5DREAD_F(dset_id, memtype, buf, ERROR, mspace_id, fspace_id)
+!----------------------------------------------------------------------------
+!                                                               SlabReadEnd
+!----------------------------------------------------------------------------
+
+! Close the dataspace of SlabSelect. readError is the error code of
+! H5DREAD_F; DEBUG mode raises an error if it is not zero.
+
+SUBROUTINE SlabReadEnd(mspace_id, readError)
+  INTEGER(HID_T), INTENT(IN) :: mspace_id
+  !! dataspace id from SlabSelect
+  INTEGER(I4B), INTENT(IN) :: readError
+  !! error code of H5DREAD_F
 
 #ifdef DEBUG_VER
-  CALL AssertError1(ERROR .EQ. 0, myName, 'Could not read the slab.')
+  CHARACTER(*), PARAMETER :: myName = "SlabReadEnd()"
 #endif
-
-  CALL H5SCLOSE_F(mspace_id, ERROR)
+  INTEGER(I4B) :: ierr
 
 #ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[END] ')
+  CALL AssertError1(readError .EQ. 0, myName, 'Could not read the slab.')
 #endif
-END SUBROUTINE SlabRead
+
+  CALL H5SCLOSE_F(mspace_id, ierr)
+END SUBROUTINE SlabReadEnd
 
 !----------------------------------------------------------------------------
 !                                                                 SlabClose
