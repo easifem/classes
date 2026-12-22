@@ -21,7 +21,9 @@ SUBROUTINE _SUBROUTINE_NAME_(obj, sol, rhs)
   REAL(DFP), INTENT(INOUT) :: rhs(:)
 
   ! Internal variables
+#ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = _MY_NAME_
+#endif
   INTEGER(I4B) :: n
   CLASS(AbstractMatrixField_), POINTER :: amat
   TYPE(SolverState_) :: state
@@ -49,8 +51,8 @@ SUBROUTINE _SUBROUTINE_NAME_(obj, sol, rhs)
 
     ELSE IF (obj%IPAR(1) .LT. math%zero_i) THEN
 
+      ! obj_Solve handles the failure
       CALL obj%SetParam(ierr=obj%ipar(1), iter=obj%ipar(7))
-      CALL CHECKERROR(IPAR=obj%IPAR, FPAR=obj%FPAR, myName=myName)
       EXIT main_loop
 
     ELSE IF (obj%IPAR(1) .EQ. math%zero_i) THEN

@@ -269,21 +269,39 @@ END INTERFACE
 ! The matrix, `sol` and `rhs` must use the LIS engine.
 ! @endnote
 !
-! @note
-! `Solve` does not record the number of iterations or the residual,
-! so `GetParam` returns zero for `iter` and `normRes`.
-! @endnote
+! `Solve` stores the return code in `ierr`, the number of iterations in
+! `iter` and the residual norm of LIS in `normRes`. Read them with
+! `GetParam`. LIS divides the residual norm by the norm that its
+! convergence test uses. `Solve` stores the values also after a failure,
+! and `sol` then holds the last iterate.
+!
+! If the solver fails, `Solve` raises an error. If you give the argument
+! `ierr`, it raises no error and returns the code. The main codes are as
+! follows.
+!
+!- `0` : success
+!- `1` : an option of LIS is not valid
+!- `2` : the method broke down
+!- `3` : there is not enough memory
+!- `4` : the iteration limit is reached
+!
+! Changes:
+!   - 2026-12-22: Added the argument `ierr`. `Solve` stores `ierr`, `iter`
+!     and `normRes`, and raises an error if LIS does not converge,
+!     easifem/classes#1324
 !
 ! Examples
 !
 ! - [test 1](|classes|LinSolverLis/examples/Solve_test_1.F90)
 ! - [test 2](|classes|LinSolverLis/examples/Solve_test_2.F90)
 !   with more solvers and preconditioners
+! - [test 3](|classes|LinSolverLis/examples/Solve_test_3.F90)
+!   with the iteration limit
 !
 ! See also: [[LinSolverLis_:Initiate]], [[LinSolverLis_:Set]]
 
 INTERFACE
-  MODULE SUBROUTINE obj_Solve(obj, sol, rhs)
+  MODULE SUBROUTINE obj_Solve(obj, sol, rhs, ierr)
     CLASS(LinSolverLis_), INTENT(INOUT) :: obj
     !! The solver
     CLASS(AbstractNodeField_), TARGET, INTENT(INOUT) :: sol
@@ -291,6 +309,9 @@ INTERFACE
     !! solution on exit.
     CLASS(AbstractNodeField_), TARGET, INTENT(INOUT) :: rhs
     !! The right-hand side field
+    INTEGER(I4B), OPTIONAL, INTENT(OUT) :: ierr
+    !! The return code, 0 on success. If it is present, a failure raises
+    !! no error.
   END SUBROUTINE obj_Solve
 END INTERFACE
 

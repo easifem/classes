@@ -165,10 +165,8 @@ SUBROUTINE CHECKERROR(IPAR, FPAR, myName)
       & e.g. invalid floating-point numbers etc")
 
   CASE DEFAULT
-#ifdef DEBUG_VER
-    CALL AssertError1(math%no, myName, &
-                      "Unknown error encountered")
-#endif
+    CALL e%RaiseError(modName//'::'//myName//" - "// &
+                      "Unknown error, ierr = "//ToString(ierr))
 
   END SELECT
 
@@ -306,14 +304,15 @@ END SUBROUTINE BuildPreconditioner
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Solve
-#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_Solve()"
+#ifdef DEBUG_VER
 LOGICAL(LGT) :: isok
 #endif
 
 REAL(DFP), POINTER :: rhsvar(:), solvar(:)
 INTEGER(I4B) :: info, printStat
 INTEGER(I4B) :: solverName
+LOGICAL(LGT) :: isfail
 CLASS(AbstractMatrixField_), POINTER :: amat
 
 #ifdef DEBUG_VER
@@ -433,16 +432,8 @@ CASE (TypeSolverNameOpt%SUPERLU)
 
     NULLIFY (rhsvar, solvar)
 
-    ! no stop for info /= 0, the caller reads ierr
     obj%isFact = info .EQ. 0
     CALL obj%SetParam(ierr=info, iter=math%one_i)
-
-#ifdef DEBUG_VER
-    IF (info .NE. 0) THEN
-      CALL e%RaiseWarning(modName//'::'//myName//' - '// &
-                          'SuperLU failed, info = '//ToString(info))
-    END IF
-#endif
 
 #ifdef DEBUG_VER
   CLASS DEFAULT
@@ -458,6 +449,28 @@ CASE DEFAULT
 #endif
 
 END SELECT
+
+! a failure is an error, unless the caller asks for ierr
+CALL obj%GetParam(ierr=info)
+isfail = info .NE. 0
+
+IF (PRESENT(ierr)) THEN
+  ierr = info
+
+#ifdef DEBUG_VER
+  IF (isfail) THEN
+    CALL e%RaiseWarning(modName//'::'//myName//' - '// &
+                        'the solver failed, ierr = '//ToString(info))
+  END IF
+#endif
+
+ELSE IF (isfail .AND. solverName .EQ. TypeSolverNameOpt%SUPERLU) THEN
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+                    'SuperLU failed, info = '//ToString(info))
+
+ELSE IF (isfail) THEN
+  CALL CHECKERROR(IPAR=obj%IPAR, FPAR=obj%FPAR, myName=myName)
+END IF
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

@@ -455,8 +455,21 @@ END INTERFACE
 !
 ! `Solve` stores the return code in `ierr`, the iteration count in `iter`
 ! and the residual norms. Read them with `GetParam`. The code is 0 on
-! convergence. If the solver hits the iteration limit before convergence,
-! the code is -1 and `Solve` raises an error.
+! success. `Solve` stores them also after a failure, and `sol` then holds
+! the last iterate.
+!
+! If the solver fails, `Solve` raises an error. If you give the argument
+! `ierr`, it raises no error and returns the code, so you can handle the
+! failure. For example, you can use a smaller time step. The codes are as
+! follows.
+!
+!- `0` : success
+!- `-1` : the iteration limit is reached
+!- `-2` : the work space is too small
+!- `-3` : the method broke down
+!- `-4` : both tolerances are zero or negative
+!- `-9` and `-10` : an abnormal number was found
+!- positive : `SUPERLU` failed. For example, the matrix is singular.
 !
 ! `iter` counts matrix-vector products, not iterations. The first product
 ! gives the initial residual. After that, a method may need more than one
@@ -478,9 +491,9 @@ END INTERFACE
 !    them with `GetParam`. A code of 0 means success.
 ! 3. It sets `IsFactored` to true on success and to false on failure.
 !
-! A failure of `SUPERLU` does not stop the program. For example, `ierr` is
-! positive for a singular matrix, and `sol` is then not valid. `SUPERLU`
-! prints its statistics only if `verbosity` is positive.
+! After a failure of `SUPERLU`, `sol` is not valid. `SUPERLU` prints its
+! statistics only if `verbosity` is positive. It does not compute the
+! residual norms, so they do not change.
 !
 ! @note
 ! Call `Initiate` and `Set` before `Solve`.
@@ -500,6 +513,8 @@ END INTERFACE
 !     easifem/classes#671. CG reports an early stop like the other
 !     solvers, and `ierr` and `iter` are also set on failure,
 !     easifem/classes#1321
+!   - 2026-12-22: Added the argument `ierr`, easifem/classes#672. Without
+!     it, a failure of `SUPERLU` now raises an error.
 !
 ! Examples
 !
@@ -515,17 +530,22 @@ END INTERFACE
 !   with a preconditioner that is built again
 ! - [test 6](|classes|LinSolver/examples/Solve_test_6.F90)
 !   with the iteration limit
+! - [test 7](|classes|LinSolver/examples/Solve_test_7.F90)
+!   with exact convergence of the GMRES type solvers in one iteration
 !
 ! See also: [[LinSolver_:Set]], [[LinSolver_:SetFactored]]
 
 INTERFACE
-  MODULE SUBROUTINE obj_Solve(obj, sol, rhs)
+  MODULE SUBROUTINE obj_Solve(obj, sol, rhs, ierr)
     CLASS(LinSolver_), INTENT(INOUT) :: obj
     !! The linear solver
     CLASS(AbstractNodeField_), TARGET, INTENT(INOUT) :: sol
     !! The solution `x`. On entry it holds the initial guess.
     CLASS(AbstractNodeField_), TARGET, INTENT(INOUT) :: rhs
     !! The right-hand side `b`
+    INTEGER(I4B), OPTIONAL, INTENT(OUT) :: ierr
+    !! The return code, 0 on success. If it is present, a failure raises
+    !! no error.
   END SUBROUTINE obj_Solve
 END INTERFACE
 

@@ -10,6 +10,7 @@
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
+USE ExceptionHandler_Class, ONLY: EXCEPTION_ERROR
 USE ExceptionHandler_Class, ONLY: e
 USE FEDOF_Class, ONLY: FEDOF_
 USE FEDomain_Class, ONLY: FEDomain_
@@ -30,7 +31,7 @@ TYPE(ScalarField_), TARGET :: sol, rhs
 TYPE(MatrixField_), TARGET :: amat
 TYPE(LinSolver_) :: solver
 REAL(DFP) :: x1(6), x2(6), ke(4, 4)
-INTEGER(I4B) :: ii, ierr
+INTEGER(I4B) :: ii, ierr, nerr
 
 CALL e%SetQuietMode(math%yes)
 CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
@@ -68,13 +69,21 @@ CALL solver%SetFactored(math%no)
 CALL OK(.NOT. solver%IsFactored(), "SetFactored: not factored")
 CALL CheckSolve(x1, "2 A, new factors")
 
-! Test 5: a singular matrix gives ierr > 0 and does not stop
+! Test 5: a singular matrix gives ierr > 0. It raises an error only if the
+! caller does not ask for ierr (easifem/classes#672).
 CALL amat%Set(VALUE=0.0_DFP)
 CALL solver%SetFactored(math%no)
-CALL solver%Solve(sol=sol, rhs=rhs)
-CALL solver%GetParam(ierr=ierr)
+nerr = e%GetCounter(EXCEPTION_ERROR)
+CALL solver%Solve(sol=sol, rhs=rhs, ierr=ierr)
 CALL OK(ierr .GT. 0, "singular matrix: ierr > 0")
+CALL OK(e%GetCounter(EXCEPTION_ERROR) .EQ. nerr, &
+        "singular matrix, ierr: no error")
 CALL OK(.NOT. solver%IsFactored(), "singular matrix: not factored")
+
+CALL e%SetStopOnError(math%no)
+CALL solver%Solve(sol=sol, rhs=rhs)
+CALL OK(e%GetCounter(EXCEPTION_ERROR) .GT. nerr, "singular matrix: error")
+CALL e%SetStopOnError(math%yes)
 
 ! Test 6: the solver works again with a regular matrix
 CALL SetMatrix()

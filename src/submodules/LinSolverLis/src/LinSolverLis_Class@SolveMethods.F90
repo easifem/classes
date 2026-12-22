@@ -16,14 +16,13 @@
 !
 
 SUBMODULE(LinSolverLis_Class) SolveMethods
+USE Display_Method, ONLY: ToString
 IMPLICIT NONE
 
 #include "lisf.h"
 
-#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: &
   modName = "LinSolverLis_Class@SolveMethods.F90"
-#endif
 
 CONTAINS
 
@@ -32,12 +31,14 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Solve
-#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_Solve()"
+#ifdef DEBUG_VER
 LOGICAL(LGT) :: isok
 #endif
 
-INTEGER(I4B) :: ierr
+INTEGER(I4B) :: info, iter, info0
+REAL(DFP) :: normRes
+CHARACTER(:), ALLOCATABLE :: msg
 CLASS(AbstractMatrixField_), POINTER :: amat
 
 #ifdef DEBUG_VER
@@ -52,8 +53,7 @@ CALL AssertError1(isok, myName, &
 #endif
 
 #ifdef DEBUG_VER
-CALL lis_vector_is_null(sol%lis_ptr, ierr)
-CALL CHKERR(ierr)
+CALL lis_vector_is_null(sol%lis_ptr, info)
 #endif
 
 #ifdef DEBUG_VER
@@ -63,7 +63,7 @@ CALL AssertError1(isok, myname, &
 #endif
 
 #ifdef DEBUG_VER
-isok = ierr .NE. LIS_TRUE
+isok = info .NE. LIS_TRUE
 CALL AssertError1(isok, myname, &
                   'AbstractNodeField_::sol not initiated')
 #endif
@@ -75,8 +75,8 @@ CALL AssertError1(isok, myname, &
 #endif
 
 #ifdef DEBUG_VER
-CALL lis_vector_is_null(rhs%lis_ptr, ierr)
-isok = ierr .NE. LIS_TRUE
+CALL lis_vector_is_null(rhs%lis_ptr, info)
+isok = info .NE. LIS_TRUE
 
 CALL AssertError1(isok, myname, &
                   'AbstractNodeField_::rhs not initiated')
@@ -90,11 +90,34 @@ CALL AssertError1(isok, myname, &
                   'LinSolverLis_::obj%amat is not ASSOCIATED')
 #endif
 
-CALL lis_solve(amat%lis_ptr, rhs%lis_ptr, sol%lis_ptr, obj%lis_solver, ierr)
+CALL lis_solve(amat%lis_ptr, rhs%lis_ptr, sol%lis_ptr, obj%lis_solver, info)
 
+! lis_solve returns 0 also when the method does not converge, the result of
+! the method is in the status
+IF (info .EQ. 0) THEN
+  CALL lis_solver_get_status(obj%lis_solver, info, info0)
+END IF
+
+CALL lis_solver_get_iter(obj%lis_solver, iter, info0)
+CALL lis_solver_get_residualnorm(obj%lis_solver, normRes, info0)
+CALL obj%SetParam(ierr=info, iter=iter, normRes=normRes)
+
+! a failure is an error, unless the caller asks for ierr
+IF (PRESENT(ierr)) ierr = info
+
+IF (info .NE. 0) THEN
+  msg = modName//'::'//myName//' - LIS solver failed, ierr = '// &
+        ToString(info)//', iter = '//ToString(iter)// &
+        ', normRes = '//ToString(normRes)
+
+  IF (.NOT. PRESENT(ierr)) THEN
+    CALL e%RaiseError(msg)
 #ifdef DEBUG_VER
-CALL CHKERR(ierr)
+  ELSE
+    CALL e%RaiseWarning(msg)
 #endif
+  END IF
+END IF
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
