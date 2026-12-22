@@ -125,12 +125,35 @@ END INTERFACE
 !
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-03-18
+! summary: Add a circle arc in the OpenCASCADE CAD representation
+!
+! Adds the circle arc from the point `startTag` to the point `endTag`,
+! with center at the point `centerTag`.
+!
+! Changes:
+!   - 2026-12-22: the C binding follows the gmsh 5.0 API and passes
+!     `centerTag` as the center. Before, gmsh read wrong arguments and
+!     crashed (#1932).
+!
+! Returns: the tag of the circle arc.
+!
+! Examples
+!
+! - [test 1](|classes|GmshAPI/examples/AddCircle_test_1.F90)
+!
+! See also: [[GmshModelOcc_:AddCircle]]
+
 INTERFACE
   MODULE FUNCTION obj_AddCircleArc(obj, startTag, centerTag, endTag, tag) &
     RESULT(ans)
     CLASS(GmshModelOcc_), INTENT(INOUT) :: obj
+    !! OpenCASCADE kernel of the model
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tag
+    !! tag of the arc; if absent, Gmsh selects a new tag
     INTEGER(I4B), INTENT(IN) :: startTag, centerTag, endTag
+    !! tags of the start point, the center point and the end point
     INTEGER(I4B) :: ans
   END FUNCTION obj_AddCircleArc
 END INTERFACE
@@ -139,13 +162,39 @@ END INTERFACE
 !
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-03-18
+! summary: Add a circle in the OpenCASCADE CAD representation
+!
+! Adds the circle with center (`x`, `y`, `z`) and radius `r` in the plane
+! normal to the z-axis. If `angle1` and `angle2` are given, it adds the
+! circle arc between the two angles (radians); the defaults are 0 and
+! 2 pi.
+!
+! Changes:
+!   - 2026-12-22: the C binding follows the gmsh 5.0 API; no `zAxis` and
+!     no `xAxis` are given. Before, gmsh read wrong arguments and crashed
+!     (#1932).
+!
+! Returns: the tag of the circle.
+!
+! Examples
+!
+! - [test 1](|classes|GmshAPI/examples/AddCircle_test_1.F90)
+!
+! See also: [[GmshModelOcc_:AddCircleArc]], [[GmshModelOcc_:AddDisk]]
+
 INTERFACE
   MODULE FUNCTION obj_AddCircle(obj, x, y, z, r, tag, angle1, angle2) &
     RESULT(ans)
     CLASS(GmshModelOcc_), INTENT(INOUT) :: obj
+    !! OpenCASCADE kernel of the model
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tag
+    !! tag of the circle; if absent, Gmsh selects a new tag
     REAL(DFP), INTENT(IN) :: x, y, z, r
+    !! center and radius
     REAL(DFP), OPTIONAL, INTENT(IN) :: angle1, angle2
+    !! start and end angles of the arc (radians); default 0 and 2 pi
     INTEGER(I4B) :: ans
   END FUNCTION obj_AddCircle
 END INTERFACE
@@ -168,12 +217,36 @@ END INTERFACE
 !
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-03-18
+! summary: Add an ellipse in the OpenCASCADE CAD representation
+!
+! Adds the ellipse arc with center (`x`, `y`, `z`), radius `r1` along the
+! x-axis and radius `r2` along the y-axis, between the angles `angle1`
+! and `angle2` (radians). OpenCASCADE needs `r1` >= `r2`.
+!
+! Changes:
+!   - 2026-12-22: the C binding follows the gmsh 5.0 API; no `zAxis` and
+!     no `xAxis` are given. Before, gmsh read wrong arguments and crashed
+!     (#1932).
+!
+! Returns: the tag of the ellipse.
+!
+! Examples
+!
+! - [test 1](|classes|GmshAPI/examples/AddCircle_test_1.F90)
+!
+! See also: [[GmshModelOcc_:AddCircle]]
+
 INTERFACE
   MODULE FUNCTION obj_AddEllipse(obj, x, y, z, r1, r2, tag, angle1, angle2) &
     RESULT(ans)
     CLASS(GmshModelOcc_), INTENT(INOUT) :: obj
+    !! OpenCASCADE kernel of the model
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tag
+    !! tag of the ellipse; if absent, Gmsh selects a new tag
     REAL(DFP), INTENT(IN) :: x, y, z, r1, r2, angle1, angle2
+    !! center, radii along x and y, start and end angles (radians)
     INTEGER(I4B) :: ans
   END FUNCTION obj_AddEllipse
 END INTERFACE
@@ -182,11 +255,32 @@ END INTERFACE
 !
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-03-18
+! summary: Add a spline in the OpenCASCADE CAD representation
+!
+! Adds the spline (C2 b-spline) curve through the points `pointTags`. If
+! the first and the last points are the same, the curve is periodic.
+!
+! Changes:
+!   - 2026-12-22: the C binding follows the gmsh 5.0 API; no tangents are
+!     given. Before, gmsh read wrong arguments and crashed (#1932).
+!
+! Returns: the tag of the spline.
+!
+! Examples
+!
+! - [test 1](|classes|GmshAPI/examples/AddCircle_test_1.F90)
+
+
 INTERFACE
   MODULE FUNCTION obj_AddSpline(obj, pointTags, tag) RESULT(ans)
     CLASS(GmshModelOcc_), INTENT(INOUT) :: obj
+    !! OpenCASCADE kernel of the model
     INTEGER(I4B), INTENT(IN) :: pointTags(:)
+    !! tags of the points the spline goes through
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tag
+    !! tag of the spline; if absent, Gmsh selects a new tag
     INTEGER(I4B) :: ans
   END FUNCTION obj_AddSpline
 END INTERFACE
@@ -267,11 +361,35 @@ END INTERFACE
 !
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-03-18
+! summary: Add a disk in the OpenCASCADE CAD representation
+!
+! Adds the disk with center (`xc`, `yc`, `zc`), radius `rx` along the
+! x-axis and radius `ry` along the y-axis, in the plane normal to the
+! z-axis. OpenCASCADE needs `rx` >= `ry`.
+!
+! Changes:
+!   - 2026-12-22: the C binding follows the gmsh 5.0 API; no `zAxis` and
+!     no `xAxis` are given. Before, gmsh read wrong arguments and crashed
+!     (#1932).
+!
+! Returns: the tag of the disk.
+!
+! Examples
+!
+! - [test 1](|classes|GmshAPI/examples/AddDisk_test_1.F90)
+!
+! See also: [[GmshModelOcc_:AddCircle]]
+
 INTERFACE
   MODULE FUNCTION obj_AddDisk(obj, xc, yc, zc, rx, ry, tag) RESULT(ans)
     CLASS(GmshModelOcc_), INTENT(INOUT) :: obj
+    !! OpenCASCADE kernel of the model
     REAL(DFP), INTENT(IN) :: xc, yc, zc, rx, ry
+    !! center, radius along the x-axis and radius along the y-axis
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tag
+    !! tag of the disk; if absent, Gmsh selects a new tag
     INTEGER(I4B) :: ans
   END FUNCTION obj_AddDisk
 END INTERFACE
@@ -293,12 +411,40 @@ END INTERFACE
 !
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-03-18
+! summary: Add a surface that fills a wire, in OpenCASCADE
+!
+! Adds the surface that fills the curve loop (wire) `wireTag`. If
+! `pointTags` is not empty, the surface goes through these points. The
+! routine uses the default options of Gmsh: degree 2, 15 points on the
+! curves, 2 iterations, not anisotropic, tolerances tol2d = 1e-5,
+! tol3d = 1e-4, tolAng = 0.01 and tolCurv = 0.1, maximal degree 8 and at
+! most 9 segments.
+!
+! Changes:
+!   - 2026-12-22: the C binding follows the gmsh 5.0 API and passes the
+!     default options. Before, gmsh read wrong arguments and crashed
+!     (#1932).
+!
+! Returns: the tag of the surface.
+!
+! Examples
+!
+! - [test 1](|classes|GmshAPI/examples/AddDisk_test_1.F90)
+!
+! See also: [[GmshModelOcc_:AddWire]]
+
 INTERFACE
   MODULE FUNCTION obj_AddSurfaceFilling(obj, wireTag, tag, pointTags) &
     RESULT(ans)
     CLASS(GmshModelOcc_), INTENT(INOUT) :: obj
+    !! OpenCASCADE kernel of the model
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tag
+    !! tag of the surface; if absent, Gmsh selects a new tag
     INTEGER(I4B), INTENT(IN) :: wireTag, pointTags(:)
+    !! tag of the wire, and tags of the points the surface goes through
+    !! (may be empty)
     INTEGER(I4B) :: ans
   END FUNCTION obj_AddSurfaceFilling
 END INTERFACE
@@ -475,13 +621,36 @@ END INTERFACE
 !
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-03-18
+! summary: Add a wedge in the OpenCASCADE CAD representation
+!
+! Adds the right angular wedge with the right-angle point (`x`, `y`,
+! `z`) and the extents `dx`, `dy` and `dz` along the x-, y- and z-axes.
+! `ltx` is the top extent along the x-axis (default 0).
+!
+! Changes:
+!   - 2026-12-22: the C binding follows the gmsh 5.0 API; no `zAxis` is
+!     given. Before, gmsh read wrong arguments and crashed (#1932).
+!
+! Returns: the tag of the wedge.
+!
+! Examples
+!
+! - [test 1](|classes|GmshAPI/examples/AddWedge_test_1.F90)
+
+
 INTERFACE
   MODULE FUNCTION obj_AddWedge(obj, x, y, z, dx, dy, dz, tag, ltx) &
     RESULT(ans)
     CLASS(GmshModelOcc_), INTENT(INOUT) :: obj
+    !! OpenCASCADE kernel of the model
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tag
+    !! tag of the wedge; if absent, Gmsh selects a new tag
     REAL(DFP), INTENT(IN) :: x, y, z, dx, dy, dz
+    !! right-angle point and extents along the x-, y- and z-axes
     REAL(DFP), OPTIONAL, INTENT(IN) :: ltx
+    !! top extent along the x-axis; default 0
     INTEGER(I4B) :: ans
   END FUNCTION obj_AddWedge
 END INTERFACE
@@ -490,13 +659,36 @@ END INTERFACE
 !
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-03-18
+! summary: Add a torus in the OpenCASCADE CAD representation
+!
+! Adds the torus with center (`x`, `y`, `z`) around the z-axis. `r1` is
+! the radius of the center circle and `r2` the radius of the section.
+! `angle` is the angular opening, from 0 to 2 pi (default 2 pi).
+!
+! Changes:
+!   - 2026-12-22: the C binding follows the gmsh 5.0 API; no `zAxis` is
+!     given. Before, gmsh read wrong arguments and crashed (#1932).
+!
+! Returns: the tag of the torus.
+!
+! Examples
+!
+! - [test 1](|classes|GmshAPI/examples/AddWedge_test_1.F90)
+
+
 INTERFACE
   MODULE FUNCTION obj_AddTorus(obj, x, y, z, r1, r2, tag, angle) &
     RESULT(ans)
     CLASS(GmshModelOcc_), INTENT(INOUT) :: obj
+    !! OpenCASCADE kernel of the model
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tag
+    !! tag of the torus; if absent, Gmsh selects a new tag
     REAL(DFP), INTENT(IN) :: x, y, z, r1, r2
+    !! center, radius of the center circle and radius of the section
     REAL(DFP), OPTIONAL, INTENT(IN) :: angle
+    !! angular opening (radians); default 2 pi
     INTEGER(I4B) :: ans
   END FUNCTION obj_AddTorus
 END INTERFACE
@@ -505,15 +697,45 @@ END INTERFACE
 !
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-03-18
+! summary: Add a volume or surfaces through wires, in OpenCASCADE
+!
+! Adds a volume (if `makeSolid` is 1, the default) or surfaces through
+! the wires `wireTags`. If `makeRuled` is 1, the surfaces on the boundary
+! are ruled surfaces (default 0). If `maxDegree` is positive, it is the
+! maximal degree of the surfaces (default -1). The new entities are
+! returned in `outDimTags`. The routine uses the Gmsh defaults for the
+! continuity and the parametrization, and no smoothing.
+!
+! Changes:
+!   - 2026-12-22: the C binding follows the gmsh 5.0 API. Before, gmsh
+!     read wrong arguments and crashed (#1932). The routine returns the
+!     error code of Gmsh; it returned an undefined value before.
+!
+! Returns: 0 on success, else the error code of Gmsh.
+!
+! Examples
+!
+! - [test 1](|classes|GmshAPI/examples/AddWedge_test_1.F90)
+!
+! See also: [[GmshModelOcc_:AddWire]]
+
 INTERFACE
   MODULE FUNCTION obj_AddThruSections( &
     obj, wireTags, outDimTags, tag, makeSolid, makeRuled, maxDegree) &
     RESULT(ans)
     CLASS(GmshModelOcc_), INTENT(INOUT) :: obj
+    !! OpenCASCADE kernel of the model
     INTEGER(I4B), INTENT(IN) :: wireTags(:)
+    !! tags of the wires
     INTEGER(I4B), ALLOCATABLE, INTENT(OUT) :: outDimTags(:)
+    !! new entities as pairs: dim1, tag1, dim2, tag2, ...
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: tag, makeSolid, makeRuled, &
                                           maxDegree
+    !! tag of the volume (if absent, Gmsh selects a new tag), make a
+    !! volume (1, default) or surfaces (0), ruled surfaces (1) or not
+    !! (0, default), maximal degree (default -1: no limit)
     INTEGER(I4B) :: ans
   END FUNCTION obj_AddThruSections
 END INTERFACE
