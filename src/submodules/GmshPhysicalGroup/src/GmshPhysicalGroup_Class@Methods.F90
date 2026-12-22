@@ -254,6 +254,8 @@ MODULE PROCEDURE obj_Display
 CHARACTER(*), PARAMETER :: myName = "obj_Display()"
 #endif
 
+LOGICAL(LGT) :: isok
+
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
@@ -263,7 +265,10 @@ CALL Display(msg, unitno=unitno)
 CALL Display(obj%indx, "indx: ", unitno=unitno)
 CALL obj%name%Display("name: ", unitno=unitno)
 CALL Display(obj%dim, "dim: ", unitno=unitno)
-CALL Display(obj%tags, "tags: ", unitno=unitno)
+
+isok = ALLOCATED(obj%tags)
+CALL Display(isok, "tags allocated: ", unitno=unitno)
+IF (isok) CALL Display(obj%tags, "tags: ", unitno=unitno)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
