@@ -22,13 +22,13 @@ timefedofName = "time"
 baseContinuity = "H1"
 baseInterpolation = "Lagrange"
 ipType = "Equidistance"
-baseType = "Monomial"
+basisType = "Monomial"
 
 [u.space]
 baseContinuity = "H1"
 baseInterpolation = "Lagrange"
 ipType = "Equidistance"
-baseType = "Monomial"
+basisType = "Monomial"
 order = 1
 scaleForQuadOrder = 2
 quadOptName = "quadOpt"
@@ -41,7 +41,7 @@ quadratureType = "GaussLegendre"
 baseContinuity = "H1"
 baseInterpolation = "Lagrange"
 ipType = "Equidistance"
-baseType = "Monomial"
+basisType = "Monomial"
 order = 1
 scaleForQuadOrder = 2
 quadOptName = "quadOpt"

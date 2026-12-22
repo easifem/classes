@@ -22,13 +22,13 @@ geofedofName = "geofedof"
 baseContinuity = "H1"
 baseInterpolation = "Lagrange"
 ipType = "Equidistance"
-baseType = "Monomial"
+basisType = "Monomial"
 
 [u.space]
 baseContinuity = "H1"
 baseInterpolation = "Lagrange"
 ipType = "Equidistance"
-baseType = "Monomial"
+basisType = "Monomial"
 order = 1
 scaleForQuadOrder = 2
 quadOptName = "quadOpt"
@@ -50,13 +50,13 @@ geofedofName = "geofedof"
 baseContinuity = "H1"
 baseInterpolation = "Lagrange"
 ipType = "Equidistance"
-baseType = "Monomial"
+basisType = "Monomial"
 
 [v.space]
 baseContinuity = "H1"
 baseInterpolation = "Lagrange"
 ipType = "Equidistance"
-baseType = "Monomial"
+basisType = "Monomial"
 order = 1
 scaleForQuadOrder = 2
 quadOptName = "quadOpt"
@@ -78,13 +78,13 @@ geofedofName = "geofedof"
 baseContinuity = "H1"
 baseInterpolation = "Lagrange"
 ipType = "Equidistance"
-baseType = "Monomial"
+basisType = "Monomial"
 
 [w.space]
 baseContinuity = "H1"
 baseInterpolation = "Lagrange"
 ipType = "Equidistance"
-baseType = "Monomial"
+basisType = "Monomial"
 order = 2
 scaleForQuadOrder = 2
 quadOptName = "quadOpt"
