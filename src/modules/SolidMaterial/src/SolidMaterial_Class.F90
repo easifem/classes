@@ -694,6 +694,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|SolidMaterial/examples/Export_test_1.F90)
+! - [test 2](|classes|SolidMaterial/examples/Export_test_2.F90)
 !
 ! See also: [[SolidMaterial_:Export]]
 
@@ -722,17 +723,17 @@ END INTERFACE
 ! `group/stressStrainModel/StringR0/className` and calls its `Export`
 ! with `group/stressStrainModel`.
 !
-! @note
-! Only the linear elastic models have an `Export` now. The plastic models
-! raise an error in debug builds.
-! @endnote
+! The linear elastic models and the four elastoplastic models have an
+! `Export`.
 !
 ! Changes:
 !   - 2026-12-21: Writes the class name of the model, easifem/classes#1293
+!   - 2026-12-22: The elastoplastic models have an `Export`
 !
 ! Examples
 !
 ! - [test 1](|classes|SolidMaterial/examples/Export_test_1.F90)
+! - [test 2](|classes|SolidMaterial/examples/Export_test_2.F90)
 !
 ! See also: [[SolidMaterial_:Import]]
 

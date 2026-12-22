@@ -21,6 +21,7 @@
 SUBMODULE(AdditiveDruckerPragerModel_Class) SetMethods
 USE BaseType, ONLY: math => TypeMathOpt
 USE ExceptionHandler_Class, ONLY: e
+USE HDF5FileUtility, ONLY: HDF5ReadScalar
 USE String_Class, ONLY: String
 USE StringUtility, ONLY: UpperCase
 USE TomlUtility, ONLY: GetValue
@@ -150,6 +151,51 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_ImportPlasticOptionFromToml
+
+!----------------------------------------------------------------------------
+!                                                         ExportPlasticOption
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_ExportPlasticOption
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_ExportPlasticOption()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+CALL hdf5%WRITE(dsetname=group//"/IntR0/matchType", vals=obj%matchType)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_ExportPlasticOption
+
+!----------------------------------------------------------------------------
+!                                                         ImportPlasticOption
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_ImportPlasticOption
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_ImportPlasticOption()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+CALL HDF5ReadScalar(hdf5=hdf5, VALUE=obj%matchType, group=group//"/IntR0", &
+                    fieldname="matchType", check=math%yes)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_ImportPlasticOption
 
 !----------------------------------------------------------------------------
 !                                                         MatchType_ToInteger

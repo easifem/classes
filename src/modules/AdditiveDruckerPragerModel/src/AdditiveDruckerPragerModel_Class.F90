@@ -108,6 +108,7 @@ USE AbstractInfinitesimalStrainModel_Class, ONLY: MaterialPointContext_
 USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: I4B
 USE GlobalData, ONLY: LGT
+USE HDF5File_Class, ONLY: HDF5File_
 USE tomlf, ONLY: toml_table
 
 IMPLICIT NONE
@@ -165,6 +166,12 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: ImportPlasticOptionFromToml => &
     obj_ImportPlasticOptionFromToml
   !! Import the option `mohrCoulombMatch`
+  PROCEDURE, PUBLIC, PASS(obj) :: ExportPlasticOption => &
+    obj_ExportPlasticOption
+  !! Write the option `mohrCoulombMatch`
+  PROCEDURE, PUBLIC, PASS(obj) :: ImportPlasticOption => &
+    obj_ImportPlasticOption
+  !! Read the option `mohrCoulombMatch`
 
   ! @GetMethods
   PROCEDURE, PUBLIC, PASS(obj) :: IsPlasticInputRequired => &
@@ -290,6 +297,63 @@ INTERFACE
     TYPE(toml_table), INTENT(INOUT) :: table
     !! table of the model
   END SUBROUTINE obj_ImportPlasticOptionFromToml
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                              ExportPlasticOption@SetMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-22
+! summary: Write the option `mohrCoulombMatch` to an HDF5 file
+!
+! Writes `matchType` (the `DP_MATCH_` code of `mohrCoulombMatch`)
+! to `group/IntR0/matchType`.
+! [[AbstractAdditiveElastoPlasticModel_:Export]] calls this method.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractAdditiveElastoPlasticModel/examples/Export_test_1.F90)
+!
+! See also: [[AdditiveDruckerPragerModel_:ImportPlasticOption]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_ExportPlasticOption(obj, hdf5, group)
+    CLASS(AdditiveDruckerPragerModel_), INTENT(IN) :: obj
+    !! model
+    TYPE(HDF5File_), INTENT(INOUT) :: hdf5
+    !! open HDF5 file with write access
+    CHARACTER(*), INTENT(IN) :: group
+    !! path of the group of the model in the file
+  END SUBROUTINE obj_ExportPlasticOption
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                              ImportPlasticOption@SetMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-22
+! summary: Read the option `mohrCoulombMatch` from an HDF5 file
+!
+! Reads `group/IntR0/matchType`. It must exist.
+! [[AbstractAdditiveElastoPlasticModel_:Import]] calls this method.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractAdditiveElastoPlasticModel/examples/Export_test_1.F90)
+!
+! See also: [[AdditiveDruckerPragerModel_:ExportPlasticOption]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_ImportPlasticOption(obj, hdf5, group)
+    CLASS(AdditiveDruckerPragerModel_), INTENT(INOUT) :: obj
+    !! model
+    TYPE(HDF5File_), INTENT(INOUT) :: hdf5
+    !! open HDF5 file with read access
+    CHARACTER(*), INTENT(IN) :: group
+    !! path of the group of the model in the file
+  END SUBROUTINE obj_ImportPlasticOption
 END INTERFACE
 
 !----------------------------------------------------------------------------
