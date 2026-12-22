@@ -556,8 +556,13 @@ TYPE(BasisOpt_), PARAMETER :: TypeBasisOpt = BasisOpt_( &
 ! them yet.
 ! @endnote
 !
+! Debug builds check that `baseInterpolation` has 4 letters or more
+! and `baseContinuity` 2 letters or more.
+!
 ! Changes:
 !   - 2026-12-21: Store `dofType` and `transformType`
+!   - 2026-12-22: Debug check of the length of `baseInterpolation` and
+!     `baseContinuity`
 !
 ! Examples
 !
@@ -839,7 +844,7 @@ END INTERFACE
 ! It passes the quadrature arguments to `quadOpt%SetParam`. It also
 ! passes `nsd`, `xidim`, `topoType`, `refelemCoord` and `refElemDomain`.
 !
-! This routine only stores values. It does not check them.
+! This routine only stores values.
 ! It does not derive the topology, the reference coordinates, the
 ! activity flags, the DOF count or the shape workspaces.
 ! Pass values that agree with each other.
@@ -855,8 +860,13 @@ END INTERFACE
 ! `faceOrder` needs three rows. Its columns go into the first columns of
 ! `obj%faceOrder`. Set the number of active columns with `tFaceOrder`.
 !
+! Debug builds check that `baseInterpolation` has 4 letters or more
+! and `baseContinuity` 2 letters or more.
+!
 ! Changes:
 !   - 2026-12-16: Fixed the number of columns copied from `faceOrder`
+!   - 2026-12-22: Debug check of the length of `baseInterpolation` and
+!     `baseContinuity`
 !
 ! Examples
 !

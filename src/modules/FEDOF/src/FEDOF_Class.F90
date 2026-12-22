@@ -552,12 +552,17 @@ END INTERFACE
 ! conformity.
 ! @endnote
 !
+! Debug builds check that `baseInterpolation` has 4 letters or more
+! and `baseContinuity` 2 letters or more.
+!
 ! Changes:
 !   - 2026-10-30: Verify minimum-order hierarchical H1 traces in 2D.
 !   - 2026-10-30: Support cell-owned DG numbering and local evaluation.
 !   - 2026-11-02: optional argument `isBrokenSpace` replaces the DG
 !     `baseContinuity`
 !   - 2026-11-07: Order the dummy arguments `alpha`, `beta`, `lambda`.
+!   - 2026-12-22: Debug check of the length of `baseInterpolation` and
+!     `baseContinuity`
 !
 ! Formula:
 !   For neighboring cells K and L sharing edge e:

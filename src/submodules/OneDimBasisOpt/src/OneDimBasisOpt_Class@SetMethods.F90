@@ -54,6 +54,21 @@ END IF
 
 IF (PRESENT(feType)) obj%feType = feType
 IF (PRESENT(ipType)) obj%ipType = ipType
+#ifdef DEBUG_VER
+IF (PRESENT(baseInterpolation)) THEN
+  isok = LEN(baseInterpolation) .GE. 4
+  CALL AssertError1(isok, myName, &
+                    "baseInterpolation should have 4 letters or more, "// &
+                    "but it is "//baseInterpolation)
+END IF
+IF (PRESENT(baseContinuity)) THEN
+  isok = LEN(baseContinuity) .GE. 2
+  CALL AssertError1(isok, myName, &
+                    "baseContinuity should have 2 letters or more, "// &
+                    "but it is "//baseContinuity)
+END IF
+#endif
+
 IF (PRESENT(baseContinuity)) obj%baseContinuity = &
   UpperCase(baseContinuity(1:2))
 IF (PRESENT(baseInterpolation)) obj%baseInterpolation = &
