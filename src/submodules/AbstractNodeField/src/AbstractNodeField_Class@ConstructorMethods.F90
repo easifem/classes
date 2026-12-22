@@ -615,24 +615,47 @@ IF (isok) THEN
 END IF
 
 isok = ALLOCATED(obj%nodalValue)
-IF (isok) DEALLOCATE (obj%nodalValue)
+IF (isok) THEN
+  DEALLOCATE (obj%nodalValue)
+END IF
 
 isok = ALLOCATED(obj%nodeNum)
-IF (isok) DEALLOCATE (obj%nodeNum)
+IF (isok) THEN
+  DEALLOCATE (obj%nodeNum)
+END IF
 
 CALL DOF_Deallocate(obj%dof)
 
 obj%dof_tPhysicalVars = 0
 obj%dof_storageFMT = MYSTORAGEFORMAT
-IF (ALLOCATED(obj%dof_spaceCompo)) DEALLOCATE (obj%dof_spaceCompo)
-IF (ALLOCATED(obj%dof_timeCompo)) DEALLOCATE (obj%dof_timeCompo)
-IF (ALLOCATED(obj%dof_tNodes)) DEALLOCATE (obj%dof_tNodes)
-IF (ALLOCATED(obj%dof_names_char)) DEALLOCATE (obj%dof_names_char)
+IF (ALLOCATED(obj%dof_spaceCompo)) THEN
+  DEALLOCATE (obj%dof_spaceCompo)
+END IF
+
+IF (ALLOCATED(obj%dof_timeCompo)) THEN
+  DEALLOCATE (obj%dof_timeCompo)
+END IF
+
+IF (ALLOCATED(obj%dof_tNodes)) THEN
+  DEALLOCATE (obj%dof_tNodes)
+END IF
+
+IF (ALLOCATED(obj%dof_names_char)) THEN
+  DEALLOCATE (obj%dof_names_char)
+END IF
+
 obj%tSize = 0
 CALL RealVector_Deallocate(obj%realVec)
-IF (ALLOCATED(obj%tempVec)) DEALLOCATE (obj%tempVec)
+
+IF (ALLOCATED(obj%tempVec)) THEN
+  DEALLOCATE (obj%tempVec)
+END IF
+
 obj%isTempVecInUse = .FALSE.
-IF (ALLOCATED(obj%intTempVec)) DEALLOCATE (obj%intTempVec)
+IF (ALLOCATED(obj%intTempVec)) THEN
+  DEALLOCATE (obj%intTempVec)
+END IF
+
 obj%isIntTempVecInUse = .FALSE.
 
 #ifdef DEBUG_VER
