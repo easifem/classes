@@ -194,7 +194,9 @@ of where to find things.
 - **LIS** — iterative solvers and the `*Lis` field and solver classes.
   When LIS is off, stub `NO_*_Class.F90` implementations are compiled
   instead.
-- **Gmsh SDK** — mesh generation through the `GmshAPI` bindings.
+- **Gmsh SDK** — mesh generation through the `GmshAPI` bindings. The
+  bindings follow the C API of gmsh 5; configure stops with another major
+  version of gmsh.
 - **ParaView Catalyst** — in situ visualization; enable with
   `-D USE_CATALYST=ON`.
 - **PLPlot** — plotting through the `PLPlot` and `EasyPlplot` modules.

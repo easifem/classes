@@ -35,7 +35,7 @@ dependency direction, where to look, gotchas).
 
 ## Dependencies
 
-easifemBase, HDF5; optional GMSH SDK (`USE_GMSH_SDK`), LIS (`USE_LIS`).
+easifemBase, HDF5; optional GMSH SDK 5 (`USE_GMSH_SDK`), LIS (`USE_LIS`).
 Without `USE_LIS` the `*Lis` classes are built from their
 `NO_<Name>_Class.F90` stubs.
 
