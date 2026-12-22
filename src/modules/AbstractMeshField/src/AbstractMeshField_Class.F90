@@ -205,6 +205,9 @@ CONTAINS
   !! Getting the value
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: Get_ => obj_Get_
   !! Getting the value in FEVariable without allocation
+  PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: InitiateFEVariable => &
+    obj_InitiateFEVariable
+  !! Initiate an FEVariable for Get_
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetElementValue_ => &
     obj_GetElementValue_
   !! Copy the values of an element into a rank-2 array
@@ -853,6 +856,7 @@ END INTERFACE
 !
 ! This method works like [[obj_Get]], but it never allocates memory.
 ! The caller must initiate `fevar` first, with enough capacity.
+! [[obj_InitiateFEVariable]] does this.
 !
 ! The method copies the data of the element into `fevar%val`.
 ! It sets `fevar%len`, `fevar%s` and `fevar%varType`.
@@ -873,7 +877,7 @@ END INTERFACE
 !
 ! - [test 1](|classes|AbstractMeshField/examples/Get__test_1.F90)
 !
-! See also: [[obj_Get]]
+! See also: [[obj_Get]], [[obj_InitiateFEVariable]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Get_(obj, globalElement, fevar, islocal)
@@ -886,6 +890,41 @@ INTERFACE
     TYPE(FEVariable_), INTENT(INOUT) :: fevar
     !! initiated `FEVariable_` that receives the data of the element
   END SUBROUTINE obj_Get_
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                             InitiateFEVariable@GetMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-21
+! summary: Initiate an FEVariable_ that can hold any element of the field
+!
+! [[obj_Get_]] never allocates memory, so the caller must give it a
+! `fevar` with the right type and enough space. This method prepares
+! such a `fevar`. Call it once before the loop over the elements.
+!
+! The method sets `fevar` as follows.
+!
+! 1. `fevar%rank`, `fevar%varType` and `fevar%defineOn` come from `obj`.
+! 2. The capacity of `fevar` is enough for the largest element.
+! 3. All values are zero.
+!
+! If `fevar` already has enough space, the method keeps it.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMeshField/examples/InitiateFEVariable_test_1.F90)
+!
+! See also: [[obj_Get_]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_InitiateFEVariable(obj, fevar)
+    CLASS(AbstractMeshField_), INTENT(IN) :: obj
+    !! initiated mesh field
+    TYPE(FEVariable_), INTENT(INOUT) :: fevar
+    !! variable to pass to `Get_`
+  END SUBROUTINE obj_InitiateFEVariable
 END INTERFACE
 
 !----------------------------------------------------------------------------
