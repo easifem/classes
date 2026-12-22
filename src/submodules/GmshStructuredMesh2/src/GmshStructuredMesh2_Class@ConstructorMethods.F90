@@ -184,6 +184,12 @@ IF (isok) DEALLOCATE (obj%curveLoops)
 
 obj%tSurfaces = 0
 
+isok = ALLOCATED(obj%pointTags)
+IF (isok) DEALLOCATE (obj%pointTags)
+
+isok = ALLOCATED(obj%curveTags)
+IF (isok) DEALLOCATE (obj%curveTags)
+
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')

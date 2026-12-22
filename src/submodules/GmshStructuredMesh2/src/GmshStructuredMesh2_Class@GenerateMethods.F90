@@ -16,6 +16,8 @@
 !
 
 SUBMODULE(GmshStructuredMesh2_Class) GenerateMethods
+USE ReallocateUtility, ONLY: Reallocate
+
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -103,7 +105,7 @@ MODULE PROCEDURE obj_GeneratePoints
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_GeneratePoints()"
 #endif
-INTEGER(I4B) :: ipoint, ierr, tsize
+INTEGER(I4B) :: ipoint, tsize
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -111,13 +113,14 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 tsize = SIZE(obj%allPoints, 2)
+CALL Reallocate(obj%pointTags, tsize)
 
 DO ipoint = 1, tsize
-  ierr = gmsh%model%geo%addPoint( &
-         x=obj%allPoints(1, ipoint), &
-         y=obj%allPoints(2, ipoint), &
-         z=obj%allPoints(3, ipoint), &
-         meshSize=math%one)
+  obj%pointTags(ipoint) = gmsh%model%geo%AddPoint( &
+                          x=obj%allPoints(1, ipoint), &
+                          y=obj%allPoints(2, ipoint), &
+                          z=obj%allPoints(3, ipoint), &
+                          meshSize=math%one)
 END DO
 
 #ifdef DEBUG_VER
@@ -135,18 +138,31 @@ MODULE PROCEDURE obj_GenerateCurves
 CHARACTER(*), PARAMETER :: myName = "obj_GenerateCurves()"
 #endif
 INTEGER(I4B) :: iedge, ierr
+#ifdef DEBUG_VER
+LOGICAL(LGT) :: isok
+#endif
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+#ifdef DEBUG_VER
+isok = ALLOCATED(obj%pointTags)
+CALL AssertError1(isok, myName, &
+                  "point tags not set; call GeneratePoints first.")
+#endif
+
+CALL Reallocate(obj%curveTags, obj%tEdges)
+
 DO iedge = 1, obj%tEdges
 
-  ierr = gmsh%model%geo%AddLine(obj%edges(1, iedge), obj%edges(2, iedge))
+  obj%curveTags(iedge) = gmsh%model%geo%AddLine( &
+                         startTag=obj%pointTags(obj%edges(1, iedge)), &
+                         endTag=obj%pointTags(obj%edges(2, iedge)))
 
   ierr = gmsh%model%geo%mesh%SetTransfiniteCurve( &
-         tag=iedge, &
+         tag=obj%curveTags(iedge), &
          nPoints=obj%edge_tfp(iedge), &
          meshType=obj%edge_meshType(iedge)%chars(), &
          coef=obj%edge_coeff(iedge))
@@ -167,29 +183,41 @@ MODULE PROCEDURE obj_GenerateSurfaces
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_GenerateSurfaces()"
 #endif
-INTEGER(I4B) :: isurf, ierr
+INTEGER(I4B) :: isurf, ierr, loopTag, surfaceTag
+INTEGER(I4B) :: loopCurves(SIZE(obj%curveLoops, 1))
+#ifdef DEBUG_VER
+LOGICAL(LGT) :: isok
+#endif
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-DO isurf = 1, obj%tSurfaces
-  ierr = gmsh%model%geo%AddCurveLoop( &
-         curveTags=obj%curveLoops(:, isurf), &
-         reorient=math%yes)
-END DO
+#ifdef DEBUG_VER
+isok = ALLOCATED(obj%curveTags)
+CALL AssertError1(isok, myName, &
+                  "curve tags not set; call GenerateCurves first.")
+#endif
 
 DO isurf = 1, obj%tSurfaces
-  ierr = gmsh%model%geo%AddPlaneSurface(wireTags=[isurf])
-  ierr = gmsh%model%geo%mesh%SetTransfiniteSurface(tag=isurf)
-END DO
 
-IF (obj%recombineAll) THEN
-  DO isurf = 1, obj%tSurfaces
-    ierr = gmsh%model%geo%mesh%SetRecombine(dim=math%two_i, tag=isurf)
-  END DO
-END IF
+  ! Gmsh tags of the edges of the cell, with the sign of the edge
+  loopCurves = SIGN(obj%curveTags(ABS(obj%curveLoops(:, isurf))), &
+                    obj%curveLoops(:, isurf))
+
+  loopTag = gmsh%model%geo%AddCurveLoop( &
+            curveTags=loopCurves, reorient=math%yes)
+
+  surfaceTag = gmsh%model%geo%AddPlaneSurface(wireTags=[loopTag])
+  ierr = gmsh%model%geo%mesh%SetTransfiniteSurface(tag=surfaceTag)
+
+  IF (obj%recombineAll) THEN
+    ierr = gmsh%model%geo%mesh%SetRecombine( &
+           dim=math%two_i, tag=surfaceTag)
+  END IF
+
+END DO
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
