@@ -25,6 +25,7 @@ USE ISO_C_BINDING, ONLY: C_LOC
 USE ISO_C_BINDING, ONLY: C_PTR
 
 USE GmshUtility, ONLY: optval_c_double
+USE GmshUtility, ONLY: GmshFree
 USE GmshUtility, ONLY: istring_
 USE GmshUtility, ONLY: optval_c_int
 
@@ -165,8 +166,10 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 name_ = TRIM(name)//C_NULL_CHAR
+! Gmsh allocates the string; copy it, then free it
 CALL GmshOptionGetString(name=C_LOC(name_), VALUE=value_, ierr=ans)
 CALL C2Fortran(C_String=value_, F_String=VALUE)
+CALL GmshFree(value_)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

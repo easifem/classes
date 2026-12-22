@@ -181,10 +181,30 @@ END INTERFACE
 !
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-09-27
+! summary: Get the name of the current model
+!
+! GetCurrent copies the name of the current model into `name`. It
+! frees the string that Gmsh returns. A name longer than `name` is cut.
+!
+! Changes:
+!   - 2026-12-22: frees the string that Gmsh returns, after the copy.
+!     Before, every call leaked it (#1556).
+!
+! Returns:
+!   ans : INTEGER(I4B) - error code of Gmsh, 0 if no error
+!
+! Examples
+!
+! - [test 1](|classes|GmshAPI/examples/GetPhysicalName_test_1.F90)
+
 INTERFACE
   MODULE FUNCTION obj_GetCurrent(name) RESULT(ans)
     CHARACTER(*), INTENT(OUT) :: name
+    !! Name of the current model
     INTEGER(I4B) :: ans
+    !! Error code of Gmsh, 0 if no error
   END FUNCTION obj_GetCurrent
 END INTERFACE
 
@@ -203,10 +223,31 @@ END INTERFACE
 !
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-09-27
+! summary: Get the file name of the current model
+!
+! GetFileName copies the file name of the current model into
+! `fileName`. It frees the string that Gmsh returns. A name longer than
+! `fileName` is cut.
+!
+! Changes:
+!   - 2026-12-22: frees the string that Gmsh returns, after the copy.
+!     Before, every call leaked it (#1556).
+!
+! Returns:
+!   ans : INTEGER(I4B) - error code of Gmsh, 0 if no error
+!
+! Examples
+!
+! - [test 1](|classes|GmshAPI/examples/GetPhysicalName_test_1.F90)
+
 INTERFACE
   MODULE FUNCTION obj_GetFileName(fileName) RESULT(ans)
     CHARACTER(*), INTENT(OUT) :: fileName
+    !! File name of the current model
     INTEGER(I4B) :: ans
+    !! Error code of Gmsh, 0 if no error
   END FUNCTION obj_GetFileName
 END INTERFACE
 
@@ -404,13 +445,34 @@ END INTERFACE
 !
 !----------------------------------------------------------------------------
 
-!! Get the name of the physical group of dimension `dim' and tag `tag'.
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-09-27
+! summary: Get the name of a physical group
+!
+! GetPhysicalName copies the name of the physical group of dimension
+! `dim` and tag `tag` into `name`. It frees the string that Gmsh
+! returns. A group without name gives an empty `name`. A name longer
+! than `name` is cut.
+!
+! Changes:
+!   - 2026-12-22: frees the string that Gmsh returns, after the copy.
+!     Before, every call leaked it (#1556).
+!
+! Returns:
+!   ans : INTEGER(I4B) - error code of Gmsh, 0 if no error
+!
+! Examples
+!
+! - [test 1](|classes|GmshAPI/examples/GetPhysicalName_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION obj_GetPhysicalName(dim, tag, name) RESULT(ans)
     INTEGER(I4B), INTENT(IN) :: dim, tag
+    !! Dimension and tag of the physical group
     CHARACTER(*), INTENT(OUT) :: name
+    !! Name of the physical group, empty if it has none
     INTEGER(I4B) :: ans
+    !! Error code of Gmsh, 0 if no error
   END FUNCTION obj_GetPhysicalName
 END INTERFACE
 

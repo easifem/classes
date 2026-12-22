@@ -148,30 +148,45 @@ END INTERFACE
 !                                                                  SetString
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 23 Sept 2021
-! summary: Set string
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-09-23
+! summary: Set the value of a string parameter in ONELAB
 !
-!# SetString
+! SetString sets the value of the string parameter `name` in the ONELAB
+! database to the single string `VALUE`. It creates the parameter if it
+! does not exist, and replaces its value if it exists. Trailing blanks
+! of `VALUE` are removed.
 !
-! Set the value of the string parameter `name` in the ONELAB database. Create
-! the parameter if it does not exist; update the value if the parameter
-! exists.
-!
-!### CInterface
+! The C function is
 !
 !```c
-! GMSH_API void gmshOnelabSetString(const char *name,
-!                                   char **value, size_t value_n,
-!                                   int *ierr);
+! GMSH_API void gmshOnelabSetString(const char * name,
+!                                   const char * const * value,
+!                                   const size_t value_n, int * ierr);
 !```
+!
+! Changes:
+!   - 2026-12-22: passes one string to Gmsh. Before, it passed the
+!     number of characters as the number of strings, so Gmsh read past
+!     the array (#1556).
+!
+! Returns:
+!   ans : INTEGER(I4B) - error code of Gmsh, 0 if no error
+!
+! Examples
+!
+! - [test 1](|classes|GmshAPI/examples/GetString_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION obj_SetString(obj, name, VALUE) RESULT(ans)
     CLASS(GmshOnelab_), INTENT(INOUT) :: obj
+    !! ONELAB object
     CHARACTER(*), INTENT(IN) :: name
+    !! Name of the parameter
     CHARACTER(*), INTENT(IN) :: VALUE
+    !! Value of the parameter
     INTEGER(I4B) :: ans
+    !! Error code of Gmsh, 0 if no error
   END FUNCTION obj_SetString
 END INTERFACE
 
@@ -179,30 +194,47 @@ END INTERFACE
 !                                                                 GetString
 !----------------------------------------------------------------------------
 
-!> authors: Vikas Sharma, Ph. D.
-! date: 23 Sept 2021
-! summary: Get the value of the string parameter `name`
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-09-23
+! summary: Get the value of a string parameter from ONELAB
 !
-!# GetString
+! GetString gets the value of the string parameter `name` from the
+! ONELAB database. Gmsh returns an array of strings; `VALUE` is the
+! first one, without trailing blanks. If the parameter does not exist,
+! `VALUE` is empty. GetString frees the strings that Gmsh returns.
 !
-!  Get the value of the string parameter `name` from the ONELAB database.
-!  Return an empty vector if the parameter does not exist.
-!
-!### CInterface
+! The C function is
 !
 !```c
-! GMSH_API void gmshOnelabGetString(const char *name,
-!                                   char ***value, size_t *value_n,
-!                                   int *ierr);
+! GMSH_API void gmshOnelabGetString(const char * name,
+!                                   char *** value, size_t * value_n,
+!                                   int * ierr);
 !```
+!
+! Changes:
+!   - 2026-12-22: returns the first string of the array. Before, it
+!     read the address of the array as a string. Frees the strings
+!     after the copy (#1556).
+!
+! Returns:
+!   ans : INTEGER(I4B) - error code of Gmsh, 0 if no error
+!
+! Examples
+!
+! - [test 1](|classes|GmshAPI/examples/GetString_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION obj_GetString(obj, name, VALUE, value_n) RESULT(ans)
     CLASS(GmshOnelab_), INTENT(IN) :: obj
+    !! ONELAB object
     CHARACTER(*), INTENT(IN) :: name
+    !! Name of the parameter
     CHARACTER(:), ALLOCATABLE, INTENT(INOUT) :: VALUE
+    !! First string of the value, empty if the parameter does not exist
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: value_n
+    !! Not used
     INTEGER(I4B) :: ans
+    !! Error code of Gmsh, 0 if no error
   END FUNCTION obj_GetString
 END INTERFACE
 

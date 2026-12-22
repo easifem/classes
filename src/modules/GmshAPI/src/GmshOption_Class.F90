@@ -111,11 +111,33 @@ END INTERFACE
 !
 !----------------------------------------------------------------------------
 
+!> author: Vikas Sharma, Ph. D.
+! date: 2021-09-27
+! summary: Get the value of a string option
+!
+! GetString copies the value of the string option `name`, for example
+! `General.DefaultFileName`, into `VALUE`. It frees the string that
+! Gmsh returns. A value longer than `VALUE` is cut.
+!
+! Changes:
+!   - 2026-12-22: frees the string that Gmsh returns, after the copy.
+!     Before, every call leaked it (#1556).
+!
+! Returns:
+!   ans : INTEGER(I4B) - error code of Gmsh, 0 if no error
+!
+! Examples
+!
+! - [test 1](|classes|GmshAPI/examples/GetString_test_1.F90)
+
 INTERFACE
   MODULE FUNCTION obj_GetString(name, VALUE) RESULT(ans)
     CHARACTER(*), INTENT(IN) :: name
+    !! Name of the option
     CHARACTER(*), INTENT(OUT) :: VALUE
+    !! Value of the option
     INTEGER(I4B) :: ans
+    !! Error code of Gmsh, 0 if no error
   END FUNCTION obj_GetString
 END INTERFACE
 
