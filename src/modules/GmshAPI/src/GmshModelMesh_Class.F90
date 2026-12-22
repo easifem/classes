@@ -107,15 +107,28 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-03-18
-! summary:         Partition
+! summary: Partition the mesh of the current model
 !
-!# Partition
+! Partitions the mesh of the current model into `numPart` partitions.
+! Gmsh chooses the partition of each element.
 !
-! Partition of mesh.
+! Changes:
+!   - 2026-12-22: the C binding follows the gmsh 5.0 API and passes no
+!     element tags and no partitions. Before, gmsh read wrong arguments
+!     and crashed (#1933).
+!
+! Returns: 0 on success, else the error code of Gmsh.
+!
+! Examples
+!
+! - [test 1](|classes|GmshAPI/examples/Partition_test_1.F90)
+
 INTERFACE
   MODULE FUNCTION obj_Partition(obj, numPart) RESULT(ans)
     CLASS(GmshModelMesh_), INTENT(INOUT) :: obj
+    !! mesh of the model
     INTEGER(I4B), INTENT(IN) :: numPart
+    !! number of partitions
     INTEGER(I4B) :: ans
   END FUNCTION obj_Partition
 END INTERFACE
@@ -145,20 +158,36 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-03-18
-! summary: Optimize
+! summary: Optimize the mesh of the current model
 !
-!# Optimize
+! Optimizes the mesh with the Gmsh method `method`: empty for the default
+! tetrahedral optimizer, "Netgen", "HighOrder", "HighOrderElastic",
+! "HighOrderFastCurving", "Laplace2D", "Relocate2D", "Relocate3D",
+! "OptimizeQuads", "UntangleMeshGeometry" or "HXT". The routine passes
+! the Gmsh default quality 0, which only the HXT optimizer uses.
 !
-! Optimize the mesh.
+! Changes:
+!   - 2026-12-22: the C binding follows the gmsh 5.0 API and passes
+!     `quality = 0`. Before, gmsh read a wrong `quality` (#1933).
 !
+! Returns: 0 on success, else the error code of Gmsh.
+!
+! Examples
+!
+! - [test 1](|classes|GmshAPI/examples/Optimize_test_1.F90)
 
 INTERFACE
   MODULE FUNCTION obj_Optimize(obj, method, force, niter, dimTags) &
     RESULT(ans)
     CLASS(GmshModelMesh_), INTENT(INOUT) :: obj
+    !! mesh of the model
     CHARACTER(*), INTENT(IN) :: method
+    !! name of the optimizer; empty for the default
     INTEGER(I4B), INTENT(IN) :: force, niter
+    !! 1 to optimize discrete entities too, and number of iterations
     INTEGER(I4B), INTENT(IN) :: dimTags(:)
+    !! entities to optimize as pairs dim1, tag1, dim2, tag2, ...; empty
+    !! for all entities
     INTEGER(I4B) :: ans
   END FUNCTION obj_Optimize
 END INTERFACE

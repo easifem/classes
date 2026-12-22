@@ -29,6 +29,7 @@ USE GmshModelMeshInterface, ONLY: GmshModelMeshSetOrder
 
 USE CInterface, ONLY: C_PTR_TO_INT_VEC
 
+USE ISO_C_BINDING, ONLY: C_DOUBLE
 USE ISO_C_BINDING, ONLY: C_INT
 USE ISO_C_BINDING, ONLY: C_NULL_CHAR
 USE ISO_C_BINDING, ONLY: C_LOC
@@ -93,13 +94,17 @@ MODULE PROCEDURE obj_Partition
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_Partition()"
 #endif
+INTEGER(C_SIZE_T) :: noElementTags(0)
+INTEGER(C_INT) :: noPartitions(0)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-CALL GmshModelMeshPartition(numPart, ierr)
+! no elementTags and no partitions: gmsh partitions the mesh (#1933)
+CALL GmshModelMeshPartition(numPart, noElementTags, 0_C_SIZE_T, &
+                            noPartitions, 0_C_SIZE_T, ierr)
 ans = INT(ierr, I4B)
 
 #ifdef DEBUG_VER
@@ -148,8 +153,10 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 method_ = TRIM(method)//C_NULL_CHAR
 
+! quality 0: the default of gmsh::model::mesh::optimize (#1933)
 CALL GmshModelMeshOptimize(C_LOC(method_), force, niter, &
-                           dimTags, SIZE(dimTags, KIND=C_SIZE_T), ierr)
+                           dimTags, SIZE(dimTags, KIND=C_SIZE_T), &
+                           0.0_C_DOUBLE, ierr)
 ans = INT(ierr, I4B)
 
 #ifdef DEBUG_VER

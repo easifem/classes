@@ -71,15 +71,26 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 ! Partition the mesh of the current model into `numPart' partitions.
+! Optionally, `elementTags' and `partitions' can be provided to specify the
+! partition of each element explicitly.
 !
-! GMSH_API void gmshModelMeshPartition(const int numPart,
-!                                      int * ierr);
+! GMSH_API void gmshModelMeshPartition(
+!   const int numPart,
+!   const size_t * elementTags,
+!   const size_t elementTags_n,
+!   const int * partitions,
+!   const size_t partitions_n,
+!   int * ierr);
 
 INTERFACE
-  SUBROUTINE gmshModelMeshPartition(numPart, ierr) &
+  SUBROUTINE gmshModelMeshPartition( &
+    numPart, elementTags, elementTags_n, partitions, partitions_n, ierr) &
     BIND(C, NAME="gmshModelMeshPartition")
     IMPORT
     INTEGER(C_INT), VALUE, INTENT(IN) :: numPart
+    INTEGER(C_SIZE_T), VALUE, INTENT(IN) :: elementTags_n, partitions_n
+    INTEGER(C_SIZE_T), INTENT(IN) :: elementTags(elementTags_n)
+    INTEGER(C_INT), INTENT(IN) :: partitions(partitions_n)
     INTEGER(C_INT), INTENT(out) :: ierr
   END SUBROUTINE gmshModelMeshPartition
 END INTERFACE
@@ -107,26 +118,36 @@ END INTERFACE
 ! Optimize the mesh of the current model using `method' (empty for default
 ! tetrahedral mesh optimizer, "Netgen" for Netgen optimizer, "HighOrder" for
 ! direct high-order mesh optimizer, "HighOrderElastic" for high-order elastic
-! smoother, "HighOrderFastCurving" for fast curving algorithm, "Laplace2D"
-! for Laplace smoothing, "Relocate2D" and "Relocate3D" for node relocation).
-! If `force' is set apply the optimization also to discrete entities. If
-! `dimTags' is given, only apply the optimizer to the given entities. */
+! smoother, "HighOrderFastCurving" for fast curving algorithm, "Laplace2D" for
+! Laplace smoothing, "Relocate2D" and "Relocate3D" for node relocation,
+! "OptimizeQuads" for the optimization of quadrangular surface meshes,
+! "UntangleMeshGeometry" for untangling, "HXT" for tetrahedral optimisation).
+! The methods other than the high-order ones optimize the first order mesh:
+! the high-order elements are then recreated, and optimized according to the
+! `Mesh.HighOrderOptimize' option. If `force' is set apply the optimization
+! also to discrete entities. If `dimTags' (given as a vector of (dim, tag)
+! pairs) is given, only apply the optimizer to the given entities. For HXT
+! optimizer, the `quality' argument should be specified
 !
-! GMSH_API void gmshModelMeshOptimize(const char * method,
-!                                     const int force,
-!                                     const int niter,
-!                                     int * dimTags, size_t dimTags_n,
-!                                     int * ierr);
+! GMSH_API void gmshModelMeshOptimize(
+!   const char * method,
+!   const int force,
+!   const int niter,
+!   const int * dimTags,
+!   const size_t dimTags_n,
+!   const double quality,
+!   int * ierr);
 
 INTERFACE
   SUBROUTINE gmshModelMeshOptimize( &
-    method, force, niter, dimTags, dimTags_n, ierr) &
+    method, force, niter, dimTags, dimTags_n, quality, ierr) &
     BIND(C, NAME="gmshModelMeshOptimize")
     IMPORT
     TYPE(C_PTR), VALUE, INTENT(in) :: method
     INTEGER(C_INT), VALUE, INTENT(IN) :: force, niter
     INTEGER(C_SIZE_T), VALUE, INTENT(IN) :: dimTags_n
     INTEGER(C_INT), INTENT(in) :: dimTags(dimTags_n)
+    REAL(C_DOUBLE), VALUE, INTENT(IN) :: quality
     INTEGER(C_INT), INTENT(out) :: ierr
   END SUBROUTINE gmshModelMeshOptimize
 END INTERFACE
@@ -319,26 +340,32 @@ END INTERFACE
 !
 !----------------------------------------------------------------------------
 
-! Get the coordinates and the parametric coordinates (if any) of the node
-! with tag `tag'. This function relies on an internal cache (a vector in case
-! of dense node numbering, a map otherwise); for large meshes accessing nodes
-! in bulk is often preferable.
+! Get the coordinates and the parametric coordinates (if any) of the node with
+! tag `tag', as well as the dimension `dim' and tag `tag' of the entity on
+! which the node is classified. This function relies on an internal cache (a
+! vector in case of dense node numbering, a map otherwise); for large meshes
+! accessing nodes in bulk is often preferable.
 !
 ! GMSH_API void gmshModelMeshGetNode(
-! const size_t nodeTag,
-! double ** coord, size_t * coord_n,
-! double ** parametricCoord, size_t * parametricCoord_n,
-! int * ierr);
+!   const size_t nodeTag,
+!   double ** coord,
+!   size_t * coord_n,
+!   double ** parametricCoord,
+!   size_t * parametricCoord_n,
+!   int * dim,
+!   int * tag,
+!   int * ierr);
 
 INTERFACE
   SUBROUTINE gmshModelMeshGetNode( &
-    nodeTag, coord, coord_n, parametricCoord, parametricCoord_n, ierr) &
-    BIND(C, NAME="gmshModelMeshGetNode")
+    nodeTag, coord, coord_n, parametricCoord, parametricCoord_n, dim, tag, &
+    ierr) BIND(C, NAME="gmshModelMeshGetNode")
     IMPORT
     INTEGER(C_SIZE_T), VALUE, INTENT(IN) :: nodeTag
-    TYPE(C_PTR), INTENT(in) :: coord, parametricCoord
-    INTEGER(C_SIZE_T), INTENT(in) :: coord_n, parametricCoord_n
-    INTEGER(C_INT), INTENT(out) :: ierr
+    TYPE(C_PTR), INTENT(OUT) :: coord, parametricCoord
+    INTEGER(C_SIZE_T), INTENT(OUT) :: coord_n, parametricCoord_n
+    INTEGER(C_INT), INTENT(OUT) :: dim, tag
+    INTEGER(C_INT), INTENT(OUT) :: ierr
   END SUBROUTINE gmshModelMeshGetNode
 END INTERFACE
 
@@ -493,19 +520,30 @@ END INTERFACE
 !
 !----------------------------------------------------------------------------
 
-! Relocate the nodes classified on the entity of dimension `dim' and tag
-! `tag' using their parametric coordinates. If `tag' < 0, relocate the nodes
-! for all entities of dimension `dim'. If `dim' and `tag' are negative,
-! relocate all the nodes in the mesh.
+! Relocate the nodes classified on the entity of dimension `dim' and tag `tag'
+! using their parametric coordinates. If `tag' < 0, relocate the nodes for all
+! entities of dimension `dim'. If `dim' and `tag' are negative, relocate all
+! the nodes in the mesh. Optional `min' and `max' vectors (of length == `dim')
+! can be provided to linearly rescale each parametric coordinate in the new
+! parameter range, based on the provided one.
 !
 ! GMSH_API void gmshModelMeshRelocateNodes(
-! const int dim, const int tag, int * ierr);
+!   const int dim,
+!   const int tag,
+!   const double * min,
+!   const size_t min_n,
+!   const double * max,
+!   const size_t max_n,
+!   int * ierr);
 
 INTERFACE
-  SUBROUTINE gmshModelMeshRelocateNodes(dim, tag, ierr) &
+  SUBROUTINE gmshModelMeshRelocateNodes( &
+    dim, tag, bboxMin, bboxMin_n, bboxMax, bboxMax_n, ierr) &
     BIND(C, NAME="gmshModelMeshRelocateNodes")
     IMPORT
     INTEGER(C_INT), VALUE, INTENT(IN) :: dim, tag
+    INTEGER(C_SIZE_T), VALUE, INTENT(IN) :: bboxMin_n, bboxMax_n
+    REAL(C_DOUBLE), INTENT(IN) :: bboxMin(bboxMin_n), bboxMax(bboxMax_n)
     INTEGER(C_INT), INTENT(out) :: ierr
   END SUBROUTINE gmshModelMeshRelocateNodes
 END INTERFACE
@@ -555,26 +593,32 @@ END INTERFACE
 !
 !----------------------------------------------------------------------------
 
-! Get the type and node tags of the element with tag `tag'. This function
-! relies on an internal cache (a vector in case of dense element numbering, a
-! map otherwise); for large meshes accessing elements in bulk is often
-! preferable.
+! Get the type and node tags of the element with tag `elementTag', as well as
+! the dimension `dim' and tag `tag' of the entity on which the element is
+! classified. This function relies on an internal cache (a vector in case of
+! dense element numbering, a map otherwise); for large meshes accessing
+! elements in bulk is often preferable.
 !
-! GMSH_API void gmshModelMeshGetElement(const size_t elementTag,
-! int * elementType,
-! size_t ** nodeTags, size_t * nodeTags_n,
-! int * ierr);
+! GMSH_API void gmshModelMeshGetElement(
+!   const size_t elementTag,
+!   int * elementType,
+!   size_t ** nodeTags,
+!   size_t * nodeTags_n,
+!   int * dim,
+!   int * tag,
+!   int * ierr);
 
 INTERFACE
   SUBROUTINE gmshModelMeshGetElement( &
-    elementTag, elementType, nodeTags, nodeTags_n, ierr) &
+    elementTag, elementType, nodeTags, nodeTags_n, dim, tag, ierr) &
     BIND(C, NAME="gmshModelMeshGetElement")
     IMPORT
     INTEGER(C_SIZE_T), VALUE, INTENT(IN) :: elementTag
-    INTEGER(C_INT), INTENT(out) :: elementType
-    TYPE(C_PTR), INTENT(in) :: nodeTags
-    INTEGER(C_SIZE_T), INTENT(in) :: nodeTags_n
-    INTEGER(C_INT), INTENT(out) :: ierr
+    INTEGER(C_INT), INTENT(OUT) :: elementType
+    TYPE(C_PTR), INTENT(OUT) :: nodeTags
+    INTEGER(C_SIZE_T), INTENT(OUT) :: nodeTags_n
+    INTEGER(C_INT), INTENT(OUT) :: dim, tag
+    INTEGER(C_INT), INTENT(OUT) :: ierr
   END SUBROUTINE gmshModelMeshGetElement
 END INTERFACE
 
@@ -1104,17 +1148,32 @@ END INTERFACE
 
 ! Get the orientation index of the elements of type `elementType' in the
 ! entity of tag `tag'. The arguments have the same meaning as in
-! `getBasisFunctions'. `basisFunctionsOrientation' is a vector giving for
-! each element the orientation index in the values returned by
-! `getBasisFunctions'. For Lagrange basis functions the call is superfluous
-! as it will return a vector of zeros. If `numTasks' > 1, only compute and
-! return the part of the data indexed by `task' (for C++ only; output vector
-! must be preallocated).
+! `getBasisFunctions'. `basisFunctionsOrientation' is a vector giving for each
+! element the orientation index in the values returned by `getBasisFunctions'.
+! For Lagrange basis functions the call is superfluous as it will return a
+! vector of zeros. The orientation of an element is given by the order of the
+! tags of its nodes; if `periodic' is set, the nodes on periodic entities are
+! ordered by the tags of their master nodes, so that the basis functions on a
+! periodic curve or surface are those of the master curve or surface (see
+! `getPeriodicKeys'). If `numTasks' > 1, only compute and return the part of
+! the data indexed by `task' (for C++ only; output vector must be
+! preallocated).
+!
+! GMSH_API void gmshModelMeshGetBasisFunctionsOrientation(
+!   const int elementType,
+!   const char * functionSpaceType,
+!   int ** basisFunctionsOrientation,
+!   size_t * basisFunctionsOrientation_n,
+!   const int tag,
+!   const size_t task,
+!   const size_t numTasks,
+!   const int periodic,
+!   int * ierr);
 
 INTERFACE
   SUBROUTINE gmshModelMeshGetBasisFunctionsOrientation( &
     elementType, functionSpaceType, basisFunctionsOrientation, &
-    basisFunctionsOrientation_n, tag, task, numTasks, ierr) &
+    basisFunctionsOrientation_n, tag, task, numTasks, periodic, ierr) &
     BIND(C, name="gmshModelMeshGetBasisFunctionsOrientation")
     IMPORT
     INTEGER(C_INT), VALUE, INTENT(IN) :: elementType
@@ -1124,6 +1183,7 @@ INTERFACE
     INTEGER(C_INT), VALUE, INTENT(IN) :: tag
     INTEGER(C_SIZE_T), VALUE, INTENT(IN) :: task
     INTEGER(C_SIZE_T), VALUE, INTENT(IN) :: numTasks
+    INTEGER(C_INT), VALUE, INTENT(IN) :: periodic
     INTEGER(C_INT), INTENT(OUT) :: ierr
   END SUBROUTINE gmshModelMeshGetBasisFunctionsOrientation
 END INTERFACE
@@ -1132,16 +1192,27 @@ END INTERFACE
 !
 !----------------------------------------------------------------------------
 
-! Get the orientation of a single element `elementTag'.
+! Get the orientation of a single element `elementTag', with the master nodes
+! of the nodes on periodic entities if `periodic' is set (see
+! `getBasisFunctionsOrientation').
+!
+! GMSH_API void gmshModelMeshGetBasisFunctionsOrientationForElement(
+!   const size_t elementTag,
+!   const char * functionSpaceType,
+!   int * basisFunctionsOrientation,
+!   const int periodic,
+!   int * ierr);
 
 INTERFACE
   SUBROUTINE gmshModelMeshGetBasisFunctionsOrientationForElement( &
-    elementTag, functionSpaceType, basisFunctionsOrientation, ierr) &
+    elementTag, functionSpaceType, basisFunctionsOrientation, periodic, &
+    ierr) &
     BIND(C, name="gmshModelMeshGetBasisFunctionsOrientationForElement")
     IMPORT
     INTEGER(C_SIZE_T), VALUE, INTENT(IN) :: elementTag
     CHARACTER(len=1, kind=C_CHAR), INTENT(IN) :: functionSpaceType(*)
     INTEGER(C_INT), INTENT(INOUT) :: basisFunctionsOrientation
+    INTEGER(C_INT), VALUE, INTENT(IN) :: periodic
     INTEGER(C_INT), INTENT(OUT) :: ierr
   END SUBROUTINE gmshModelMeshGetBasisFunctionsOrientationForElement
 END INTERFACE
@@ -1218,21 +1289,31 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 ! Get the global unique mesh face identifiers `faceTags' and orientations
-! `faceOrientations' for an input list of a multiple of three (if `faceType'
-! == 3) or four (if `faceType' == 4) node tags defining these faces,
-! concatenated in the vector `nodeTags'. Mesh faces are created e.g. by
-! `createFaces()', `getKeys()' or `addFaces()'.
+! `faceOrientations' for an input list of faces defined by their node tags
+! concatenated in the vector `nodeTags', with `faceSizes' the number of nodes
+! of each face. Mesh faces are created e.g. by `createFaces()', `getKeys()' or
+! `addFaces()'.
+!
+! GMSH_API void gmshModelMeshGetFaces(
+!   const size_t * nodeTags,
+!   const size_t nodeTags_n,
+!   const int * faceSizes,
+!   const size_t faceSizes_n,
+!   size_t ** faceTags,
+!   size_t * faceTags_n,
+!   int ** faceOrientations,
+!   size_t * faceOrientations_n,
+!   int * ierr);
 
 INTERFACE
-
   SUBROUTINE gmshModelMeshGetFaces( &
-    faceType, nodeTags, nodeTags_n, faceTags, &
-    faceTags_n, faceOrientations, faceOrientations_n, ierr) &
+    nodeTags, nodeTags_n, faceSizes, faceSizes_n, faceTags, faceTags_n, &
+    faceOrientations, faceOrientations_n, ierr) &
     BIND(C, name="gmshModelMeshGetFaces")
     IMPORT
-    INTEGER(C_INT), VALUE, INTENT(IN) :: faceType
-    INTEGER(C_SIZE_T), INTENT(INOUT) :: nodeTags(*)
-    INTEGER(C_SIZE_T), VALUE, INTENT(IN) :: nodeTags_n
+    INTEGER(C_SIZE_T), VALUE, INTENT(IN) :: nodeTags_n, faceSizes_n
+    INTEGER(C_SIZE_T), INTENT(IN) :: nodeTags(nodeTags_n)
+    INTEGER(C_INT), INTENT(IN) :: faceSizes(faceSizes_n)
     TYPE(C_PTR), INTENT(OUT) :: faceTags
     INTEGER(C_SIZE_T), INTENT(OUT) :: faceTags_n
     TYPE(C_PTR), INTENT(OUT) :: faceOrientations
@@ -1301,20 +1382,30 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 ! Get the global unique identifiers `faceTags' and the nodes `faceNodes' of
-! the faces of type `faceType' in the mesh. Mesh faces are created e.g. by
-! `createFaces()', `getKeys()' or addFaces().
+! all the faces in the mesh, with `faceSizes' the number of nodes of each
+! face. Mesh faces are created e.g. by `createFaces()', `getKeys()' or
+! addFaces().
+!
+! GMSH_API void gmshModelMeshGetAllFaces(
+!   size_t ** faceTags,
+!   size_t * faceTags_n,
+!   size_t ** faceNodes,
+!   size_t * faceNodes_n,
+!   int ** faceSizes,
+!   size_t * faceSizes_n,
+!   int * ierr);
 
 INTERFACE
-
   SUBROUTINE gmshModelMeshGetAllFaces( &
-    faceType, faceTags, faceTags_n, faceNodes, faceNodes_n, ierr) &
-    BIND(C, name="gmshModelMeshGetAllFaces")
+    faceTags, faceTags_n, faceNodes, faceNodes_n, faceSizes, faceSizes_n, &
+    ierr) BIND(C, name="gmshModelMeshGetAllFaces")
     IMPORT
-    INTEGER(C_INT), VALUE, INTENT(IN) :: faceType
     TYPE(C_PTR), INTENT(OUT) :: faceTags
     INTEGER(C_SIZE_T), INTENT(OUT) :: faceTags_n
     TYPE(C_PTR), INTENT(OUT) :: faceNodes
     INTEGER(C_SIZE_T), INTENT(OUT) :: faceNodes_n
+    TYPE(C_PTR), INTENT(OUT) :: faceSizes
+    INTEGER(C_SIZE_T), INTENT(OUT) :: faceSizes_n
     INTEGER(C_INT), INTENT(OUT) :: ierr
   END SUBROUTINE gmshModelMeshGetAllFaces
 END INTERFACE
@@ -1343,19 +1434,29 @@ END INTERFACE
 !
 !----------------------------------------------------------------------------
 
-! Add mesh faces of type `faceType' defined by their global unique
-! identifiers `faceTags' and their nodes `faceNodes'.
+! Add mesh faces defined by their global unique identifiers `faceTags', their
+! nodes `faceNodes' concatenated in a single vector, and `faceSizes' the
+! number of nodes of each face.
+!
+! GMSH_API void gmshModelMeshAddFaces(
+!   const size_t * faceTags,
+!   const size_t faceTags_n,
+!   const size_t * faceNodes,
+!   const size_t faceNodes_n,
+!   const int * faceSizes,
+!   const size_t faceSizes_n,
+!   int * ierr);
 
 INTERFACE
   SUBROUTINE gmshModelMeshAddFaces( &
-    faceType, faceTags, faceTags_n, faceNodes, faceNodes_n, ierr) &
-    BIND(C, name="gmshModelMeshAddFaces")
+    faceTags, faceTags_n, faceNodes, faceNodes_n, faceSizes, faceSizes_n, &
+    ierr) BIND(C, name="gmshModelMeshAddFaces")
     IMPORT
-    INTEGER(C_INT), VALUE, INTENT(IN) :: faceType
-    INTEGER(C_SIZE_T), INTENT(INOUT) :: faceTags(*)
-    INTEGER(C_SIZE_T), VALUE, INTENT(IN) :: faceTags_n
-    INTEGER(C_SIZE_T), INTENT(INOUT) :: faceNodes(*)
-    INTEGER(C_SIZE_T), VALUE, INTENT(IN) :: faceNodes_n
+    INTEGER(C_SIZE_T), VALUE, INTENT(IN) :: faceTags_n, faceNodes_n, &
+                                            faceSizes_n
+    INTEGER(C_SIZE_T), INTENT(IN) :: faceTags(faceTags_n)
+    INTEGER(C_SIZE_T), INTENT(IN) :: faceNodes(faceNodes_n)
+    INTEGER(C_INT), INTENT(IN) :: faceSizes(faceSizes_n)
     INTEGER(C_INT), INTENT(OUT) :: ierr
   END SUBROUTINE gmshModelMeshAddFaces
 END INTERFACE
@@ -1553,27 +1654,45 @@ END INTERFACE
 !
 !----------------------------------------------------------------------------
 
-! Get the nodes on the faces of type `faceType' (3 for triangular faces, 4
-! for quadrangular faces) of all elements of type `elementType' classified on
-! the entity of tag `tag'. `nodeTags' contains the node tags of the faces for
-! all elements: [e1f1n1, ..., e1f1nFaceType, e1f2n1, ...]. Data is returned
-! by element, with elements in the same order as in `getElements' and
-! `getElementsByType'. If `primary' is set, only the primary (corner) nodes
-! of the faces are returned. If `tag' < 0, get the face nodes for all
+! Get the nodes on the faces of all elements of type `elementType' classified
+! on the entity of tag `tag'. `nodeTags' contains the node tags of the faces
+! for all elements: [e1f1n1, ..., e1f1nN, e1f2n1, ...], and `faceSizes' the
+! number of nodes of each face: [e1f1N, e1f2N, ...]. Faces are returned for
+! each element in their canonical order, with elements in the same order as in
+! `getElements' and `getElementsByType'. Except for polyhedra, the number of
+! faces is the same for all the elements of a given type (e.g. 4 for
+! tetrahedra, 5 for prisms, 6 for hexahedra, 1 for polygons), and is equal to
+! the length of `faceSizes' divided by the number of elements; faces of
+! different sizes (e.g. triangles and quadrangles for prisms and pyramids) are
+! thus returned in a single call. Use `getPolyhedra' to get the number of
+! faces of each polyhedron. If `primary' is set, only the primary (corner)
+! nodes of the faces are returned. If `tag' < 0, get the face nodes for all
 ! entities. If `numTasks' > 1, only compute and return the part of the data
-! indexed by `task' (for C++ only; output vector must be preallocated).
+! indexed by `task' (for C++ only; output vectors must be preallocated).
+!
+! GMSH_API void gmshModelMeshGetElementFaceNodes(
+!   const int elementType,
+!   size_t ** nodeTags,
+!   size_t * nodeTags_n,
+!   int ** faceSizes,
+!   size_t * faceSizes_n,
+!   const int tag,
+!   const int primary,
+!   const size_t task,
+!   const size_t numTasks,
+!   int * ierr);
 
 INTERFACE
-
   SUBROUTINE gmshModelMeshGetElementFaceNodes( &
-    elementType, faceType, nodeTags, nodeTags_n, tag, primary, &
-    task, numTasks, ierr) &
+    elementType, nodeTags, nodeTags_n, faceSizes, faceSizes_n, tag, &
+    primary, task, numTasks, ierr) &
     BIND(C, name="gmshModelMeshGetElementFaceNodes")
     IMPORT
     INTEGER(C_INT), VALUE, INTENT(IN) :: elementType
-    INTEGER(C_INT), VALUE, INTENT(IN) :: faceType
     TYPE(C_PTR), INTENT(OUT) :: nodeTags
     INTEGER(C_SIZE_T), INTENT(OUT) :: nodeTags_n
+    TYPE(C_PTR), INTENT(OUT) :: faceSizes
+    INTEGER(C_SIZE_T), INTENT(OUT) :: faceSizes_n
     INTEGER(C_INT), VALUE, INTENT(IN) :: tag
     INTEGER(C_INT), VALUE, INTENT(IN) :: primary
     INTEGER(C_SIZE_T), VALUE, INTENT(IN) :: task
@@ -1586,17 +1705,26 @@ END INTERFACE
 !
 !----------------------------------------------------------------------------
 
-! Get the ghost elements `elementTags' and their associated `partitions'
-! stored in the ghost entity of dimension `dim' and tag `tag'.
+! Get the tags `elementTags' of the ghost elements of the partition
+! `partition', i.e. of the elements of other partitions that share a node with
+! its elements (see the `Mesh.PartitionCreateGhostCells' option), and the
+! partitions `partitions' they belong to (0 for an element of an entity shared
+! by several partitions).
+!
+! GMSH_API void gmshModelMeshGetGhostElements(
+!   const int partition,
+!   size_t ** elementTags,
+!   size_t * elementTags_n,
+!   int ** partitions,
+!   size_t * partitions_n,
+!   int * ierr);
 
 INTERFACE
   SUBROUTINE gmshModelMeshGetGhostElements( &
-    dim, tag, elementTags, elementTags_n, partitions, &
-    partitions_n, ierr) &
+    partition, elementTags, elementTags_n, partitions, partitions_n, ierr) &
     BIND(C, name="gmshModelMeshGetGhostElements")
     IMPORT
-    INTEGER(C_INT), VALUE, INTENT(IN) :: dim
-    INTEGER(C_INT), VALUE, INTENT(IN) :: tag
+    INTEGER(C_INT), VALUE, INTENT(IN) :: partition
     TYPE(C_PTR), INTENT(OUT) :: elementTags
     INTEGER(C_SIZE_T), INTENT(OUT) :: elementTags_n
     TYPE(C_PTR), INTENT(OUT) :: partitions
@@ -1674,21 +1802,28 @@ END INTERFACE
 !
 !----------------------------------------------------------------------------
 
-! Set a mesh size callback for the current model. The callback function
-! should take six arguments as input (`dim', `tag', `x', `y', `z' and `lc').
-! The first two integer arguments correspond to the dimension `dim' and tag
-! `tag' of the entity being meshed. The next four double precision arguments
-! correspond to the coordinates `x', `y' and `z' around which to prescribe
-! the mesh size and to the mesh size `lc' that would be prescribed if the
-! callback had not been called. The callback function should return a double
-! precision number specifying the desired mesh size; returning `lc' is
-! equivalent to a no-op.
+! Set a mesh size callback for the current model. The callback function should
+! take six arguments as input (`dim', `tag', `x', `y', `z' and `lc'). The
+! first two integer arguments correspond to the dimension `dim' and tag `tag'
+! of the entity being meshed. The next four double precision arguments
+! correspond to the coordinates `x', `y' and `z' around which to prescribe the
+! mesh size and to the mesh size `lc' that would be prescribed if the callback
+! had not been called. The callback function should return a double precision
+! number specifying the desired mesh size; returning `lc' is equivalent to a
+! no-op.
+!
+! GMSH_API void gmshModelMeshSetSizeCallback(
+!   double (*callback)(int dim, int tag, double x, double y, double z,
+!     double lc, void * data),
+!   void * callback_data,
+!   int * ierr);
 
 INTERFACE
-  SUBROUTINE gmshModelMeshSetSizeCallback(callback, ierr) &
+  SUBROUTINE gmshModelMeshSetSizeCallback(callback, callback_data, ierr) &
     BIND(C, name="gmshModelMeshSetSizeCallback")
     IMPORT
     TYPE(C_FUNPTR), VALUE, INTENT(IN) :: callback
+    TYPE(C_PTR), VALUE, INTENT(IN) :: callback_data
     INTEGER(C_INT), INTENT(OUT) :: ierr
   END SUBROUTINE gmshModelMeshSetSizeCallback
 END INTERFACE
@@ -2364,21 +2499,40 @@ END INTERFACE
 !
 !----------------------------------------------------------------------------
 
-! Classify ("color") the surface mesh based on the angle threshold `angle'
-! (in radians), and create new discrete surfaces, curves and points
-! accordingly. If `boundary' is set, also create discrete curves on the
-! boundary if the surface is open. If `forReparametrization' is set, create
-! curves and surfaces that can be reparametrized using a single map. If
-! `curveAngle' is less than Pi, also force curves to be split according to
-! `curveAngle'. If `exportDiscrete' is set, clear any built-in CAD kernel
-! entities and export the discrete entities in the built-in CAD kernel.
+! Classify ("color") the surface mesh based on the angle threshold `angle' (in
+! radians), and create new discrete surfaces, curves and points accordingly.
+! The `oldSurfaceTags' and `newSurfaceTags' vectors map the old surface tags
+! to the new surface tags, ie. `oldSurfaceTags[i]' corresponds to
+! `newSurfaceTags[i]'. Removed surface tags are not returned, only old
+! surfaces that map to one or more new surfaces are returned. If `boundary' is
+! set, also create discrete curves on the boundary if the surface is open. If
+! `forReparametrization' is set, create curves and surfaces that can be
+! reparametrized using a single map. If `curveAngle' is less than Pi, also
+! force curves to be split according to `curveAngle'. If `exportDiscrete' is
+! set, clear any built-in CAD kernel entities and export the discrete entities
+! in the built-in CAD kernel.
+!
+! GMSH_API void gmshModelMeshClassifySurfaces(
+!   const double angle,
+!   int ** oldSurfaceTags,
+!   size_t * oldSurfaceTags_n,
+!   int ** newSurfaceTags,
+!   size_t * newSurfaceTags_n,
+!   const int boundary,
+!   const int forReparametrization,
+!   const double curveAngle,
+!   const int exportDiscrete,
+!   int * ierr);
 
 INTERFACE
   SUBROUTINE gmshModelMeshClassifySurfaces( &
-    angle, boundary, forReparametrization, curveAngle, exportDiscrete, &
-    ierr) BIND(C, name="gmshModelMeshClassifySurfaces")
+    angle, oldSurfaceTags, oldSurfaceTags_n, newSurfaceTags, &
+    newSurfaceTags_n, boundary, forReparametrization, curveAngle, &
+    exportDiscrete, ierr) BIND(C, name="gmshModelMeshClassifySurfaces")
     IMPORT
     REAL(C_DOUBLE), VALUE, INTENT(IN) :: angle
+    TYPE(C_PTR), INTENT(OUT) :: oldSurfaceTags, newSurfaceTags
+    INTEGER(C_SIZE_T), INTENT(OUT) :: oldSurfaceTags_n, newSurfaceTags_n
     INTEGER(C_INT), VALUE, INTENT(IN) :: boundary
     INTEGER(C_INT), VALUE, INTENT(IN) :: forReparametrization
     REAL(C_DOUBLE), VALUE, INTENT(IN) :: curveAngle
