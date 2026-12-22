@@ -20,6 +20,7 @@ USE BaseType, ONLY: math => TypeMathOpt
 USE Display_Method, ONLY: Display
 USE DOF_Method, ONLY: GetIDOF
 USE DOF_Method, ONLY: GetNodeLoc
+USE DOF_Method, ONLY: OPERATOR(.tDOF.)
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -36,6 +37,7 @@ CONTAINS
 MODULE PROCEDURE obj_Get1
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_Get1()"
+LOGICAL(LGT) :: isok
 #endif
 
 #ifdef DEBUG_VER
@@ -44,6 +46,13 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 #include "./include/localNodeError.F90"
+
+#ifdef DEBUG_VER
+! node n is at index n only with one DOF per node
+isok = (.tDOF. obj%dof) .EQ. 1
+CALL AssertError1(isok, myName, "ScalarField_ should have one DOF per node")
+#endif
+
 CALL obj%GetSingle(VALUE=VALUE, indx=globalNode)
 
 #ifdef DEBUG_VER
@@ -84,6 +93,7 @@ END PROCEDURE obj_Get2
 MODULE PROCEDURE obj_Get3
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_Get3()"
+LOGICAL(LGT) :: isok
 #endif
 
 #ifdef DEBUG_VER
@@ -92,6 +102,13 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 #include "./include/localNodeError.F90"
+
+#ifdef DEBUG_VER
+! node n is at index n only with one DOF per node
+isok = (.tDOF. obj%dof) .EQ. 1
+CALL AssertError1(isok, myName, "ScalarField_ should have one DOF per node")
+#endif
+
 CALL obj%GetMultiple(VALUE=VALUE, indx=globalNode, tsize=tsize)
 
 #ifdef DEBUG_VER

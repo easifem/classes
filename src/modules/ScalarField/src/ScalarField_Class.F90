@@ -451,6 +451,13 @@ END INTERFACE ScalarFieldSafeAllocate
 ! `Set(VALUE)` without `globalNode` sets all entries. See
 ! [[obj_Set2]].
 !
+! The index of node n is n, because a scalar field has one DOF per node.
+! Debug builds check this.
+!
+! Changes:
+!   - 2026-12-22: The node number is the index; debug check of one DOF
+!     per node (#615)
+!
 ! Examples
 !
 ! - [test 1](|classes|ScalarField/examples/Set_test_1.F90)
@@ -576,6 +583,13 @@ END INTERFACE
 ! - `obj` is a constant field.
 ! - `islocal` is `.FALSE.`.
 !
+! The index of node n is n, because a scalar field has one DOF per node.
+! Debug builds check this.
+!
+! Changes:
+!   - 2026-12-22: The node number is the index; debug check of one DOF
+!     per node (#615)
+!
 ! Examples
 !
 ! - [test 2](|classes|ScalarField/examples/Set_test_2.F90)
@@ -623,6 +637,13 @@ END INTERFACE
 ! - `obj` is a constant field.
 ! - `VALUE` is too short.
 ! - `islocal` is `.FALSE.`.
+!
+! The index of node n is n, because a scalar field has one DOF per node.
+! Debug builds check this.
+!
+! Changes:
+!   - 2026-12-22: The node number is the index; debug check of one DOF
+!     per node (#615)
 !
 ! Examples
 !
@@ -869,6 +890,13 @@ END INTERFACE
 ! `globalNode` is a local node number. Pass `islocal = .TRUE.`.
 ! Debug builds raise an error otherwise.
 !
+! The index of node n is n, because a scalar field has one DOF per node.
+! Debug builds check this.
+!
+! Changes:
+!   - 2026-12-22: The node number is the index; debug check of one DOF
+!     per node (#615)
+!
 ! See also: [[obj_Set1]] (contains an example)
 
 INTERFACE
@@ -923,6 +951,13 @@ END INTERFACE
 !
 ! `globalNode` holds local node numbers. Pass `islocal = .TRUE.`.
 ! Debug builds raise an error otherwise.
+!
+! The index of node n is n, because a scalar field has one DOF per node.
+! Debug builds check this.
+!
+! Changes:
+!   - 2026-12-22: The node number is the index; debug check of one DOF
+!     per node (#615)
 !
 ! See also: [[obj_Set3]] (contains an example)
 
