@@ -18,11 +18,16 @@
 SUBMODULE(PorousMaterial_Class) HDFMethods
 USE AbstractMaterial_Class, ONLY: AbstractMaterialExport
 USE AbstractMaterial_Class, ONLY: AbstractMaterialImport
+USE BaseType, ONLY: math => TypeMathOpt
+USE CapillaryFactory, ONLY: CapillaryModelFactory
+USE CapillaryFactory, ONLY: GetCapillaryModelName
+USE HDF5FileUtility, ONLY: HDF5ReadScalar
+USE MaterialFactory, ONLY: GetSolidMechanicsModelName
 USE MaterialFactory, ONLY: PoroMechanicsModelFactory
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: modName = "PorousMaterial_Class"
+CHARACTER(*), PARAMETER :: modName = "PorousMaterial_Class@HDFMethods.F90"
 #endif
 
 CONTAINS
@@ -36,41 +41,36 @@ MODULE PROCEDURE obj_Import
 CHARACTER(*), PARAMETER :: myName = "obj_Import()"
 #endif
 
+TYPE(String) :: astr
 LOGICAL(LGT) :: isok
-TYPE(String) :: dsetname, strval
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-! the material owns its models: free the old ones
-CALL PorousMaterialFreeModels(obj)
+! the material owns its models: this also frees the old ones
+CALL obj%DEALLOCATE()
 
 CALL AbstractMaterialImport(obj=obj, hdf5=hdf5, group=group)
 
-! stressStrainModel
-isok = hdf5%PathExists(TRIM(group)//"/stressStrainModel")
-IF (.NOT. isok) THEN
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
-                          '[END] ')
-#endif
-  RETURN
+isok = hdf5%PathExists(group//"/stressStrainModel")
+IF (isok) THEN
+  CALL HDF5ReadScalar( &
+    hdf5=hdf5, VALUE=astr, group=group//"/stressStrainModel/StringR0", &
+    fieldname="className", check=math%yes)
+  obj%stressStrainModel => PoroMechanicsModelFactory(astr%chars())
+  CALL obj%stressStrainModel%IMPORT( &
+    hdf5=hdf5, group=group//"/stressStrainModel")
 END IF
 
-dsetname = TRIM(group)//"/stressStrainModel/name"
-#ifdef DEBUG_VER
-isok = hdf5%PathExists(dsetname%chars())
-CALL AssertError1(isok, myName, &
-                  'dataset '//dsetname//' should be present.')
-#endif
-
-CALL hdf5%READ(dsetname=dsetname%chars(), vals=strval)
-obj%stressStrainModel => PoroMechanicsModelFactory(strval%chars())
-IF (ASSOCIATED(obj%stressStrainModel)) THEN
-  dsetname = TRIM(group)//"/stressStrainModel"
-  CALL obj%stressStrainModel%IMPORT(hdf5=hdf5, group=dsetname%chars())
+isok = hdf5%PathExists(group//"/capillaryModel")
+IF (isok) THEN
+  CALL HDF5ReadScalar( &
+    hdf5=hdf5, VALUE=astr, group=group//"/capillaryModel/StringR0", &
+    fieldname="className", check=math%yes)
+  obj%capillaryModel => CapillaryModelFactory(astr%chars())
+  CALL obj%capillaryModel%IMPORT(hdf5=hdf5, group=group//"/capillaryModel")
 END IF
 
 #ifdef DEBUG_VER
@@ -88,7 +88,8 @@ MODULE PROCEDURE obj_Export
 CHARACTER(*), PARAMETER :: myName = "obj_Export()"
 #endif
 
-TYPE(String) :: dsetname
+TYPE(String) :: astr
+LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -96,9 +97,23 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 CALL AbstractMaterialExport(obj=obj, hdf5=hdf5, group=group)
-IF (ASSOCIATED(obj%stressStrainModel)) THEN
-  dsetname = TRIM(group)//"/stressStrainModel"
-  CALL obj%stressStrainModel%Export(hdf5=hdf5, group=dsetname%chars())
+
+! the class name tells Import which model to create
+isok = ASSOCIATED(obj%stressStrainModel)
+IF (isok) THEN
+  astr = GetSolidMechanicsModelName(obj%stressStrainModel)
+  CALL hdf5%WRITE( &
+    dsetname=group//"/stressStrainModel/StringR0/className", vals=astr)
+  CALL obj%stressStrainModel%Export( &
+    hdf5=hdf5, group=group//"/stressStrainModel")
+END IF
+
+isok = ASSOCIATED(obj%capillaryModel)
+IF (isok) THEN
+  astr = GetCapillaryModelName(obj%capillaryModel)
+  CALL hdf5%WRITE( &
+    dsetname=group//"/capillaryModel/StringR0/className", vals=astr)
+  CALL obj%capillaryModel%Export(hdf5=hdf5, group=group//"/capillaryModel")
 END IF
 
 #ifdef DEBUG_VER
@@ -106,11 +121,5 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_Export
-
-!----------------------------------------------------------------------------
-!                                                            Include Error
-!----------------------------------------------------------------------------
-
-#include "../../include/errors.F90"
 
 END SUBMODULE HDFMethods
