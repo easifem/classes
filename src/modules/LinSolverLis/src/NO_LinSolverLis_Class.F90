@@ -30,10 +30,6 @@ PUBLIC :: LinSolverLis_
 PUBLIC :: TypeLinSolverLis
 PUBLIC :: LinSolverLisPointer_
 
-CHARACTER(*), PARAMETER :: modName = "LinSolverLis_Class"
-CHARACTER(*), PARAMETER :: myPrefix = "LinSolver"
-CHARACTER(*), PARAMETER :: myengine = "LIS_OMP"
-
 !----------------------------------------------------------------------------
 !                                                               LinSolver_
 !----------------------------------------------------------------------------

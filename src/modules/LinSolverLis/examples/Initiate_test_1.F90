@@ -44,13 +44,19 @@ BLOCK
   CALL OK(solver%IsInitiated(), "second ImportFromToml: initiated")
 END BLOCK
 
-! Test 4: DEALLOCATE
+! Test 4: a direct second Initiate replaces the LIS solver
+BLOCK
+  CALL solver%Initiate()
+  CALL OK(solver%IsInitiated(), "second Initiate: initiated")
+END BLOCK
+
+! Test 5: DEALLOCATE
 BLOCK
   CALL solver%DEALLOCATE()
   CALL OK(.NOT. solver%IsInitiated(), "DEALLOCATE: not initiated")
 END BLOCK
 
-! Test 5: DEALLOCATE twice does nothing more
+! Test 6: DEALLOCATE twice does nothing more
 BLOCK
   CALL solver%DEALLOCATE()
   CALL OK(.NOT. solver%IsInitiated(), "DEALLOCATE twice: not initiated")
