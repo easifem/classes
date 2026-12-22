@@ -20,10 +20,6 @@ USE GlobalData, ONLY: I4B, DFP, LGT
 USE BaseType, ONLY: math => TypeMathOpt
 USE String_Class, ONLY: String
 USE ExceptionHandler_Class, ONLY: e
-USE FPL, ONLY: ParameterList_
-USE BaseType, ONLY: RealMatrix_
-USE BaseType, ONLY: IntVector_
-USE BaseType, ONLY: RealVector_
 USE Tomlf, ONLY: toml_table
 USE TxtFile_Class, ONLY: TxtFile_
 USE Gmsh_Class, ONLY: Gmsh_
@@ -195,10 +191,17 @@ END INTERFACE
 ! 3. It adds the physical groups.
 ! 4. It sets the Gmsh option `Mesh.SaveAll` to 1, so that Gmsh saves
 !    all elements, including those outside physical groups.
-! 5. It generates the mesh in two dimensions.
-! 6. It writes the mesh to the file named by `filename`.
+! 5. It sets the Gmsh option `Mesh.RecombineAll` to 1 if `recombineAll`
+!    is true, else to 0. With 1, Gmsh recombines the triangles of the
+!    surfaces into quadrangles.
+! 6. It generates the mesh in two dimensions.
+! 7. It writes the mesh to the file named by `filename`.
 !
 ! The routine skips unassociated pointers in the geometry arrays.
+!
+! Changes:
+!   - 2026-12-22: `recombineAll` sets `Mesh.RecombineAll`. Before, the
+!     routine ignored it and the mesh had only triangles (#1019).
 !
 ! @note
 ! Initialize `gmsh` before you call this routine.
@@ -207,6 +210,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|GmshEarthenDamMesh2/examples/Generate_test_1.F90)
+! - [test 2](|classes|GmshEarthenDamMesh2/examples/Generate_test_2.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Generate(obj, gmsh)
@@ -292,10 +296,17 @@ END INTERFACE
 ! This routine reads the toml file, finds the table `tomlName` and
 ! imports the object from it. The data comes from `afile` or from
 ! the file named `filename`.
+! If `printToml` is true, the routine prints the table to the screen
+! before it imports the object.
+!
+! Changes:
+!   - 2026-12-22: `printToml` prints the table. Before, the routine
+!     ignored it (#1019).
 !
 ! Examples
 !
 ! - [test 1](|classes|GmshEarthenDamMesh2/examples/ImportFromToml_test_1.F90)
+! - [test 3](|classes|GmshEarthenDamMesh2/examples/ImportFromToml_test_3.F90)
 !
 ! See also: [[GmshEarthenDamMesh2_:ImportFromToml1]]
 
@@ -311,7 +322,8 @@ INTERFACE
     !! name of the toml file. The routine opens it, reads it and
     !! closes it.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! not used at present
+    !! If true, print the table to the screen.
+    !! Default: false
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 

@@ -274,6 +274,16 @@ CALL e%RaiseDebug(modName//'::'//myName//' - '// &
 
 ierr = gmsh%option%SetNumber(name="Mesh.SaveAll", VALUE=math%one_i)
 
+! Set the option in both cases, so that an earlier call with
+! recombineAll = .TRUE. does not leave it on
+IF (obj%recombineAll) THEN
+  ierr = gmsh%option%SetNumber(name="Mesh.RecombineAll", &
+                               VALUE=math%one_i)
+ELSE
+  ierr = gmsh%option%SetNumber(name="Mesh.RecombineAll", &
+                               VALUE=math%zero_i)
+END IF
+
 #ifdef DEBUG_VER
 CALL e%RaiseDebug(modName//'::'//myName//' - '// &
                   'calling gmsh%model%mesh%Generate()...')
