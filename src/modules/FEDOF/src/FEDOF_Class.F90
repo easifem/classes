@@ -329,6 +329,9 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: GetMaxTotalConnectivity => &
     obj_GetMaxTotalConnectivity
   !! Get the largest number of degrees of freedom of an element
+  PROCEDURE, PUBLIC, PASS(obj) :: GetTotalQuadraturePoints => &
+    obj_GetTotalQuadraturePoints
+  !! Get the number of quadrature points of an element
   PROCEDURE, PUBLIC, PASS(obj) :: GetMaxTotalQuadraturePoints => &
     obj_GetMaxTotalQuadraturePoints
   !! Get the largest number of quadrature points of an element
@@ -2480,6 +2483,52 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
+!                                         GetTotalQuadraturePoints@GetMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-22
+! summary: Get the number of quadrature points of an element
+!
+! Returns the number of quadrature points that `SetFE` gives to an
+! element. You do not have to call `SetFE` first. The routine does not
+! make the quadrature points.
+!
+! The quadrature order is the cell order of the element, multiplied by
+! `scaleForQuadOrder`.
+!
+! You can give a global element number or a local one. See `islocal`.
+!
+! @warning
+! All elements of one topology share one finite element. This routine
+! changes the quadrature order of that finite element. Call `SetFE` again
+! before you use the finite element.
+! @endwarning
+!
+! Returns:
+!   ans : `INTEGER(I4B)`, the number of quadrature points
+!
+! Examples
+!
+! - [test 1](|classes|FEDOF/examples/GetTotalQuadraturePoints_test_1.F90)
+!
+! See also: [[obj_GetMaxTotalQuadraturePoints]], [[obj_SetFE]]
+
+INTERFACE
+  MODULE FUNCTION obj_GetTotalQuadraturePoints(obj, globalElement, &
+                                               islocal) RESULT(ans)
+    CLASS(FEDOF_), INTENT(INOUT) :: obj
+    !! FEDOF object
+    INTEGER(I4B), INTENT(IN) :: globalElement
+    !! global element number, or local element number if `islocal` is true
+    LOGICAL(LGT), INTENT(IN), OPTIONAL :: islocal
+    !! if true, `globalElement` is a local element number; default is false
+    INTEGER(I4B) :: ans
+    !! number of quadrature points of the element
+  END FUNCTION obj_GetTotalQuadraturePoints
+END INTERFACE
+
+!----------------------------------------------------------------------------
 !                                      GetMaxTotalQuadraturePoints@GetMethods
 !----------------------------------------------------------------------------
 
@@ -2519,7 +2568,7 @@ END INTERFACE
 !
 ! - [test 1](|classes|FEDOF/examples/GetMaxTotalQuadraturePoints_test_1.F90)
 !
-! See also: [[obj_SetFE]]
+! See also: [[obj_GetTotalQuadraturePoints]], [[obj_SetFE]]
 
 INTERFACE
   MODULE FUNCTION obj_GetMaxTotalQuadraturePoints(obj) RESULT(ans)
