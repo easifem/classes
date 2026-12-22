@@ -330,11 +330,16 @@ END INTERFACE
 ! Reads the array of tables `tomlName` from `table`.
 ! Each element of the array describes one line, with the keys `point`
 ! and `id`.
-! If the key is missing, `obj` gets size 0.
+! If the key is missing, an `obj` that is not allocated gets size 0,
+! and an allocated `obj` does not change.
 !
 ! If `obj` is not allocated, the routine allocates it with one element
 ! per table.
 ! A pointer in `obj` that is not associated gets a new `GmshLine_`.
+!
+! Changes:
+!   - 2026-12-20: a missing array leaves an allocated `obj` unchanged.
+!     Before, `obj` was allocated again, a runtime error (#959).
 !
 ! Examples
 !

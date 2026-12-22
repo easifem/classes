@@ -564,13 +564,18 @@ END INTERFACE
 ! Reads the array of tables `tomlName` from `table` and creates one
 ! plane surface for each entry.
 !
-! If the array is not in `table`, `obj` gets size zero.
+! If the array is not in `table`, an `obj` that is not allocated gets
+! size zero, and an allocated `obj` does not change.
 !
 ! @note
 ! If `obj` is already allocated, its size must equal the number of
 ! entries in the array. The routine then reuses the pointers that are
 ! already associated.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-20: a missing array leaves an allocated `obj` unchanged.
+!     Before, `obj` was allocated again, a runtime error (#959).
 !
 ! Examples
 !

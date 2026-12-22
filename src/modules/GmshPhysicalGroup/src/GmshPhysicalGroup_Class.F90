@@ -423,7 +423,8 @@ END INTERFACE
 ! Each item of the array describes one physical group.
 ! The generic name is `GmshPhysicalGroupImportFromToml`.
 !
-! 1. If the key is missing, `obj` gets size zero.
+! 1. If the key is missing, an `obj` that is not allocated gets size
+!    zero, and an allocated `obj` does not change.
 ! 2. If `obj` is not allocated, the routine allocates it with one item
 !    per table.
 ! 3. Each pointer of `obj` that is not associated gets a new
@@ -434,6 +435,10 @@ END INTERFACE
 ! If `obj` is already allocated, its size must equal the number of
 ! tables in the array.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-20: a missing array leaves an allocated `obj` unchanged.
+!     Before, `obj` was allocated again, a runtime error (#959).
 !
 ! Examples
 !

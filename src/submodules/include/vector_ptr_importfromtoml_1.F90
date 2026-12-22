@@ -23,7 +23,9 @@
 ! INTERFACE
 !   MODULE SUBROUTINE obj_ImportFromToml1(obj, table, tomlName)
 !     TYPE(GmshPointPointer_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
-!     !! Should be allocated outside
+!     !! If not allocated, it is allocated with one entry per table.
+!     !! If allocated, its size must equal the number of tables.
+!     !! If `tomlName` is missing, an allocated `obj` does not change.
 !     TYPE(toml_table), INTENT(INOUT) :: table
 !     !! Toml table to returned
 !     CHARACTER(*), INTENT(IN) :: tomlName
