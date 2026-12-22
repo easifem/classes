@@ -1,3 +1,4 @@
 BuildType = "Debug"
 BuildDir = "/tmp/easifemClasses/AbstractPlot"
 TargetLibs = ["easifemClasses"]
+ExtraFileNames = ["MyPlot_Class.F90"]

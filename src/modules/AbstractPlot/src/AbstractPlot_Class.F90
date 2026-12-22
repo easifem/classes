@@ -58,9 +58,15 @@ CHARACTER(*), PUBLIC, PARAMETER, DIMENSION(6) :: PLOT_ENGINE_NAME = &
 ! summary: Abstract base type for plotting classes.
 !
 ! This type holds the plot engine and declares the methods that every
-! plot class offers. Child types such as `VTKPlot_` extend it and
-! override the methods. In this type, all three methods raise the error
-! "NOT IMPLEMENTED".
+! plot class offers. Child types such as `VTKPlot_` extend it.
+! `Initiate` and `Display` are deferred: every child type implements
+! them, or it does not compile. `DEALLOCATE` sets `plotEngine` back to
+! `PLOT_ENGINE_VTK`; a child type may override it.
+!
+! Changes:
+!   - 2026-12-22: `Initiate` and `Display` are deferred and
+!     `DEALLOCATE` resets `plotEngine`. Before, all three were stubs
+!     that raised the error "NOT IMPLEMENTED" at run time (#1150).
 !
 ! Examples
 !
@@ -73,12 +79,12 @@ TYPE, ABSTRACT :: AbstractPlot_
   !! the plot engine; one of the `PLOT_ENGINE_*` parameters
 CONTAINS
   PRIVATE
-  PROCEDURE, PUBLIC, PASS(obj) :: Initiate => plot_Initiate
-  !! initiates the plotting engine
+  PROCEDURE(plot_Initiate), DEFERRED, PUBLIC, PASS(obj) :: Initiate
+  !! initiates the plotting engine; every child type implements it
   PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => plot_Deallocate
   !! frees the data stored in the plot
-  PROCEDURE, PUBLIC, PASS(obj) :: Display => plot_Display
-  !! prints the content of the plot
+  PROCEDURE(plot_Display), DEFERRED, PUBLIC, PASS(obj) :: Display
+  !! prints the content of the plot; every child type implements it
 END TYPE AbstractPlot_
 
 !----------------------------------------------------------------------------
@@ -97,16 +103,20 @@ TYPE :: AbstractPlotPointer_
 END TYPE AbstractPlotPointer_
 
 !----------------------------------------------------------------------------
-!                                                Initiate@ConstructorMethods
+!                                                                    Initiate
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2022-07-06
 ! summary: Initiates the plotting engine.
 !
-! This routine is a stub in `AbstractPlot_`. It raises the error
-! "NOT IMPLEMENTED" and does nothing else.
-! A child type overrides it to set up its own engine.
+! Interface of the deferred binding `Initiate`. A child type
+! implements it to set up its own engine, for example to set
+! `plotEngine`.
+!
+! Changes:
+!   - 2026-12-22: abstract interface of a deferred binding. Before, a
+!     stub that raised the error "NOT IMPLEMENTED" (#1150).
 !
 ! Examples
 !
@@ -114,12 +124,13 @@ END TYPE AbstractPlotPointer_
 !
 ! See also: [[plot_Deallocate]], [[plot_Display]]
 
-INTERFACE
-  MODULE SUBROUTINE plot_Initiate(obj, param)
+ABSTRACT INTERFACE
+  SUBROUTINE plot_Initiate(obj, param)
+    IMPORT :: AbstractPlot_, ParameterList_
     CLASS(AbstractPlot_), INTENT(INOUT) :: obj
     !! the plot object
     TYPE(ParameterList_), OPTIONAL, INTENT(IN) :: param
-    !! options for the engine; the stub ignores it
+    !! options for the engine
   END SUBROUTINE plot_Initiate
 END INTERFACE
 
@@ -131,9 +142,13 @@ END INTERFACE
 ! date: 2022-07-06
 ! summary: Frees the data stored in the plot.
 !
-! This routine is a stub in `AbstractPlot_`. It raises the error
-! "NOT IMPLEMENTED" and does nothing else.
-! A child type overrides it to release its data.
+! Sets `plotEngine` back to its default, `PLOT_ENGINE_VTK`.
+! A child type that stores more data overrides it to release that
+! data too.
+!
+! Changes:
+!   - 2026-12-22: resets `plotEngine`. Before, a stub that raised the
+!     error "NOT IMPLEMENTED" (#1150).
 !
 ! Examples
 !
@@ -156,9 +171,12 @@ END INTERFACE
 ! date: 2022-07-06
 ! summary: Prints the content of the plot.
 !
-! This routine is a stub in `AbstractPlot_`. It raises the error
-! "NOT IMPLEMENTED" and does nothing else.
-! A child type overrides it to print its own data.
+! Interface of the deferred binding `Display`. A child type
+! implements it to print its own data.
+!
+! Changes:
+!   - 2026-12-22: abstract interface of a deferred binding. Before, a
+!     stub that raised the error "NOT IMPLEMENTED" (#1150).
 !
 ! Examples
 !
@@ -166,8 +184,9 @@ END INTERFACE
 !
 ! See also: [[plot_Initiate]]
 
-INTERFACE
-  MODULE SUBROUTINE plot_Display(obj, msg, unitno)
+ABSTRACT INTERFACE
+  SUBROUTINE plot_Display(obj, msg, unitno)
+    IMPORT :: AbstractPlot_, I4B
     CLASS(AbstractPlot_), INTENT(IN) :: obj
     !! the plot object
     CHARACTER(*), INTENT(IN) :: msg

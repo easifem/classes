@@ -21,33 +21,25 @@ IMPLICIT NONE
 CONTAINS
 
 !----------------------------------------------------------------------------
-!                                                                 Initiate
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE plot_Initiate
-  CHARACTER( LEN = * ), PARAMETER :: myName = "plot_Initiate"
-  CALL e%raiseError(modName //'::'//myName// ' - '// &
-    & 'NOT IMPLEMENTED')
-END PROCEDURE plot_Initiate
-
-!----------------------------------------------------------------------------
 !                                                                 Deallocate
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE plot_Deallocate
-  CHARACTER( LEN = * ), PARAMETER :: myName = "plot_Deallocate"
-  CALL e%raiseError(modName //'::'//myName// ' - '// &
-    & 'NOT IMPLEMENTED')
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "plot_Deallocate()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+obj%plotEngine = PLOT_ENGINE_VTK
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE plot_Deallocate
-
-!----------------------------------------------------------------------------
-!                                                                 Display
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE plot_Display
-  CHARACTER( LEN = * ), PARAMETER :: myName = "plot_Display"
-  CALL e%raiseError(modName //'::'//myName// ' - '// &
-    & 'NOT IMPLEMENTED')
-END PROCEDURE plot_Display
 
 END SUBMODULE ConstructorMethods
