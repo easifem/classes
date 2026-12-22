@@ -202,7 +202,6 @@ SUBROUTINE SetAllPoints(obj)
 #endif
 
   INTEGER(I4B) :: tsize, ipoint, ii, jj, poaSize
-  INTEGER(I4B), PARAMETER :: nsd = 2
   REAL(DFP) :: poa(3)
 
 #ifdef DEBUG_VER
@@ -222,13 +221,12 @@ SUBROUTINE SetAllPoints(obj)
       CALL RealMatrixGetColumn_( &
         obj=obj%points(1), col=ii, ans=poa, tsize=poaSize)
 
-      obj%allPoints(1:nsd, ipoint) = poa(1:nsd)
+      obj%allPoints(:, ipoint) = poa
 
       CALL RealMatrixGetColumn_( &
         obj=obj%points(2), col=jj, ans=poa, tsize=poaSize)
 
-      obj%allPoints(1:nsd, ipoint) = obj%allPoints(1:nsd, ipoint) &
-                                     + poa(1:nsd)
+      obj%allPoints(:, ipoint) = obj%allPoints(:, ipoint) + poa
 
     END DO
   END DO

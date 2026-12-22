@@ -200,8 +200,8 @@ END TYPE GmshStructuredMesh2Pointer_
 ! Sets up a structured 2D grid of quadrilateral cells.
 ! The grid is the tensor product of two sets of points.
 ! The point at position `(i, j)` has the coordinates
-! `pointsOnAxis1(:, i) + pointsOnAxis2(:, j)`.
-! The routine reads the first two coordinates. The third is zero.
+! `pointsOnAxis1(:, i) + pointsOnAxis2(:, j)`, for all three
+! coordinates. So the grid can lie on any plane, for example z = 1.
 !
 ! The routine does the following.
 !
@@ -218,12 +218,18 @@ END TYPE GmshStructuredMesh2Pointer_
 ! Debug builds check the size. Release builds do not.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-22: the z-coordinates of the points are used. Before,
+!     the routine read only x and y, and z was 0 (#1022).
+!
 ! Examples
 !
 ! - [test 1](|classes|GmshStructuredMesh2/examples/Initiate_test_1.F90)
 !   default options
 ! - [test 2](|classes|GmshStructuredMesh2/examples/Initiate_test_2.F90)
 !   with mesh types, coefficients and `recombineAll`
+! - [test 3](|classes|GmshStructuredMesh2/examples/Initiate_test_3.F90)
+!   a grid on a tilted plane
 !
 ! See also: [[obj_Generate]], [[obj_Deallocate]], [[obj_GetNodeNumber]]
 
