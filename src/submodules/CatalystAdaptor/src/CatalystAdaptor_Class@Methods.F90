@@ -88,8 +88,9 @@ IF (.NOT. ASSOCIATED(node)) THEN
   RETURN
 END IF
 
+! Catalyst is off unless the table asks for it (#1930)
 CALL GetValue(table=node, key="isActive", VALUE=obj%isActive, &
-              default_value=math%yes, origin=origin, stat=stat)
+              default_value=math%no, origin=origin, stat=stat)
 
 CALL GetValue(table=node, key="frequency", VALUE=obj%frequency, &
               default_value=math%one_i, origin=origin, stat=stat)
@@ -191,6 +192,18 @@ IF (.NOT. obj%isActive) THEN
 #endif
   RETURN
 END IF
+
+#ifdef DEBUG_VER
+! isActive is public; a program can set it without scripts (#1930)
+IF (.NOT. ALLOCATED(obj%scripts)) THEN
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+                    '[ARG ERROR] :: isActive is true, but scripts is '// &
+                    'not allocated. Call ImportFromToml with scripts.')
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+  RETURN
+END IF
+#endif
 
 #ifdef USE_CATALYST
 
