@@ -135,6 +135,8 @@ IF (isok) THEN
   END DO
 END IF
 
+CALL Display(obj%isBCOwner, "isBCOwner: ", unitNo=unitNo)
+
 CALL Display(obj%isMaxTotalNodeNumForBCSet, &
              "isMaxTotalNodeNumForBCSet: ", unitNo=unitNo)
 

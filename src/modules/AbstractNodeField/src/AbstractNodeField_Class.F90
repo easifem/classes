@@ -107,6 +107,7 @@ INTEGER(I4B), PARAMETER :: MYSTORAGEFORMAT = TypeFieldOpt%storageFormatDOF
 ! - `fedof`, `geofedof`, `fedofs`, `geofedofs`, `timefedof`,
 !   `timefedofs`: FEDOF pointers.
 ! - `dbc`, `nbc`, `nbc_point`: boundary conditions.
+! - `isBCOwner`: true when the field owns the boundary conditions.
 !
 ! Changes:
 !   - 2026-11-11: Moved dof, the FEDOF pointers, the boundary conditions
@@ -119,6 +120,8 @@ INTEGER(I4B), PARAMETER :: MYSTORAGEFORMAT = TypeFieldOpt%storageFormatDOF
 !     another module. Call the generics.
 !   - 2026-11-15: BLAS methods check that the fields have the same
 !     engine (#617).
+!   - 2026-12-22: Added `isBCOwner`. `Deallocate` frees the boundary
+!     conditions that the field owns.
 
 TYPE, ABSTRACT, EXTENDS(AbstractField_) :: AbstractNodeField_
   LOGICAL(LGT) :: isMaxTotalNodeNumForBCSet = math%no
@@ -146,6 +149,11 @@ TYPE, ABSTRACT, EXTENDS(AbstractField_) :: AbstractNodeField_
   !! Neumann boundary conditions on surfaces and edges
   TYPE(NeumannBCPointer_), ALLOCATABLE :: nbc_point(:)
   !! Neumann boundary conditions for point
+  LOGICAL(LGT) :: isBCOwner = math%no
+  !! True when the field owns the objects in `dbc`, `nbc` and
+  !! `nbc_point`. `ReadBCFromToml` sets it. A field made by
+  !! `Initiate(obj2=...)` shares the objects and does not own them.
+  !! `Deallocate` frees the objects only when it is true.
   REAL(DFP), ALLOCATABLE :: nodalValue(:, :)
   !! Internal array of nodal values for the Dirichlet and Neumann
   !! boundary conditions.
@@ -524,7 +532,9 @@ END INTERFACE
 ! 4. It shares the FEDOFs and the boundary conditions with `obj2`. The
 !    pointers `fedof`, `geofedof` and `timefedof` and the pointers in
 !    `fedofs`, `geofedofs`, `timefedofs`, `dbc`, `nbc` and `nbc_point`
-!    point to the same objects as in `obj2`.
+!    point to the same objects as in `obj2`. `obj` does not own the
+!    boundary conditions: `obj%isBCOwner` is false, and deallocating
+!    `obj` keeps them. Deallocate `obj` before `obj2`.
 !
 ! The routine passes `copyFull`, `copyStructure` and `usePointer` to
 ! `AbstractField_`. They have no effect now.
@@ -537,10 +547,14 @@ END INTERFACE
 ! Changes:
 !   - 2026-11-16: The routine copies `geofedofs` too. Before, it left
 !     `geofedofs` unallocated.
+!   - 2026-12-22: `obj` does not own the shared boundary conditions
+!     (`isBCOwner` is false).
 !
 ! Examples
 !
 ! - [test 1](|classes|AbstractNodeField/examples/Initiate_test_1.F90)
+! - [test 3](|classes|ScalarField/examples/Initiate_test_3.F90)
+!   deallocating the copy keeps the boundary conditions of `obj2`
 !
 ! See also: [[obj_Deallocate]], [[obj_Copy]]
 
@@ -761,17 +775,28 @@ END INTERFACE AbstractNodeFieldInitiate
 ! Releases all data of the field and returns it to the empty state.
 !
 ! 1. It deallocates the data of `AbstractField_`.
-! 2. It nullifies the FEDOF pointers and the boundary conditions, and
-!    deallocates their arrays. It does not touch the objects they point to.
-! 3. It deallocates the DOF object, the DOF data, the vector of values
+! 2. It nullifies the FEDOF pointers and deallocates their arrays. It
+!    does not touch the FEDOF objects.
+! 3. It deallocates `dbc`, `nbc` and `nbc_point`. When the field owns
+!    the boundary conditions (`isBCOwner`, set by `ReadBCFromToml`), it
+!    deallocates each boundary condition too. Otherwise it only
+!    nullifies the pointers, because another field owns them.
+! 4. It deallocates the DOF object, the DOF data, the vector of values
 !    and the work arrays.
 !
 ! After the call, `obj%IsInitiated()` is false and `obj%Size()` is zero.
+!
+! Changes:
+!   - 2026-12-22: It frees the boundary conditions that the field owns.
+!     Before, it only nullified the pointers, so the boundary
+!     conditions read from toml leaked.
 !
 ! Examples
 !
 ! - [test 1](|classes|AbstractNodeField/examples/Initiate_test_1.F90)
 !   shows `DEALLOCATE` after `Initiate`
+! - [test 1](|classes|AbstractNodeField/examples/GetMaxTotalNodeNumForBC_test_1.F90)
+!   frees the boundary conditions read from toml
 !
 ! See also: [[obj_Initiate1]]
 
@@ -2633,6 +2658,18 @@ END INTERFACE AbstractNodeFieldReadFEDOFFromToml
 !
 ! Initiate `obj` before the call. The child classes call this routine
 ! at the end of their `ImportFromToml1`.
+!
+! The field owns the boundary conditions it reads: the routine sets
+! `obj%isBCOwner`, and `Deallocate` frees them. Do not call it on a
+! field that shares its boundary conditions with another field (made
+! by `Initiate(obj2=...)`); debug mode checks this.
+!
+! Changes:
+!   - 2026-12-22: sets `isBCOwner`.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractNodeField/examples/GetMaxTotalNodeNumForBC_test_1.F90)
 !
 ! See also: [[obj_ReadOptsFromToml1]], [[obj_ReadFEDOFFromToml1]],
 ! [[VectorField_:obj_ImportFromToml1]]
