@@ -194,6 +194,8 @@ IF (n .NE. nterms) THEN
                           '[END] ')
   RETURN
 END IF
+
+CALL AssertError2(SIZE(obj), n, myName, "a=SIZE(obj), b=SIZE(xij, 2)")
 #endif
 
 degree = LagrangeDegree(order=order, elemType=elemType)

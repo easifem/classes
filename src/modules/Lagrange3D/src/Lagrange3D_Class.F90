@@ -268,6 +268,18 @@ END INTERFACE
 ! the given `order`. A debug build raises an error if it does not.
 ! @endnote
 !
+! @note
+! `obj` must have `SIZE(xij, 2)` entries.
+! @endnote
+!
+! Changes:
+!   - 2026-12-22: `obj` is an assumed-shape array. Its size was read from
+!     `xij` before gfortran had set it, so a debug build could stop.
+!
+! Examples
+!
+! - [test 1](|classes|Lagrange3D/examples/Lagrange3D_test_2.F90)
+!
 ! See also: [[Lagrange3D_:Initiate1]]
 
 INTERFACE
@@ -276,7 +288,7 @@ INTERFACE
     REAL(DFP), INTENT(IN) :: xij(:, :)
     !! interpolation points, `xij(:, j)` is point `j`, so
     !! `SIZE(xij, 1) = 3`
-    TYPE(Lagrange3D_), INTENT(INOUT) :: obj(SIZE(xij, 2))
+    TYPE(Lagrange3D_), INTENT(INOUT) :: obj(:)
     !! the polynomials to set, one for each point
     INTEGER(I4B), INTENT(IN) :: order
     !! polynomial order
