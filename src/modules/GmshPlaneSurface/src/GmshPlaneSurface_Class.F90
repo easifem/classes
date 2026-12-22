@@ -224,13 +224,19 @@ END INTERFACE
 ! date: 2026-03-24
 ! summary: Set an innerloop in GmshPlaneSurface
 !
-! Copies `innerloop` into the inner loop number `loopId`.
+! Copies `innerloop` into the inner loop number `loopId`. If that
+! entry has no loop yet, the method creates one.
 !
 ! @note
 ! Space for the inner loops must exist before the call. Call
 ! `AllocateInnerloops` or `Initiate` first. `loopId` must not exceed
 ! the current number of inner loops.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-22: allocates the loop of the entry. Before, it allocated
+!     the array of inner loops again, which stopped with "already
+!     allocated" (#975).
 !
 ! Examples
 !
