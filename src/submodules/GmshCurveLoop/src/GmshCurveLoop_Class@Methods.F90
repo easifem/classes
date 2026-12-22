@@ -208,6 +208,8 @@ MODULE PROCEDURE obj_Display
 CHARACTER(*), PARAMETER :: myName = "obj_Display()"
 #endif
 
+LOGICAL(LGT) :: isok
+
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
@@ -216,7 +218,10 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 CALL Display(msg, unitno=unitno)
 CALL Display(obj%indx, "indx: ", unitno=unitno)
 CALL Display(obj%reorient, "reorient: ", unitno=unitno)
-CALL Display(obj%curveId, "curveId: ", unitno=unitno)
+
+isok = ALLOCATED(obj%curveId)
+CALL Display(isok, "curveId allocated: ", unitno=unitno)
+IF (isok) CALL Display(obj%curveId, "curveId: ", unitno=unitno)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

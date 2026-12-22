@@ -334,12 +334,19 @@ END INTERFACE
 ! date: 2026-03-24
 ! summary: Display GmshCurveLoop
 !
-! Prints the message `msg`, then the id, the reorient flag and the
-! curve ids of the loop.
+! Prints the message `msg`, then the id and the reorient flag of the
+! loop, whether the curve ids are allocated, and the curve ids if they
+! are.
+!
+! Changes:
+!   - 2026-12-22: prints whether the curve ids are allocated. Before, a
+!     loop without curve ids passed an unallocated array to `Display`
+!     (#958).
 !
 ! Examples
 !
 ! - [test 1](|classes|GmshCurveLoop/examples/Display_test_1.F90)
+! - [test 2](|classes|GmshCurveLoop/examples/Display_test_2.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitno)
