@@ -1,4 +1,4 @@
-# Input of ImportFromToml_test_1.F90 to ImportFromToml_test_3.F90
+# Input of ImportFromToml_test_1.F90 to ImportFromToml_test_4.F90
 
 # A 3 x 3 grid with all the options.
 # meshTypeOnAxis1 and coeffOnAxis1 have one value; it is used on
@@ -30,3 +30,23 @@ pointsOnAxis1 = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]]
 pointsOnAxis2 = [[0.0, 0.0, 0.0], [0.0, 1.0, 0.0]]
 transfinitePointsOnAxis1 = [3]
 transfinitePointsOnAxis2 = [3]
+
+# Mesh type names: the full name counts, in any case. "PROGRESSION"
+# and "bump" are known; "Bumb" and "Parabolic" are not.
+[meshtypes]
+filename = "meshtypes.msh"
+pointsOnAxis1 = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [2.0, 0.0, 0.0]]
+pointsOnAxis2 = [[0.0, 0.0, 0.0], [0.0, 1.0, 0.0]]
+transfinitePointsOnAxis1 = [3, 3]
+transfinitePointsOnAxis2 = [3]
+meshTypeOnAxis1 = ["PROGRESSION", "bump"]
+meshTypeOnAxis2 = ["Bump"]
+
+[badmeshtypes]
+filename = "badmeshtypes.msh"
+pointsOnAxis1 = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [2.0, 0.0, 0.0]]
+pointsOnAxis2 = [[0.0, 0.0, 0.0], [0.0, 1.0, 0.0]]
+transfinitePointsOnAxis1 = [3, 3]
+transfinitePointsOnAxis2 = [3]
+meshTypeOnAxis1 = ["Bumb", "Parabolic"]
+meshTypeOnAxis2 = ["Progression"]
