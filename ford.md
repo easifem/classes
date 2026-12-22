@@ -165,6 +165,7 @@ src_dir: src/modules/OneDimLagrangeFE/src/
          src/modules/BlockMatrixFieldLis/src/
          src/modules/FieldFactory/src/
          src/modules/FieldUtility/src/
+         src/modules/QuadratureDataUtility/src/
          src/modules/AbstractLinSolver/src/
          src/modules/LinSolver/src/
          src/modules/LinSolverLis/src/
