@@ -28,6 +28,7 @@ USE VanGenuchtenMualemModel_Class, ONLY: VanGenuchtenMualemModel_
 IMPLICIT NONE
 PRIVATE
 PUBLIC :: CapillaryModelFactory
+PUBLIC :: GetCapillaryModelName
 
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: modName = "CapillaryFactory"
@@ -121,6 +122,62 @@ FUNCTION CapillaryModelFactory(name) RESULT(ans)
                           '[END] ')
 #endif
 END FUNCTION CapillaryModelFactory
+
+!----------------------------------------------------------------------------
+!                                                      GetCapillaryModelName
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-21
+! summary: Name of a capillary model, as its factory knows it
+!
+! Returns the name that [[CapillaryModelFactory]] needs to create a model of
+! the same type as `obj`. The materials write it to an HDF5 file, so that
+! `Import` can create the model again. A type that the factory does not
+! know gives an empty name and an error in debug builds.
+!
+! Returns:
+!   ans : CHARACTER(:), ALLOCATABLE - name of the model
+!
+! Examples
+!
+! - [test 1](|classes|CapillaryModel/examples/Export_test_1.F90)
+!
+! See also: [[CapillaryModelFactory]]
+
+FUNCTION GetCapillaryModelName(obj) RESULT(ans)
+  CLASS(AbstractCapillaryModel_), INTENT(IN) :: obj
+  !! capillary model
+  CHARACTER(:), ALLOCATABLE :: ans
+  !! name of the model
+
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "GetCapillaryModelName()"
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
+  SELECT TYPE (obj)
+  TYPE IS (GardnerModel_)
+    ans = "Gardner"
+  TYPE IS (VanGenuchtenMualemModel_)
+    ans = "VanGenuchtenMualem"
+  CLASS DEFAULT
+    ans = ""
+#ifdef DEBUG_VER
+    CALL e%RaiseError(modName//'::'//myName//' - '// &
+                      '[INTERNAL ERROR] :: No case found for this type')
+#endif
+  END SELECT
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+END FUNCTION GetCapillaryModelName
 
 !----------------------------------------------------------------------------
 !                                                              Include error
