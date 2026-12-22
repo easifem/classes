@@ -3,7 +3,7 @@
 baseContinuity = "H1"
 baseInterpolation = "Lagrange"
 ipType = "Equidistance"
-baseType = "Monomial"
+basisType = "Monomial"
 order = 2
 scaleForQuadOrder = 3
 quadOptName = "quadOpt"

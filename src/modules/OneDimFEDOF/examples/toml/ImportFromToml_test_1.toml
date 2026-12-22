@@ -10,7 +10,7 @@ scaleForQuadOrder = 2
 baseInterpolation = "Lagrange"
 baseContinuity = "H1"
 ipType = "Equidistance"
-baseType = "Monomial"
+basisType = "Monomial"
 quadOptName = "quadOpt"
 [fedof.quadOpt]
 quadratureType = "GaussLegendre"
