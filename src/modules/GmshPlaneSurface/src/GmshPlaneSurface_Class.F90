@@ -258,12 +258,14 @@ END INTERFACE
 ! summary: Append an inner loop to GmshPlaneSurface
 !
 ! Appends a copy of `innerloop` after the existing inner loops.
-! The number of inner loops grows by one.
+! The number of inner loops grows by one. If the array of inner loops
+! is full, or not allocated, it grows by two entries and keeps the
+! loops it holds.
 !
-! @note
-! The inner loops need storage before the call. Call
-! `AllocateInnerloops` or `Initiate` first, even with size zero.
-! @endnote
+! Changes:
+!   - 2026-12-22: works on a new surface. Before, it deallocated the
+!     array of inner loops although it was not allocated. The array
+!     grows by two entries, not one (#977).
 !
 ! Examples
 !

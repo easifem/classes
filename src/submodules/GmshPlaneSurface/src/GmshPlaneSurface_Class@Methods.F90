@@ -198,36 +198,26 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 isok = obj%innerloopsSize .LT. obj%innerloopsCapacity
-IF (isok) THEN
-  ! it means there is enough space to keep innerloop, so
-  ! we just set
-  obj%innerloopsSize = obj%innerloopsSize + 1
-  loopId = obj%innerloopsSize
-  CALL obj%SetInnerloop(innerloop=innerloop, loopId=loopId)
-ELSE
-
-  ! backup current innerloops in temp
-  tsize = obj%innerloopsCapacity
+IF (.NOT. isok) THEN
+  ! the array is full (or not allocated): grow it by
+  ! innerloopExpandSize entries and keep every pointer it holds
+  tsize = obj%innerloopsCapacity + innerloopExpandSize
   ALLOCATE (temp(tsize))
-  DO ii = 1, tsize
-    temp(ii)%ptr => obj%innerloops(ii)%ptr
-    obj%innerloops(ii)%ptr => NULL()
-  END DO
 
-  ! increase the size of innerloops
-  DEALLOCATE (obj%innerloops)
-  CALL obj%AllocateInnerloops(tsize=tsize + 1)
+  isok = ALLOCATED(obj%innerloops)
+  IF (isok) THEN
+    DO ii = 1, obj%innerloopsCapacity
+      temp(ii)%ptr => obj%innerloops(ii)%ptr
+    END DO
+  END IF
 
-  ! copying the original content
-  DO ii = 1, tsize
-    obj%innerloops(ii)%ptr => temp(ii)%ptr
-    temp(ii)%ptr => NULL()
-  END DO
-
-  DEALLOCATE (temp)
-  loopId = tsize + 1
-  CALL obj%SetInnerloop(innerloop=innerloop, loopId=loopId)
+  CALL MOVE_ALLOC(from=temp, to=obj%innerloops)
+  obj%innerloopsCapacity = tsize
 END IF
+
+obj%innerloopsSize = obj%innerloopsSize + 1
+loopId = obj%innerloopsSize
+CALL obj%SetInnerloop(innerloop=innerloop, loopId=loopId)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
