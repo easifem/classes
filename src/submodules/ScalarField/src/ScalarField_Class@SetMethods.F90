@@ -23,6 +23,7 @@ USE BaseType, ONLY: QuadraturePoint_
 USE BaseType, ONLY: ElemShapeData_
 USE BaseType, ONLY: math => TypeMathOpt
 USE DOF_Method, ONLY: GetNodeLoc
+USE DOF_Method, ONLY: OPERATOR(.tDOF.)
 USE DOF_Method, ONLY: OPERATOR(.tNodes.)
 USE ElemShapeData_Method, ONLY: ElemShapeDataDeallocate => DEALLOCATE
 USE ElemShapeData_Method, ONLY: GetInterpolation_
@@ -49,7 +50,6 @@ CHARACTER(*), PARAMETER :: myName = "obj_Set1()"
 LOGICAL(LGT) :: isok
 #endif
 
-INTEGER(I4B) :: indx
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -64,8 +64,13 @@ CALL AssertError1(isok, myName, &
 
 #include "./include/localNodeError.F90"
 
-indx = GetNodeLoc(obj=obj%dof, nodenum=globalNode, idof=math%one_i)
-CALL obj%SetSingle(indx=indx, VALUE=VALUE, scale=scale, &
+#ifdef DEBUG_VER
+! node n is at index n only with one DOF per node
+isok = (.tDOF. obj%dof) .EQ. 1
+CALL AssertError1(isok, myName, "ScalarField_ should have one DOF per node")
+#endif
+
+CALL obj%SetSingle(indx=globalNode, VALUE=VALUE, scale=scale, &
                    addContribution=addContribution)
 
 #ifdef DEBUG_VER
@@ -172,6 +177,12 @@ CALL AssertError1(isok, myName, "Not callable for Constant field")
 
 #include "./include/localNodeError.F90"
 
+#ifdef DEBUG_VER
+! node n is at index n only with one DOF per node
+isok = (.tDOF. obj%dof) .EQ. 1
+CALL AssertError1(isok, myName, "ScalarField_ should have one DOF per node")
+#endif
+
 tsize = SIZE(globalNode)
 DO ii = 1, tsize
   CALL obj%SetSingle( &
@@ -220,6 +231,12 @@ CALL AssertError1(isok, myName, "Size of value is not enought")
 #endif
 
 #include "./include/localNodeError.F90"
+
+#ifdef DEBUG_VER
+! node n is at index n only with one DOF per node
+isok = (.tDOF. obj%dof) .EQ. 1
+CALL AssertError1(isok, myName, "ScalarField_ should have one DOF per node")
+#endif
 
 CALL obj%SetMultiple(indx=globalNode, VALUE=VALUE, scale=scale, &
                      addContribution=addContribution)
