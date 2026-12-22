@@ -16,15 +16,14 @@
 !
 
 MODULE GmshStructuredMesh2_Class
-USE GlobalData, ONLY: I4B, DFP, LGT
-USE BaseType, ONLY: math => TypeMathOpt
-USE String_Class, ONLY: String
-USE ExceptionHandler_Class, ONLY: e
-USE FPL, ONLY: ParameterList_
-USE Gmsh_Class, ONLY: Gmsh_
-USE BaseType, ONLY: RealMatrix_
 USE BaseType, ONLY: IntVector_
+USE BaseType, ONLY: math => TypeMathOpt
+USE BaseType, ONLY: RealMatrix_
 USE BaseType, ONLY: RealVector_
+USE ExceptionHandler_Class, ONLY: e
+USE GlobalData, ONLY: I4B, DFP, LGT
+USE Gmsh_Class, ONLY: Gmsh_
+USE String_Class, ONLY: String
 USE Tomlf, ONLY: toml_table
 USE TxtFile_Class, ONLY: TxtFile_
 IMPLICIT NONE
@@ -109,13 +108,13 @@ TYPE :: GmshStructuredMesh2_
   !! Number of points on axis 1 and on axis 2
   REAL(DFP), ALLOCATABLE :: allPoints(:, :)
   !! Coordinates of all the points of the grid
-  TYPE(IntVector_) :: transfinitePoints(3)
+  TYPE(IntVector_) :: transfinitePoints(2)
   !! Number of transfinite points on each segment of an axis.
   !! `transfinitePoints(1)` is for axis 1.
   !! `transfinitePoints(2)` is for axis 2.
-  TYPE(RealVector_) :: transfiniteCoeff(3)
+  TYPE(RealVector_) :: transfiniteCoeff(2)
   !! Transfinite coefficient on each segment of an axis
-  TYPE(IntVector_) :: transfiniteMeshType(3)
+  TYPE(IntVector_) :: transfiniteMeshType(2)
   !! Mesh type code on each segment of an axis
   INTEGER(I4B), ALLOCATABLE :: edge_tfp(:)
   !! Number of transfinite points on each edge
@@ -298,7 +297,6 @@ INTERFACE
   MODULE SUBROUTINE obj_Deallocate(obj)
     CLASS(GmshStructuredMesh2_), INTENT(INOUT) :: obj
     !! Gmsh structured mesh
-    INTEGER(I4B) :: ii
   END SUBROUTINE obj_Deallocate
 END INTERFACE
 
@@ -382,7 +380,7 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                            GenerateCurves@GeneratreMethods
+!                                             GenerateCurves@GenerateMethods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -721,11 +719,19 @@ END INTERFACE
 ! Pass the file as `afile` or as `filename`.
 ! In debug builds, the routine stops with an error if the table
 ! `tomlName` does not exist.
+! If `printToml` is true, the routine prints the table to the screen
+! before it imports the object.
+!
+! Changes:
+!   - 2026-12-22: `printToml` prints the table. Before, the routine
+!     ignored it (#1025).
 !
 ! Examples
 !
 ! - [test 2](|classes|GmshStructuredMesh2/examples/ImportFromToml_test_2.F90)
 !   reads the table `minimal` of `GmshStructuredMesh2.toml`
+! - [test 5](|classes|GmshStructuredMesh2/examples/ImportFromToml_test_5.F90)
+!   prints the table `minimal` with `printToml`
 !
 ! See also: [[obj_ImportFromToml1]], [[obj_Initiate]]
 
@@ -742,8 +748,7 @@ INTERFACE
     !! name of the TOML file.
     !! The routine opens, reads and closes it.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! reserved to print the TOML data.
-    !! The routine ignores it at present.
+    !! if true, print the table to the screen. The default is false.
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 

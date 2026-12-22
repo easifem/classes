@@ -18,9 +18,9 @@
 SUBMODULE(GmshStructuredMesh2_Class) IOMethods
 USE Display_Method, ONLY: Display
 USE Display_Method, ONLY: ToString
+USE IntVector_Method, ONLY: IntVectorDisplay => Display
 USE RealMatrix_Method, ONLY: RealMatrixDisplay => Display
 USE RealVector_Method, ONLY: RealVectorDisplay => Display
-USE IntVector_Method, ONLY: IntVectorDisplay => Display
 IMPLICIT NONE
 
 #ifdef DEBUG_VER

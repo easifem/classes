@@ -16,14 +16,12 @@
 !
 
 SUBMODULE(GmshStructuredMesh2_Class) ConstructorMethods
-USE ReallocateUtility, ONLY: Reallocate
 USE InputUtility, ONLY: Input
+USE ReallocateUtility, ONLY: Reallocate
 
 USE RealMatrix_Method, ONLY: RealMatrixInitiate => Initiate
 USE RealMatrix_Method, ONLY: RealMatrixDeallocate => DEALLOCATE
-USE RealMatrix_Method, ONLY: RealMatrixGet => Get
 USE RealMatrix_Method, ONLY: RealMatrixGetColumn_ => GetColumn_
-USE RealMatrix_Method, ONLY: RealMatrixSet => Set
 
 USE IntVector_Method, ONLY: IntVectorInitiate => Initiate
 USE IntVector_Method, ONLY: IntVectorDeallocate => DEALLOCATE
@@ -38,8 +36,10 @@ USE RealVector_Method, ONLY: RealVectorGet => Get
 USE String_Class, ONLY: StringReallocate => Reallocate
 IMPLICIT NONE
 
+#ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: &
   modName = "GmshStructuredMesh2_Class@ConstructorMethods.F90"
+#endif
 
 CONTAINS
 
@@ -49,10 +49,9 @@ CONTAINS
 
 MODULE PROCEDURE obj_Initiate
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "mesh_Initiate()"
-#endif
-
+CHARACTER(*), PARAMETER :: myName = "obj_Initiate()"
 INTEGER(I4B) :: ii, jj
+#endif
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
