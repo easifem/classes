@@ -172,10 +172,10 @@ CALL GetQuadratureWeights_(obj=facetQuad, weights=facetElemsd%ws, &
 
 CALL Reallocate(obj%temp, nips, tdof, 3, isExpand=.TRUE., expandFactor=2_I4B)
 
-! order, xij, refLine, orient, ans, nrow, ncol
+! The facet quadrature points lie on [-1, 1].
 CALL HeirarchicalBasis_Line_( &
   order=obj%faceOrder(1, localFaceNumber), &
-  xij=facetQuad%points(1:facetQuad%txi, 1:nips), refLine=obj%refelemDomain, &
+  xij=facetQuad%points(1:facetQuad%txi, 1:nips), refLine="BIUNIT", &
   ans=obj%temp(:, :, 1), nrow=indx(3), ncol=indx(4), &
   orient=obj%faceOrient(1, localFaceNumber))
 
@@ -185,7 +185,7 @@ END DO
 
 CALL HeirarchicalBasisGradient_Line_( &
   order=obj%faceOrder(1, localFaceNumber), &
-  xij=facetQuad%points(1:facetQuad%txi, 1:nips), refLine=obj%refelemDomain, &
+  xij=facetQuad%points(1:facetQuad%txi, 1:nips), refLine="BIUNIT", &
   ans=obj%temp, dim1=indx(5), dim2=indx(6), dim3=indx(7), &
   orient=obj%faceOrient(1, localFaceNumber))
 

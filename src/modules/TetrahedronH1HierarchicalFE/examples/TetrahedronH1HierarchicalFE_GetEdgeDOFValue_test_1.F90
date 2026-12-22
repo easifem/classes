@@ -38,10 +38,9 @@ USE UserFunction_Class, ONLY: UserFunction_
 IMPLICIT NONE
 REAL(DFP), PARAMETER :: tol = 1.0E-9_DFP
 REAL(DFP), PARAMETER :: c(3) = [0.25_DFP, 0.5_DFP, -0.25_DFP]
-! Corners of the biunit reference tetrahedron
+! Corners of the unit reference tetrahedron
 REAL(DFP), PARAMETER :: corner(3, 4) = RESHAPE([ &
-                        -1, -1, -1, 1, -1, -1, -1, 1, -1, -1, -1, 1], &
-                        [3, 4])
+                        0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1], [3, 4])
 ! Points of an edge, from its first vertex (0) to the second (1)
 INTEGER(I4B), PARAMETER :: np = 5
 REAL(DFP), PARAMETER :: s(np) = [0.0_DFP, 0.13_DFP, 0.42_DFP, 0.77_DFP, &
