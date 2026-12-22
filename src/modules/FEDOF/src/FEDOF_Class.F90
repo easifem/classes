@@ -335,6 +335,9 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: GetMaxTotalQuadraturePoints => &
     obj_GetMaxTotalQuadraturePoints
   !! Get the largest number of quadrature points of an element
+  PROCEDURE, PUBLIC, PASS(obj) :: GetQuadraturePointData_ => &
+    obj_GetQuadraturePointData_
+  !! Get the coordinates and weights of all quadrature points
   PROCEDURE, PUBLIC, PASS(obj) :: GetFEPointer => obj_GetFEPointer
   !! Get the finite element of an element
   PROCEDURE, PUBLIC, PASS(obj) :: GetSumElemTotalDOF => obj_GetSumElemTotalDOF
@@ -2512,7 +2515,8 @@ END INTERFACE
 !
 ! - [test 1](|classes|FEDOF/examples/GetTotalQuadraturePoints_test_1.F90)
 !
-! See also: [[obj_GetMaxTotalQuadraturePoints]], [[obj_SetFE]]
+! See also: [[obj_GetMaxTotalQuadraturePoints]],
+! [[obj_GetQuadraturePointData_]], [[obj_SetFE]]
 
 INTERFACE
   MODULE FUNCTION obj_GetTotalQuadraturePoints(obj, globalElement, &
@@ -2577,6 +2581,66 @@ INTERFACE
     INTEGER(I4B) :: ans
     !! largest number of quadrature points of an element
   END FUNCTION obj_GetMaxTotalQuadraturePoints
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                         GetQuadraturePointData_@GetMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-22
+! summary: Get the coordinates and weights of all quadrature points
+!
+! Returns the global coordinates of the quadrature points of all
+! elements. It also returns their integration weights if you pass
+! `weight`. The routine does not allocate the results.
+!
+! - `coord(:, ips, iel)` holds the coordinates of point `ips` of the
+!   local element `iel`.
+! - `nips(iel)` is the number of points of the element. It is zero for
+!   an inactive element.
+! - `weight(ips, iel)` is the quadrature weight times the Jacobian times
+!   the thickness. The sum over the points of an element is its length,
+!   area or volume.
+!
+! The columns `ips > nips(iel)` are zero. In 1D and 2D meshes the unused
+! coordinates are zero too.
+!
+! Get the sizes from `GetMaxTotalQuadraturePoints` (`maxNips`) and
+! `GetTotalElements` of the mesh (`nelem`).
+!
+!```fortran
+! ALLOCATE (coord(3, maxNips, nelem), weight(maxNips, nelem), nips(nelem))
+! CALL fedof%GetQuadraturePointData_(geofedof=geofedof, coord=coord, &
+!                                    nips=nips, weight=weight)
+!```
+!
+! @note
+! The routine calls `SetFE` of `obj` and `geofedof` for each active
+! element. Call `SetFE` again before you use their finite elements.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|FEDOF/examples/GetQuadraturePointData_test_1.F90)
+!
+! See also: [[obj_GetTotalQuadraturePoints]],
+! [[obj_GetMaxTotalQuadraturePoints]], [[obj_SetFE]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_GetQuadraturePointData_(obj, geofedof, coord, &
+                                                nips, weight)
+    CLASS(FEDOF_), INTENT(INOUT) :: obj
+    !! FEDOF object that gives the quadrature points
+    CLASS(FEDOF_), INTENT(INOUT) :: geofedof
+    !! FEDOF object of the geometry, on the same mesh as `obj`
+    REAL(DFP), INTENT(INOUT) :: coord(:, :, :)
+    !! coordinates; the size must be at least `(3, maxNips, nelem)`
+    INTEGER(I4B), INTENT(INOUT) :: nips(:)
+    !! number of points of each element; the size must be at least `nelem`
+    REAL(DFP), OPTIONAL, INTENT(INOUT) :: weight(:, :)
+    !! integration weights; the size must be at least `(maxNips, nelem)`
+  END SUBROUTINE obj_GetQuadraturePointData_
 END INTERFACE
 
 !----------------------------------------------------------------------------

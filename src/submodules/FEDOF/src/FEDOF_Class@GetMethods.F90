@@ -1092,6 +1092,99 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_GetMaxTotalQuadraturePoints
 
 !----------------------------------------------------------------------------
+!                                                    GetQuadraturePointData_
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetQuadraturePointData_
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = 'obj_GetQuadraturePointData_()'
+INTEGER(I4B) :: maxNips
+#endif
+
+CLASS(AbstractFE_), POINTER :: feptr, geofeptr
+TYPE(ElemShapeData_) :: elemsd, geoelemsd
+TYPE(QuadraturePoint_) :: quad
+REAL(DFP), ALLOCATABLE :: xij(:, :)
+INTEGER(I4B) :: telements, iel, nrow, ncol, ips, nsd
+LOGICAL(LGT) :: isok, isWeight
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+telements = obj%mesh%GetTotalElements()
+isWeight = PRESENT(weight)
+
+#ifdef DEBUG_VER
+maxNips = obj%GetMaxTotalQuadraturePoints()
+
+isok = ALL(SHAPE(coord) .GE. [3_I4B, maxNips, telements])
+CALL AssertError1(isok, myName, &
+                  'coord is too small; its size must be at least (3, '// &
+                  ToString(maxNips)//', '//ToString(telements)//')')
+
+isok = SIZE(nips) .GE. telements
+CALL AssertError1(isok, myName, &
+                  'nips is too small; its size must be at least '// &
+                  ToString(telements))
+
+IF (isWeight) THEN
+  isok = ALL(SHAPE(weight) .GE. [maxNips, telements])
+  CALL AssertError1(isok, myName, &
+                    'weight is too small; its size must be at least ('// &
+                    ToString(maxNips)//', '//ToString(telements)//')')
+END IF
+#endif
+
+ALLOCATE (xij(3, geofedof%GetMaxTotalConnectivity()))
+
+elemLoop: DO iel = 1, telements
+  nips(iel) = 0
+  coord(:, :, iel) = 0.0_DFP
+  IF (isWeight) weight(:, iel) = 0.0_DFP
+
+  isok = obj%mesh%IsElementActive(globalElement=iel, islocal=math%yes)
+  IF (.NOT. isok) CYCLE elemLoop
+
+  CALL obj%SetFE(globalElement=iel, islocal=math%yes)
+  CALL geofedof%SetFE(globalElement=iel, islocal=math%yes)
+
+  feptr => obj%GetFEPointer(globalElement=iel, islocal=math%yes)
+  geofeptr => geofedof%GetFEPointer(globalElement=iel, islocal=math%yes)
+
+  CALL obj%mesh%GetNodeCoord(nodeCoord=xij, nrow=nrow, ncol=ncol, &
+                             globalElement=iel, islocal=math%yes)
+
+  CALL feptr%GetGlobalElemShapeData2( &
+    geofeptr=geofeptr, elemsd=elemsd, geoelemsd=geoelemsd, &
+    xij=xij(1:nrow, 1:ncol), quad=quad)
+
+  nips(iel) = elemsd%nips
+  nsd = elemsd%nsd
+
+  DO ips = 1, elemsd%nips
+    coord(1:nsd, ips, iel) = elemsd%coord(1:nsd, ips)
+  END DO
+
+  IF (isWeight) THEN
+    DO ips = 1, elemsd%nips
+      weight(ips, iel) = elemsd%ws(ips) * elemsd%js(ips) * &
+                         elemsd%thickness(ips)
+    END DO
+  END IF
+END DO elemLoop
+
+DEALLOCATE (xij)
+NULLIFY (feptr, geofeptr)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_GetQuadraturePointData_
+
+!----------------------------------------------------------------------------
 !                                                      GetFacetConnectivity_
 !----------------------------------------------------------------------------
 
