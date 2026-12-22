@@ -16,13 +16,13 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 MODULE GmshPoint_Class
+USE BaseType, ONLY: math => TypeMathOpt
 USE GlobalData, ONLY: I4B
 USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: LGT
-USE BaseType, ONLY: math => TypeMathOpt
+USE Gmsh_Class, ONLY: Gmsh_
 USE tomlf, ONLY: toml_table
 USE TxtFile_Class, ONLY: TxtFile_
-USE Gmsh_Class, ONLY: Gmsh_
 IMPLICIT NONE
 
 PRIVATE
@@ -432,13 +432,17 @@ END INTERFACE
 ! The output starts with `msg`.
 ! It then lists `x`, `y`, `z`, `meshSize` and `indx`.
 !
+! Changes:
+!   - 2026-12-22: `obj` is INTENT(IN). Before, it was INTENT(INOUT),
+!     although the method only reads it (#964).
+!
 ! Examples
 !
 ! - [test 1](|classes|GmshPoint/examples/Display_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitno)
-    CLASS(GmshPoint_), INTENT(INOUT) :: obj
+    CLASS(GmshPoint_), INTENT(IN) :: obj
     !! the gmsh point
     CHARACTER(*), INTENT(IN) :: msg
     !! message printed before the data
@@ -491,10 +495,17 @@ END INTERFACE
 ! The table keys are those of [[obj_ImportFromToml1]].
 !
 ! Pass either `afile` or `filename` to give the source of the config.
+! If `printToml` is true, the method prints the table to the screen
+! before it reads the point.
+!
+! Changes:
+!   - 2026-12-22: `printToml` prints the table. Before, the method
+!     ignored it (#964).
 !
 ! Examples
 !
 ! - [test 1](|classes|GmshPoint/examples/ImportFromToml_test_1.F90)
+! - [test 2](|classes|GmshPoint/examples/ImportFromToml_test_2.F90)
 !
 ! See also: [[obj_ImportFromToml1]]
 
@@ -511,7 +522,8 @@ INTERFACE
     !! name of the toml file
     !! The method opens, reads and closes this file.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! not used yet; the method ignores it
+    !! If true, print the table to the screen.
+    !! Default: false
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 
@@ -567,10 +579,18 @@ END INTERFACE GmshPointImportFromToml
 ! Reads the toml config from a file or an open text file.
 ! It then reads the array called `tomlName` into `obj`.
 ! The rules for `obj` and the array are those of [[obj_ImportFromToml3]].
+! If `printToml` is true and the array is in the config, the method
+! prints each table of the array to the screen before it reads the
+! points.
+!
+! Changes:
+!   - 2026-12-22: `printToml` prints the array. Before, the method
+!     ignored it (#964).
 !
 ! Examples
 !
 ! - [test 1](|classes|GmshPoint/examples/GmshPointImportFromToml_test_1.F90)
+! - [test 2](|classes|GmshPoint/examples/GmshPointImportFromToml_test_2.F90)
 !
 ! See also: [[obj_ImportFromToml3]]
 
@@ -587,7 +607,8 @@ INTERFACE GmshPointImportFromToml
     !! name of the toml file
     !! The method opens, reads and closes this file.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! not used yet; the method ignores it
+    !! If true, print each table of the array to the screen.
+    !! Default: false
   END SUBROUTINE obj_ImportFromToml4
 END INTERFACE GmshPointImportFromToml
 

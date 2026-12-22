@@ -16,8 +16,8 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(GmshPoint_Class) Methods
-USE ExceptionHandler_Class, ONLY: e
 USE Display_Method, ONLY: Display
+USE ExceptionHandler_Class, ONLY: e
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -298,9 +298,5 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_Display
-
-!----------------------------------------------------------------------------
-!                                                             Include Errors
-!----------------------------------------------------------------------------
 
 END SUBMODULE Methods

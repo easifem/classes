@@ -17,9 +17,6 @@
 
 SUBMODULE(GmshPoint_Class) GmshMethods
 USE ExceptionHandler_Class, ONLY: e
-USE Display_Method, ONLY: Display
-USE Display_Method, ONLY: ToString
-USE ReallocateUtility, ONLY: Reallocate
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -38,7 +35,7 @@ CHARACTER(*), PARAMETER :: myName = "obj_CreateGmshModel()"
 #endif
 
 LOGICAL(LGT) :: isok
-INTEGER(I4B) :: ierr
+INTEGER(I4B) :: tag
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -47,8 +44,9 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 isok = obj%indx .NE. math%zero_i
 IF (isok) THEN
-  ierr = gmsh%model%geo%AddPoint( &
-         x=obj%x, y=obj%y, z=obj%z, meshSize=obj%meshSize, tag=obj%indx)
+  ! Gmsh returns the tag, which is obj%indx
+  tag = gmsh%model%geo%AddPoint( &
+        x=obj%x, y=obj%y, z=obj%z, meshSize=obj%meshSize, tag=obj%indx)
 ELSE
   obj%indx = gmsh%model%geo%AddPoint( &
              x=obj%x, y=obj%y, z=obj%z, meshSize=obj%meshSize)
@@ -59,11 +57,5 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_CreateGmshModel
-
-!----------------------------------------------------------------------------
-!                                                             Include Errors
-!----------------------------------------------------------------------------
-
-#include "../../include/errors.F90"
 
 END SUBMODULE GmshMethods
