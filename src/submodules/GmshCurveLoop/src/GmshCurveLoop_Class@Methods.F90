@@ -16,8 +16,8 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(GmshCurveLoop_Class) Methods
-USE ExceptionHandler_Class, ONLY: e
 USE Display_Method, ONLY: Display
+USE ExceptionHandler_Class, ONLY: e
 USE ReallocateUtility, ONLY: Reallocate
 USE SafeSizeUtility, ONLY: SafeSize
 IMPLICIT NONE
@@ -259,9 +259,5 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_Copy
-
-!----------------------------------------------------------------------------
-!                                                             Include Errors
-!----------------------------------------------------------------------------
 
 END SUBMODULE Methods

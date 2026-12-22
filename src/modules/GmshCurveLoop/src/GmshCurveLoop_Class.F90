@@ -16,13 +16,12 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 MODULE GmshCurveLoop_Class
-USE GlobalData, ONLY: I4B
-USE GlobalData, ONLY: DFP
-USE GlobalData, ONLY: LGT
 USE BaseType, ONLY: math => TypeMathOpt
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
+USE Gmsh_Class, ONLY: Gmsh_
 USE tomlf, ONLY: toml_table
 USE TxtFile_Class, ONLY: TxtFile_
-USE Gmsh_Class, ONLY: Gmsh_
 IMPLICIT NONE
 
 PRIVATE
@@ -376,6 +375,8 @@ END INTERFACE
 !   - 2026-12-22: prints whether the curve ids are allocated. Before, a
 !     loop without curve ids passed an unallocated array to `Display`
 !     (#958).
+!   - 2026-12-22: `obj` is INTENT(IN). Before, it was INTENT(INOUT),
+!     although the method only reads it (#961).
 !
 ! Examples
 !
@@ -384,7 +385,7 @@ END INTERFACE
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitno)
-    CLASS(GmshCurveLoop_), INTENT(INOUT) :: obj
+    CLASS(GmshCurveLoop_), INTENT(IN) :: obj
     !! the curve loop
     CHARACTER(*), INTENT(IN) :: msg
     !! message printed before the data
@@ -442,10 +443,17 @@ END INTERFACE
 ! The file comes from `afile` if given, else from `filename`.
 ! The table has the same keys as in
 ! [[GmshCurveLoop_:ImportFromToml1]].
+! If `printToml` is true, the routine prints the table to the screen
+! before it reads the loop.
+!
+! Changes:
+!   - 2026-12-22: `printToml` prints the table. Before, the routine
+!     ignored it (#961).
 !
 ! Examples
 !
 ! - [test 1](|classes|GmshCurveLoop/examples/ImportFromToml_test_1.F90)
+! - [test 2](|classes|GmshCurveLoop/examples/ImportFromToml_test_2.F90)
 !
 ! See also: [[GmshCurveLoop_:ImportFromToml1]]
 
@@ -461,7 +469,8 @@ INTERFACE
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
     !! name of the toml file; the routine opens, reads and closes it
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! not used by this routine
+    !! If true, print the table to the screen.
+    !! Default: false
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 
@@ -525,10 +534,18 @@ END INTERFACE GmshCurveLoopImportFromToml
 !
 ! The file comes from `afile` if given, else from `filename`.
 ! `obj` need not be allocated.
+! If `printToml` is true and the array is in the file, the routine
+! prints each table of the array to the screen before it reads the
+! loops.
+!
+! Changes:
+!   - 2026-12-22: `printToml` prints the array. Before, the routine
+!     ignored it (#964, #961).
 !
 ! Examples
 !
 ! - [test 1](|classes|GmshCurveLoop/examples/GmshCurveLoopImportFromToml_test_1.F90)
+! - [test 3](|classes|GmshCurveLoop/examples/GmshCurveLoopImportFromToml_test_3.F90)
 !
 ! See also: [[GmshCurveLoop_:ImportFromToml3]]
 
@@ -544,7 +561,8 @@ INTERFACE GmshCurveLoopImportFromToml
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
     !! name of the toml file; the routine opens, reads and closes it
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! not used by this routine
+    !! If true, print each table of the array to the screen.
+    !! Default: false
   END SUBROUTINE obj_ImportFromToml4
 END INTERFACE GmshCurveLoopImportFromToml
 
