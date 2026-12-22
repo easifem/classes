@@ -23,8 +23,10 @@ SUBMODULE(LinSolverFactory) Methods
 USE ExceptionHandler_Class, ONLY: e
 USE LinSolver_Class, ONLY: LinSolver_
 USE LinSolverLis_Class, ONLY: LinSolverLis_
-
 IMPLICIT NONE
+
+CHARACTER(*), PARAMETER :: modName = "LinSolverFactory@Methods.F90"
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -32,7 +34,12 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE LinearSolverFactory
-CHARACTER(LEN=*), PARAMETER :: myName = "LinearSolverFactory()"
+CHARACTER(*), PARAMETER :: myName = "LinearSolverFactory()"
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
 
 SELECT CASE (engine)
 
@@ -42,27 +49,16 @@ CASE ("NATIVE_SERIAL")
 CASE ("LIS_OMP")
   ALLOCATE (LinSolverLis_ :: ans)
 
-! CASE ("NATIVE_OMP")
-!   CALL e%RaiseError(modName//'::'//myName//" - "// &
-!        'NATIVE_OMP engine is not available currently!! We are working on it.')
-!
-! CASE ("NATIVE_MPI")
-!   CALL e%RaiseError(modName//'::'//myName//" - "// &
-!        'NATIVE_MPI engine is not available currently!! We are working on it.')
-!
-! CASE ("PETSC")
-!   CALL e%RaiseError(modName//'::'//myName//" - "// &
-!             'PETSC engine is not available currently!! We are working on it.')
-!
-! CASE ("LIS_MPI")
-!   CALL e%RaiseError(modName//'::'//myName//" - "// &
-!           'LIS_MPI engine is not available currently!! We are working on it.')
-
 CASE DEFAULT
   CALL e%RaiseError(modName//'::'//myName//' - '// &
                     'No case found for given engine')
 
 END SELECT
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE LinearSolverFactory
 
 END SUBMODULE Methods
