@@ -2,7 +2,7 @@
 ! date: 2026-12-13
 ! summary: Initiate a Gmsh point and read it back with the getters
 !
-! A new point is at the origin with meshSize = 1 and indx = 1.
+! A new point is at the origin with meshSize = 0 and indx = 0.
 ! Initiate sets all five values at once.
 
 PROGRAM main
@@ -23,8 +23,8 @@ BLOCK
   CALL OK(ABS(obj%GetX()) .LT. tol, "default x")
   CALL OK(ABS(obj%GetY()) .LT. tol, "default y")
   CALL OK(ABS(obj%GetZ()) .LT. tol, "default z")
-  CALL OK(ABS(obj%GetMeshSize() - 1.0_DFP) .LT. tol, "default meshSize")
-  CALL OK(obj%GetIndx() .EQ. 1, "default indx")
+  CALL OK(ABS(obj%GetMeshSize()) .LT. tol, "default meshSize")
+  CALL OK(obj%GetIndx() .EQ. 0, "default indx")
 END BLOCK
 
 CALL obj%Initiate(x=1.5_DFP, y=-2.0_DFP, z=0.25_DFP, &
