@@ -318,8 +318,12 @@ END INTERFACE
 !
 ! @note
 ! `x`, `y` and `z` must have the same shape. `SIZE(label)` must equal
-! `SIZE(w, 2)`. Otherwise the routine raises an error and writes no file.
+! `SIZE(w, 2)`. A debug build checks this: it raises an error and
+! writes no file.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-22: checks the input only in a debug build (#1186).
 !
 ! Examples
 !
@@ -521,12 +525,18 @@ END INTERFACE
 ! This is a specific form of the generic `Plot`.
 !
 ! @note
-! `x`, `y` and `z` must have the same shape.
+! `x`, `y` and `z` must have the same shape. A debug build checks this:
+! it raises an error and writes no file.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-22: checks the input only in a debug build. After an error
+!     it returns and writes no file; before, it went on (#1186).
 !
 ! Examples
 !
 ! - [test 1](|classes|VTKPlot/examples/Plot_test_1.F90)
+! - [test 4](|classes|VTKPlot/examples/Plot_test_4.F90)
 !
 ! See also: [[VTKPlot_:vts_plot_x1y1z1]]
 
@@ -560,9 +570,13 @@ END INTERFACE
 ! This is a specific form of the generic `Plot`.
 !
 ! @note
-! `x`, `y` and `z` must have the same shape. `w` should have that shape
-! too.
+! `x`, `y` and `z` must have the same shape. A debug build checks this:
+! it raises an error and writes no file. `w` should have that shape too.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-22: checks the input only in a debug build. After an error
+!     it returns and writes no file; before, it went on (#1186).
 !
 ! Examples
 !
@@ -605,8 +619,12 @@ END INTERFACE
 !
 ! @note
 ! `x`, `y` and `z` must have the same shape. `SIZE(label)` must equal
-! `SIZE(w, 4)`. Otherwise the routine raises an error and writes no file.
+! `SIZE(w, 4)`. A debug build checks this: it raises an error and
+! writes no file.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-22: checks the input only in a debug build (#1186).
 !
 ! Examples
 !
@@ -805,12 +823,15 @@ END INTERFACE
 !
 ! @note
 ! `x`, `y` and `z` must have the same size, and `SIZE(w, 1)` must
-! equal that size. Otherwise the routine raises an error.
+! equal that size. A debug build checks this: it raises an error and
+! writes no file.
 ! @endnote
 !
 ! Changes:
 !   - 2026-12-22: writes one vertex cell per point. Before, the file had
 !     no cells, so ParaView drew nothing in its default view (#1185).
+!   - 2026-12-22: checks the input only in a debug build. After an error
+!     it returns and writes no file; before, it went on (#1186).
 !
 ! Examples
 !
@@ -943,17 +964,20 @@ END INTERFACE
 !
 ! @note
 ! `f` must point to a function. It takes the point `[x, y, z]` and
-! returns a scalar. `x`, `y` and `z` must have the same shape. Otherwise
-! the routine raises an error.
+! returns a scalar. `x`, `y` and `z` must have the same shape. A debug
+! build checks both: it raises an error and writes no file.
 ! @endnote
 !
 ! Changes:
 !   - 2026-12-22: no longer crashes when it calls `f`. gfortran called
 !     `f` without the array descriptor of the point (#1188).
+!   - 2026-12-22: checks the input only in a debug build. After an error
+!     it returns and writes no file; before, it went on (#1186).
 !
 ! Examples
 !
 ! - [test 3](|classes|VTKPlot/examples/Plot_test_3.F90)
+! - [test 4](|classes|VTKPlot/examples/Plot_test_4.F90)
 !
 ! See also: [[VTKPlot_:vts_plot_x2y2f]], [[VTKPlot_:vts_plot_x3y3z3]]
 
