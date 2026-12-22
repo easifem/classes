@@ -38,7 +38,7 @@ CHARACTER(*), PARAMETER :: myName = "obj_CreateGmshModel()"
 #endif
 
 LOGICAL(LGT) :: isok
-INTEGER(I4B) :: ierr, ii
+INTEGER(I4B) :: ierr, ii, nn
 INTEGER(I4B), ALLOCATABLE :: wireTags(:)
 
 #ifdef DEBUG_VER
@@ -54,20 +54,24 @@ DO ii = 1, obj%innerloopsSize
   CALL obj%innerloops(ii)%ptr%CreateGmshModel(gmsh=gmsh)
 END DO
 
+! wireTags(1:nn) holds the outer loop and the inner loops that exist
 CALL Reallocate(wireTags, obj%innerloopsSize + 1)
-wireTags(1) = obj%outerloop%GetIndx()
+nn = 1
+wireTags(nn) = obj%outerloop%GetIndx()
 
 DO ii = 1, obj%innerloopsSize
   isok = ASSOCIATED(obj%innerloops(ii)%ptr)
   IF (.NOT. isok) CYCLE
-  wireTags(ii + 1) = obj%innerloops(ii)%ptr%GetIndx()
+  nn = nn + 1
+  wireTags(nn) = obj%innerloops(ii)%ptr%GetIndx()
 END DO
 
 isok = obj%indx .NE. 0
 IF (isok) THEN
-  ierr = gmsh%model%geo%AddPlaneSurface(wireTags=wireTags, tag=obj%indx)
+  ierr = gmsh%model%geo%AddPlaneSurface(wireTags=wireTags(1:nn), &
+                                        tag=obj%indx)
 ELSE
-  obj%indx = gmsh%model%geo%AddPlaneSurface(wireTags=wireTags)
+  obj%indx = gmsh%model%geo%AddPlaneSurface(wireTags=wireTags(1:nn))
 END IF
 
 #ifdef DEBUG_VER
