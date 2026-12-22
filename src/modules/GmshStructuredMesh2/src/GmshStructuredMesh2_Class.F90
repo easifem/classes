@@ -625,10 +625,16 @@ END INTERFACE
 ! The same holds for `coeffOnAxis1` and `coeffOnAxis2`.
 ! If a mesh type key is absent, `Initiate` uses its default.
 !
+! Changes:
+!   - 2026-12-22: a missing `filename` gives the default. Before, a
+!     debug build stopped with "filename not found." (#1020).
+!
 ! Examples
 !
 ! - [test 1](|classes|GmshStructuredMesh2/examples/ImportFromToml_test_1.F90)
 !   reads the table `mesh` of `GmshStructuredMesh2.toml`
+! - [test 3](|classes|GmshStructuredMesh2/examples/ImportFromToml_test_3.F90)
+!   reads a table without `filename`
 !
 ! See also: [[obj_ImportFromToml2]], [[obj_Initiate]]
 
