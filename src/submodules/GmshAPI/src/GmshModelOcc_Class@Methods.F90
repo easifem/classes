@@ -20,6 +20,7 @@ USE BaseType, ONLY: math => TypeMathOpt
 USE ReallocateUtility, ONLY: Reallocate
 USE InputUtility, ONLY: Input
 USE ExceptionHandler_Class, ONLY: e
+USE ISO_C_BINDING, ONLY: C_CHAR
 USE ISO_C_BINDING, ONLY: C_INT
 USE ISO_C_BINDING, ONLY: C_SIZE_T
 USE ISO_C_BINDING, ONLY: C_LOC
@@ -162,8 +163,10 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+! centerTag is the center of the arc: center = 1 (#1932)
 ans = GmshModelOccAddCircleArc(startTag, centerTag, endTag, &
-                               Input(math%minus_one_i, tag), ierr)
+                               Input(math%minus_one_i, tag), &
+                               math%one_i, ierr)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -185,10 +188,12 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+! no zAxis and no xAxis: the circle is in the plane z = const (#1932)
 ans = GmshModelOccAddCircle( &
       x, y, z, r, Input(math%minus_one_i, tag), &
       Input(option=angle1, default=math%zero), &
-      Input(option=angle2, default=math%two * math%pi), ierr)
+      Input(option=angle2, default=math%two * math%pi), &
+      emptyReal, 0_C_SIZE_T, emptyReal, 0_C_SIZE_T, ierr)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -234,9 +239,10 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+! no zAxis and no xAxis: the ellipse is in the plane z = const (#1932)
 ans = GmshModelOccAddEllipse( &
       x, y, z, r1, r2, Input(math%minus_one_i, tag), angle1, &
-      angle2, ierr)
+      angle2, emptyReal, 0_C_SIZE_T, emptyReal, 0_C_SIZE_T, ierr)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -258,8 +264,10 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+! no tangents (#1932)
 ans = GmshModelOccAddSpline(pointTags, SIZE(pointTags, kind=C_SIZE_T), &
-                            Input(math%minus_one_i, tag), ierr)
+                            Input(math%minus_one_i, tag), &
+                            emptyReal, 0_C_SIZE_T, ierr)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -437,8 +445,10 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+! no zAxis and no xAxis: the disk is in the plane z = zc (#1932)
 ans = GmshModelOccAddDisk( &
-      xc, yc, zc, rx, ry, Input(math%minus_one_i, tag), ierr)
+      xc, yc, zc, rx, ry, Input(math%minus_one_i, tag), &
+      emptyReal, 0_C_SIZE_T, emptyReal, 0_C_SIZE_T, ierr)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -487,8 +497,14 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 pointTags_n = SIZE(pointTags)
+! the default options of gmsh::model::occ::addSurfaceFilling (#1932):
+! degree 2, 15 points on curves, 2 iterations, not anisotropic,
+! tol2d 1e-5, tol3d 1e-4, tolAng 0.01, tolCurv 0.1, maxDegree 8,
+! maxSegments 9
 ans = GmshModelOccAddSurfaceFilling( &
-      wireTag, Input(math%minus_one_i, tag), pointTags, pointTags_n, ierr)
+      wireTag, Input(math%minus_one_i, tag), pointTags, pointTags_n, &
+      2_C_INT, 15_C_INT, 2_C_INT, 0_C_INT, 1.0E-5_DFP, 1.0E-4_DFP, &
+      0.01_DFP, 0.1_DFP, 8_C_INT, 9_C_INT, ierr)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -878,9 +894,10 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+! no zAxis: the z-axis of the model (#1932)
 ans = GmshModelOccAddWedge( &
       x, y, z, dx, dy, dz, Input(math%minus_one_i, tag), &
-      Input(math%zero, ltx), ierr)
+      Input(math%zero, ltx), emptyReal, 0_C_SIZE_T, ierr)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -902,8 +919,10 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+! no zAxis: the z-axis of the model (#1932)
 ans = GmshModelOccAddTorus(x, y, z, r1, r2, Input(math%minus_one_i, tag), &
-                           Input(math%two_pi, angle), ierr)
+                           Input(math%two_pi, angle), emptyReal, &
+                           0_C_SIZE_T, ierr)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -921,6 +940,7 @@ CHARACTER(*), PARAMETER :: myName = "obj_AddThruSections()"
 #endif
 INTEGER(C_SIZE_T) :: wireTags_n, outDimTags_n
 TYPE(C_PTR) :: cptr
+CHARACTER(1, KIND=C_CHAR), TARGET :: noString
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -928,10 +948,15 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 wireTags_n = SIZE(wireTags)
+! empty continuity and parametrization, no smoothing: the defaults of
+! gmsh::model::occ::addThruSections (#1932)
+noString = C_NULL_CHAR
 CALL GmshModelOccAddThruSections( &
   wireTags, wireTags_n, cptr, outDimTags_n, &
   Input(math%minus_one_i, tag), Input(math%one_i, makeSolid), &
-  Input(math%zero_i, makeRuled), Input(math%minus_one_i, maxDegree), ierr)
+  Input(math%zero_i, makeRuled), Input(math%minus_one_i, maxDegree), &
+  C_LOC(noString), C_LOC(noString), 0_C_INT, ierr)
+ans = INT(ierr, I4B)
 
 CALL Reallocate(outDimTags, INT(outDimTags_n, I4B))
 CALL C_PTR_TO_INT_VEC(cptr=cptr, vec=outDimTags)

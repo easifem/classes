@@ -143,22 +143,27 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 ! Add a circle arc in the OpenCASCADE CAD representation, between the two
-! points with tags `startTag' and `endTag', with center `centerTag'. If `tag'
-! is positive, set the tag explicitly; otherwise a new tag is selected
-! automatically. Return the tag of the circle arc.
+! points with tags `startTag' and `endTag', with middle point `middleTag'. If
+! `center' is true, the middle point is the center of the circle; otherwise
+! the circle goes through the middle point. If `tag' is positive, set the tag
+! explicitly; otherwise a new tag is selected automatically. Return the tag of
+! the circle arc.
 !
-! GMSH_API int gmshModelOccAddCircleArc(const int startTag,
-!                                       const int centerTag,
-!                                       const int endTag,
-!                                       const int tag,
-!                                       int *ierr);
+! GMSH_API int gmshModelOccAddCircleArc(
+!   const int startTag,
+!   const int middleTag,
+!   const int endTag,
+!   const int tag,
+!   const int center,
+!   int * ierr);
 
 INTERFACE
-  FUNCTION gmshModelOccAddCircleArc(startTag, centerTag, endTag, tag, ierr) &
-    & RESULT(ans) &
-    & BIND(C, NAME="gmshModelOccAddCircleArc")
+  FUNCTION gmshModelOccAddCircleArc(startTag, middleTag, endTag, tag, &
+                                    center, ierr) RESULT(ans) &
+    BIND(C, NAME="gmshModelOccAddCircleArc")
     IMPORT
-    INTEGER(C_INT), VALUE, INTENT(IN) :: startTag, centerTag, endTag, tag
+    INTEGER(C_INT), VALUE, INTENT(IN) :: startTag, middleTag, endTag, tag
+    INTEGER(C_INT), VALUE, INTENT(IN) :: center
     INTEGER(C_INT), INTENT(OUT) :: ierr
     INTEGER(C_INT) :: ans
   END FUNCTION gmshModelOccAddCircleArc
@@ -168,28 +173,37 @@ END INTERFACE
 !
 !----------------------------------------------------------------------------
 
-! Add a circle of center (`x', `y', `z') and radius `r' in the OpenCASCADE
-! CAD representation. If `tag' is positive, set the tag explicitly; otherwise
-! a new tag is selected automatically. If `angle1' and `angle2' are
-! specified, create a circle arc between the two angles. Return the tag of
-! the circle.
+! Add a circle of center (`x', `y', `z') and radius `r' in the OpenCASCADE CAD
+! representation. If `tag' is positive, set the tag explicitly; otherwise a
+! new tag is selected automatically. If `angle1' and `angle2' are specified,
+! create a circle arc between the two angles. If a vector `zAxis' of size 3 is
+! provided, use it as the normal to the circle plane (z-axis). If a vector
+! `xAxis' of size 3 is provided in addition to `zAxis', use it to define the
+! x-axis. Return the tag of the circle.
 !
-! GMSH_API int gmshModelOccAddCircle(const double x,
-!                                    const double y,
-!                                    const double z,
-!                                    const double r,
-!                                    const int tag,
-!                                    const double angle1,
-!                                    const double angle2,
-!                                    int *ierr);
+! GMSH_API int gmshModelOccAddCircle(
+!   const double x,
+!   const double y,
+!   const double z,
+!   const double r,
+!   const int tag,
+!   const double angle1,
+!   const double angle2,
+!   const double * zAxis,
+!   const size_t zAxis_n,
+!   const double * xAxis,
+!   const size_t xAxis_n,
+!   int * ierr);
 
 INTERFACE
-  FUNCTION gmshModelOccAddCircle(x, y, z, r, tag, angle1, angle2, ierr) &
-    & RESULT(ans) &
-    & BIND(C, NAME="gmshModelOccAddCircle")
+  FUNCTION gmshModelOccAddCircle(x, y, z, r, tag, angle1, angle2, zAxis, &
+                                 zAxis_n, xAxis, xAxis_n, ierr) RESULT(ans) &
+    BIND(C, NAME="gmshModelOccAddCircle")
     IMPORT
     INTEGER(C_INT), VALUE, INTENT(IN) :: tag
     REAL(C_DOUBLE), VALUE, INTENT(IN) :: x, y, z, r, angle1, angle2
+    INTEGER(C_SIZE_T), VALUE, INTENT(IN) :: zAxis_n, xAxis_n
+    REAL(C_DOUBLE), INTENT(IN) :: zAxis(zAxis_n), xAxis(xAxis_n)
     INTEGER(C_INT), INTENT(OUT) :: ierr
     INTEGER(C_INT) :: ans
   END FUNCTION gmshModelOccAddCircle
@@ -229,32 +243,39 @@ END INTERFACE
 !
 !----------------------------------------------------------------------------
 
-! Add an ellipse of center (`x', `y', `z') and radii `r1' and `r2' along the
-! x- and y-axes, respectively, in the OpenCASCADE CAD representation. If
-! `tag' is positive, set the tag explicitly; otherwise a new tag is selected
-! automatically. If `angle1' and `angle2' are specified, create an ellipse
-! arc between the two angles. Return the tag of the ellipse. Note that
-! OpenCASCADE does not allow creating ellipses with the major radius (along
-! the x-axis) smaller than or equal to the minor radius (along the y-axis):
-! rotate the shape or use `addCircle' in such cases.
+! Add an ellipse of center (`x', `y', `z') and radii `r1' and `r2' (with `r1'
+! >= `r2') along the x- and y-axes, respectively, in the OpenCASCADE CAD
+! representation. If `tag' is positive, set the tag explicitly; otherwise a
+! new tag is selected automatically. If `angle1' and `angle2' are specified,
+! create an ellipse arc between the two angles. If a vector `zAxis' of size 3
+! is provided, use it as the normal to the ellipse plane (z-axis). If a vector
+! `xAxis' of size 3 is provided in addition to `zAxis', use it to define the
+! x-axis. Return the tag of the ellipse.
 !
-! GMSH_API int gmshModelOccAddEllipse(const double x,
-!                                     const double y,
-!                                     const double z,
-!                                     const double r1,
-!                                     const double r2,
-!                                     const int tag,
-!                                     const double angle1,
-!                                     const double angle2,
-!                                     int *ierr);
+! GMSH_API int gmshModelOccAddEllipse(
+!   const double x,
+!   const double y,
+!   const double z,
+!   const double r1,
+!   const double r2,
+!   const int tag,
+!   const double angle1,
+!   const double angle2,
+!   const double * zAxis,
+!   const size_t zAxis_n,
+!   const double * xAxis,
+!   const size_t xAxis_n,
+!   int * ierr);
 
 INTERFACE
-  FUNCTION gmshModelOccAddEllipse( &
-    x, y, z, r1, r2, tag, angle1, angle2, ierr) RESULT(ans) &
-    BIND(C, NAME="gmshModelOccAddEllipse")
+  FUNCTION gmshModelOccAddEllipse(x, y, z, r1, r2, tag, angle1, angle2, &
+                                  zAxis, zAxis_n, xAxis, xAxis_n, ierr) &
+    RESULT(ans) BIND(C, NAME="gmshModelOccAddEllipse")
     IMPORT
     INTEGER(C_INT), VALUE, INTENT(IN) :: tag
     REAL(C_DOUBLE), VALUE, INTENT(IN) :: x, y, z, r1, r2, angle1, angle2
+    INTEGER(C_SIZE_T), VALUE, INTENT(IN) :: zAxis_n, xAxis_n
+    REAL(C_DOUBLE), INTENT(IN) :: zAxis(zAxis_n), xAxis(xAxis_n)
     INTEGER(C_INT), INTENT(OUT) :: ierr
     INTEGER(C_INT) :: ans
   END FUNCTION gmshModelOccAddEllipse
@@ -266,22 +287,32 @@ END INTERFACE
 
 ! Add a spline (C2 b-spline) curve in the OpenCASCADE CAD representation,
 ! going through the points `pointTags'. If `tag' is positive, set the tag
-! explicitly; otherwise a new tag is selected automatically. Create a
-! periodic curve if the first and last points are the same. Return the tag of
-! the spline curve.
+! explicitly; otherwise a new tag is selected automatically. Create a periodic
+! curve if the first and last points are the same. Return the tag of the
+! spline curve. If the `tangents' vector contains 6 entries, use them as
+! concatenated x, y, z components of the initial and final tangents of the
+! b-spline; if it contains 3 times as many entries as the number of points,
+! use them as concatenated x, y, z components of the tangents at each point,
+! unless the norm of the tangent is zero.
 !
-! GMSH_API int gmshModelOccAddSpline(int *pointTags, size_t pointTags_n,
-!                                    const int tag,
-!                                    int *ierr);
+! GMSH_API int gmshModelOccAddSpline(
+!   const int * pointTags,
+!   const size_t pointTags_n,
+!   const int tag,
+!   const double * tangents,
+!   const size_t tangents_n,
+!   int * ierr);
 
 INTERFACE
-  FUNCTION gmshModelOccAddSpline(pointTags, pointTags_n, tag, ierr) &
-    & RESULT(ans) &
-    & BIND(C, NAME="gmshModelOccAddSpline")
+  FUNCTION gmshModelOccAddSpline(pointTags, pointTags_n, tag, tangents, &
+                                 tangents_n, ierr) RESULT(ans) &
+    BIND(C, NAME="gmshModelOccAddSpline")
     IMPORT
     INTEGER(C_SIZE_T), VALUE, INTENT(IN) :: pointTags_n
     INTEGER(C_INT), INTENT(IN) :: pointTags(pointTags_n)
     INTEGER(C_INT), VALUE, INTENT(IN) :: tag
+    INTEGER(C_SIZE_T), VALUE, INTENT(IN) :: tangents_n
+    REAL(C_DOUBLE), INTENT(IN) :: tangents(tangents_n)
     INTEGER(C_INT), INTENT(OUT) :: ierr
     INTEGER(C_INT) :: ans
   END FUNCTION gmshModelOccAddSpline
@@ -438,24 +469,35 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 ! Add a disk in the OpenCASCADE CAD representation, with center (`xc', `yc',
-! `zc') and radius `rx' along the x-axis and `ry' along the y-axis. If `tag'
-! is positive, set the tag explicitly; otherwise a new tag is selected
-! automatically. Return the tag of the disk.
+! `zc') and radius `rx' along the x-axis and `ry' along the y-axis (`rx' >=
+! `ry'). If `tag' is positive, set the tag explicitly; otherwise a new tag is
+! selected automatically. If a vector `zAxis' of size 3 is provided, use it as
+! the normal to the disk (z-axis). If a vector `xAxis' of size 3 is provided
+! in addition to `zAxis', use it to define the x-axis. Return the tag of the
+! disk.
 !
-! GMSH_API int gmshModelOccAddDisk(const double xc,
-!                                  const double yc,
-!                                  const double zc,
-!                                  const double rx,
-!                                  const double ry,
-!                                  const int tag,
-!                                  int *ierr);
+! GMSH_API int gmshModelOccAddDisk(
+!   const double xc,
+!   const double yc,
+!   const double zc,
+!   const double rx,
+!   const double ry,
+!   const int tag,
+!   const double * zAxis,
+!   const size_t zAxis_n,
+!   const double * xAxis,
+!   const size_t xAxis_n,
+!   int * ierr);
 
 INTERFACE
-  FUNCTION gmshModelOccAddDisk(xc, yc, zc, rx, ry, tag, &
-    & ierr) RESULT(ans) BIND(C, NAME="gmshModelOccAddDisk")
+  FUNCTION gmshModelOccAddDisk(xc, yc, zc, rx, ry, tag, zAxis, zAxis_n, &
+                               xAxis, xAxis_n, ierr) RESULT(ans) &
+    BIND(C, NAME="gmshModelOccAddDisk")
     IMPORT
     REAL(C_DOUBLE), VALUE, INTENT(IN) :: xc, yc, zc, rx, ry
     INTEGER(C_INT), VALUE, INTENT(IN) :: tag
+    INTEGER(C_SIZE_T), VALUE, INTENT(IN) :: zAxis_n, xAxis_n
+    REAL(C_DOUBLE), INTENT(IN) :: zAxis(zAxis_n), xAxis(xAxis_n)
     INTEGER(C_INT), INTENT(OUT) :: ierr
     INTEGER(C_INT) :: ans
   END FUNCTION gmshModelOccAddDisk
@@ -492,25 +534,57 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 ! Add a surface in the OpenCASCADE CAD representation, filling the curve loop
-! `wireTag'. If `tag' is positive, set the tag explicitly; otherwise a new
-! tag is selected automatically. Return the tag of the surface. If
-! `pointTags' are provided, force the surface to pass through the given
-! points.
+! `wireTag'. If `tag' is positive, set the tag explicitly; otherwise a new tag
+! is selected automatically. Return the tag of the surface. If `pointTags' are
+! provided, force the surface to pass through the given points. The other
+! optional arguments are `degree' (the degree of the energy criterion to
+! minimize for computing the deformation of the surface), `numPointsOnCurves'
+! (the average number of points for discretisation of the bounding curves),
+! `numIter' (the maximum number of iterations of the optimization process),
+! `anisotropic' (improve performance when the ratio of the length along the
+! two parametric coordinates of the surface is high), `tol2d' (tolerance to
+! the constraints in the parametric plane of the surface), `tol3d' (the
+! maximum distance allowed between the support surface and the constraints),
+! `tolAng' (the maximum angle allowed between the normal of the surface and
+! the constraints), `tolCurv' (the maximum difference of curvature allowed
+! between the surface and the constraint), `maxDegree' (the highest degree
+! which the polynomial defining the filling surface can have) and,
+! `maxSegments' (the largest number of segments which the filling surface can
+! have).
 !
 ! GMSH_API int gmshModelOccAddSurfaceFilling(
-! const int wireTag,
-! const int tag,
-! int *pointTags, size_t pointTags_n,
-! int *ierr);
+!   const int wireTag,
+!   const int tag,
+!   const int * pointTags,
+!   const size_t pointTags_n,
+!   const int degree,
+!   const int numPointsOnCurves,
+!   const int numIter,
+!   const int anisotropic,
+!   const double tol2d,
+!   const double tol3d,
+!   const double tolAng,
+!   const double tolCurv,
+!   const int maxDegree,
+!   const int maxSegments,
+!   int * ierr);
 
 INTERFACE
   FUNCTION gmshModelOccAddSurfaceFilling(wireTag, tag, pointTags, &
-    & pointTags_n, ierr) RESULT(ans) &
-    & BIND(C, NAME="gmshModelOccAddSurfaceFilling")
+                                         pointTags_n, degree, &
+                                         numPointsOnCurves, numIter, &
+                                         anisotropic, tol2d, tol3d, tolAng, &
+                                         tolCurv, maxDegree, maxSegments, &
+                                         ierr) RESULT(ans) &
+    BIND(C, NAME="gmshModelOccAddSurfaceFilling")
     IMPORT
     INTEGER(C_INT), VALUE, INTENT(IN) :: tag, wireTag
     INTEGER(C_SIZE_T), VALUE, INTENT(IN) :: pointTags_n
     INTEGER(C_INT), INTENT(IN) :: pointTags(pointTags_n)
+    INTEGER(C_INT), VALUE, INTENT(IN) :: degree, numPointsOnCurves, &
+                                         numIter, anisotropic
+    REAL(C_DOUBLE), VALUE, INTENT(IN) :: tol2d, tol3d, tolAng, tolCurv
+    INTEGER(C_INT), VALUE, INTENT(IN) :: maxDegree, maxSegments
     INTEGER(C_INT), INTENT(OUT) :: ierr
     INTEGER(C_INT) :: ans
   END FUNCTION gmshModelOccAddSurfaceFilling
@@ -895,29 +969,34 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 ! Add a right angular wedge in the OpenCASCADE CAD representation, defined by
-! the right-angle point (`x', `y', `z') and the 3 extends along the x-, y-
-! and z-axes (`dx', `dy', `dz'). If `tag' is positive, set the tag
-! explicitly; otherwise a new tag is selected automatically. The optional
-! argument `ltx' defines the top extent along the x-axis. Return the tag of
-! the wedge.
+! the right-angle point (`x', `y', `z') and the 3 extends along the x-, y- and
+! z-axes (`dx', `dy', `dz'). If `tag' is positive, set the tag explicitly;
+! otherwise a new tag is selected automatically. The optional argument `ltx'
+! defines the top extent along the x-axis. If a vector `zAxis' of size 3 is
+! provided, use it to define the z-axis. Return the tag of the wedge.
 !
-! GMSH_API int gmshModelOccAddWedge(const double x,
-!                                   const double y,
-!                                   const double z,
-!                                   const double dx,
-!                                   const double dy,
-!                                   const double dz,
-!                                   const int tag,
-!                                   const double ltx,
-!                                   int *ierr);
+! GMSH_API int gmshModelOccAddWedge(
+!   const double x,
+!   const double y,
+!   const double z,
+!   const double dx,
+!   const double dy,
+!   const double dz,
+!   const int tag,
+!   const double ltx,
+!   const double * zAxis,
+!   const size_t zAxis_n,
+!   int * ierr);
 
 INTERFACE
-  FUNCTION gmshModelOccAddWedge( &
-    x, y, z, dx, dy, dz, tag, ltx, ierr) RESULT(ans) &
+  FUNCTION gmshModelOccAddWedge(x, y, z, dx, dy, dz, tag, ltx, zAxis, &
+                                zAxis_n, ierr) RESULT(ans) &
     BIND(C, NAME="gmshModelOccAddWedge")
     IMPORT
     INTEGER(C_INT), VALUE, INTENT(IN) :: tag
     REAL(C_DOUBLE), VALUE, INTENT(IN) :: x, y, z, dx, dy, dz, ltx
+    INTEGER(C_SIZE_T), VALUE, INTENT(IN) :: zAxis_n
+    REAL(C_DOUBLE), INTENT(IN) :: zAxis(zAxis_n)
     INTEGER(C_INT), INTENT(OUT) :: ierr
     INTEGER(C_INT) :: ans
   END FUNCTION gmshModelOccAddWedge
@@ -930,25 +1009,31 @@ END INTERFACE
 ! Add a torus in the OpenCASCADE CAD representation, defined by its center
 ! (`x', `y', `z') and its 2 radii `r' and `r2'. If `tag' is positive, set the
 ! tag explicitly; otherwise a new tag is selected automatically. The optional
-! argument `angle' defines the angular opening (from 0 to 2*Pi). Return the
-! tag of the wedge.
+! argument `angle' defines the angular opening (from 0 to 2*Pi). If a vector
+! `zAxis' of size 3 is provided, use it to define the z-axis. Return the tag
+! of the torus.
 !
-! GMSH_API int gmshModelOccAddTorus(const double x,
-!                                   const double y,
-!                                   const double z,
-!                                   const double r1,
-!                                   const double r2,
-!                                   const int tag,
-!                                   const double angle,
-!                                   int *ierr);
+! GMSH_API int gmshModelOccAddTorus(
+!   const double x,
+!   const double y,
+!   const double z,
+!   const double r1,
+!   const double r2,
+!   const int tag,
+!   const double angle,
+!   const double * zAxis,
+!   const size_t zAxis_n,
+!   int * ierr);
 
 INTERFACE
-  FUNCTION gmshModelOccAddTorus( &
-    x, y, z, r1, r2, tag, angle, ierr) RESULT(ans) &
+  FUNCTION gmshModelOccAddTorus(x, y, z, r1, r2, tag, angle, zAxis, &
+                                zAxis_n, ierr) RESULT(ans) &
     BIND(C, NAME="gmshModelOccAddTorus")
     IMPORT
     INTEGER(C_INT), VALUE, INTENT(IN) :: tag
     REAL(C_DOUBLE), VALUE, INTENT(IN) :: x, y, z, r1, r2, angle
+    INTEGER(C_SIZE_T), VALUE, INTENT(IN) :: zAxis_n
+    REAL(C_DOUBLE), INTENT(IN) :: zAxis(zAxis_n)
     INTEGER(C_INT), INTENT(OUT) :: ierr
     INTEGER(C_INT) :: ans
   END FUNCTION gmshModelOccAddTorus
@@ -959,26 +1044,36 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 ! Add a volume (if the optional argument `makeSolid' is set) or surfaces in
-! the OpenCASCADE CAD representation, defined through the open or closed
-! wires `wireTags'. If `tag' is positive, set the tag explicitly; otherwise a
-! new tag is selected automatically. The new entities are returned in
-! `outDimTags'. If the optional argument `makeRuled' is set, the surfaces
-! created on the boundary are forced to be ruled surfaces. If `maxDegree' is
-! positive, set the maximal degree of resulting surface.
+! the OpenCASCADE CAD representation, defined through the open or closed wires
+! `wireTags'. If `tag' is positive, set the tag explicitly; otherwise a new
+! tag is selected automatically. The new entities are returned in `outDimTags'
+! as a vector of (dim, tag) pairs. If the optional argument `makeRuled' is
+! set, the surfaces created on the boundary are forced to be ruled surfaces.
+! If `maxDegree' is positive, set the maximal degree of resulting surface. The
+! optional argument `continuity' specifies the continuity of the resulting
+! shape ("C0", "G1", "C1", "G2", "C2", "C3", "CN"). The optional argument
+! `parametrization' sets the parametrization type ("ChordLength",
+! "Centripetal", "IsoParametric"). The optional argument `smoothing'
+! determines if smoothing is applied.
 !
 ! GMSH_API void gmshModelOccAddThruSections(
-! int *wireTags, size_t wireTags_n,
-! int **outDimTags, size_t *outDimTags_n,
-! const int tag,
-! const int makeSolid,
-! const int makeRuled,
-! const int maxDegree,
-! int *ierr);
+!   const int * wireTags,
+!   const size_t wireTags_n,
+!   int ** outDimTags,
+!   size_t * outDimTags_n,
+!   const int tag,
+!   const int makeSolid,
+!   const int makeRuled,
+!   const int maxDegree,
+!   const char * continuity,
+!   const char * parametrization,
+!   const int smoothing,
+!   int * ierr);
 
 INTERFACE
   SUBROUTINE gmshModelOccAddThruSections( &
     wireTags, wireTags_n, outDimTags, outDimTags_n, tag, makeSolid, &
-    makeRuled, maxDegree, ierr) &
+    makeRuled, maxDegree, continuity, parametrization, smoothing, ierr) &
     BIND(C, NAME="gmshModelOccAddThruSections")
     IMPORT
     INTEGER(C_SIZE_T), VALUE, INTENT(IN) :: wireTags_n
@@ -986,6 +1081,8 @@ INTERFACE
     INTEGER(C_INT), INTENT(IN) :: wireTags(wireTags_n)
     TYPE(C_PTR), INTENT(IN) :: outDimTags
     INTEGER(C_INT), VALUE, INTENT(IN) :: tag, makeSolid, makeRuled, maxDegree
+    TYPE(C_PTR), VALUE, INTENT(IN) :: continuity, parametrization
+    INTEGER(C_INT), VALUE, INTENT(IN) :: smoothing
     INTEGER(C_INT), INTENT(OUT) :: ierr
   END SUBROUTINE gmshModelOccAddThruSections
 END INTERFACE
@@ -1120,22 +1217,41 @@ END INTERFACE
 !----------------------------------------------------------------------------
 
 ! Add a pipe in the OpenCASCADE CAD representation, by extruding the entities
-! `dimTags' along the wire `wireTag'. The type of sweep can be specified with
-! `trihedron' (possible values: "DiscreteTrihedron", "CorrectedFrenet",
-! "Fixed", "Frenet", "ConstantNormal", "Darboux", "GuideAC", "GuidePlan",
-! "GuideACWithContact", "GuidePlanWithContact"). If `trihedron' is not
-! provided, "DiscreteTrihedron" is assumed. Return the pipe in `outDimTags'.
+! `dimTags' (given as a vector of (dim, tag) pairs) along the wire `wireTag'.
+! The type of sweep can be specified with `trihedron' (possible values:
+! "DiscreteTrihedron", "CorrectedFrenet", "Fixed", "Frenet", "ConstantNormal",
+! "Darboux", "GuideAC", "GuidePlan", "GuideACWithContact",
+! "GuidePlanWithContact"). If `trihedron' is not provided, "DiscreteTrihedron"
+! is assumed. Return the pipe in `outDimTags', as for `extrude': for each
+! entity, the entity at the end of the wire, the swept entity and the lateral
+! entities (if `Geometry.ExtrudeReturnLateralEntities' is set). For a curve or
+! a point along a wire of several curves, only the swept entities are
+! returned. If the `numElements' vector is not empty, also extrude the mesh:
+! the entries in `numElements' give the number of elements in each layer, the
+! layers being measured along the length of the wire. If the `height' vector
+! is not empty, it provides the (cumulative) height of the different layers,
+! normalized to 1. If `recombine' is set, recombine the mesh in the layers.
+! The mesh can only be extruded if the profile is at the start of the wire.
 !
-! GMSH_API void gmshModelOccAddPipe(int *dimTags, size_t dimTags_n,
-!                                   const int wireTag,
-!                                   int **outDimTags, size_t *outDimTags_n,
-!                                   const char *trihedron,
-!                                   int *ierr);
+! GMSH_API void gmshModelOccAddPipe(
+!   const int * dimTags,
+!   const size_t dimTags_n,
+!   const int wireTag,
+!   int ** outDimTags,
+!   size_t * outDimTags_n,
+!   const char * trihedron,
+!   const int * numElements,
+!   const size_t numElements_n,
+!   const double * heights,
+!   const size_t heights_n,
+!   const int recombine,
+!   int * ierr);
 
 INTERFACE
   SUBROUTINE gmshModelOccAddPipe( &
     dimTags, dimTags_n, wireTag, outDimTags, outDimTags_n, &
-    trihedron, ierr) BIND(C, NAME="gmshModelOccAddPipe")
+    trihedron, numElements, numElements_n, heights, heights_n, &
+    recombine, ierr) BIND(C, NAME="gmshModelOccAddPipe")
     IMPORT
     INTEGER(C_SIZE_T), VALUE, INTENT(IN) :: dimTags_n
     INTEGER(C_INT), INTENT(IN) :: dimTags(dimTags_n)
@@ -1143,6 +1259,10 @@ INTERFACE
     TYPE(C_PTR), INTENT(IN) :: outDimTags
     INTEGER(C_SIZE_T), INTENT(OUT) :: outDimTags_n
     TYPE(C_PTR), VALUE, INTENT(IN) :: trihedron
+    INTEGER(C_SIZE_T), VALUE, INTENT(IN) :: numElements_n, heights_n
+    INTEGER(C_INT), INTENT(IN) :: numElements(numElements_n)
+    REAL(C_DOUBLE), INTENT(IN) :: heights(heights_n)
+    INTEGER(C_INT), VALUE, INTENT(IN) :: recombine
     INTEGER(C_INT), INTENT(OUT) :: ierr
   END SUBROUTINE gmshModelOccAddPipe
 END INTERFACE
@@ -1544,22 +1664,27 @@ END INTERFACE
 !
 !----------------------------------------------------------------------------
 
-! Apply a general affine transformation matrix `a' (16 entries of a 4x4
-! matrix, by row; only the 12 first can be provided for convenience) to the
-! entities `dimTags' in the OpenCASCADE CAD representation.
+! Apply a general affine transformation matrix `affineTransform' (16 entries
+! of a 4x4 matrix, by row; only the 12 first can be provided for convenience)
+! to the entities `dimTags' (given as a vector of (dim, tag) pairs) in the
+! OpenCASCADE CAD representation.
 !
-! GMSH_API void gmshModelOccAffineTransform(int *dimTags, size_t dimTags_n,
-!                                           double *a, size_t a_n,
-!                                           int *ierr);
+! GMSH_API void gmshModelOccAffineTransform(
+!   const int * dimTags,
+!   const size_t dimTags_n,
+!   const double * affineTransform,
+!   const size_t affineTransform_n,
+!   int * ierr);
 
 INTERFACE
   SUBROUTINE gmshModelOccAffineTransform( &
-    dimTags, dimTags_n, a, b, c, d, ierr) &
+    dimTags, dimTags_n, affineTransform, affineTransform_n, ierr) &
     BIND(C, NAME="gmshModelOccAffineTransform")
     IMPORT
     INTEGER(C_SIZE_T), VALUE, INTENT(IN) :: dimTags_n
     INTEGER(C_INT), INTENT(IN) :: dimTags(dimTags_n)
-    REAL(C_DOUBLE), VALUE, INTENT(IN) :: a, b, c, d
+    INTEGER(C_SIZE_T), VALUE, INTENT(IN) :: affineTransform_n
+    REAL(C_DOUBLE), INTENT(IN) :: affineTransform(affineTransform_n)
     INTEGER(C_INT), INTENT(OUT) :: ierr
   END SUBROUTINE gmshModelOccAffineTransform
 END INTERFACE
@@ -1633,27 +1758,36 @@ END INTERFACE
 !
 !----------------------------------------------------------------------------
 
-! Apply various healing procedures to the entities `dimTags' (or to all the
-! entities in the model if `dimTags' is empty) in the OpenCASCADE CAD
-! representation. Return the healed entities in `outDimTags'. Available
-! healing options are listed in the Gmsh reference manual. */
-
+! Apply various healing procedures to the entities `dimTags' (given as a
+! vector of (dim, tag) pairs), or to all the entities in the model if
+! `dimTags' is empty, in the OpenCASCADE CAD representation: recompute the
+! tolerances to the smallest ones the geometry needs (if `fixTolerances' is
+! set), fix the degenerated curves and surfaces, the small curves and the
+! small surfaces, sew the surfaces sharing geometrically identical curves
+! (with tolerance `tolerance'), and make volumes from the closed shells of
+! surfaces bounding no volume. The entities are healed together, the changes
+! applied to the rest of the model, and the entities keep their tag unless
+! they are removed or merged. Return the healed entities in `outDimTags'.
+!
 ! GMSH_API void gmshModelOccHealShapes(
-! int **outDimTags, size_t *outDimTags_n,
-! int *dimTags, size_t dimTags_n,
-! const double tolerance,
-! const int fixDegenerated,
-! const int fixSmallEdges,
-! const int fixSmallFaces,
-! const int sewFaces,
-! const int makeSolids,
-! int *ierr);
+!   int ** outDimTags,
+!   size_t * outDimTags_n,
+!   const int * dimTags,
+!   const size_t dimTags_n,
+!   const double tolerance,
+!   const int fixDegenerated,
+!   const int fixSmallEdges,
+!   const int fixSmallFaces,
+!   const int sewFaces,
+!   const int makeSolids,
+!   const int fixTolerances,
+!   int * ierr);
 
 INTERFACE
   SUBROUTINE gmshModelOccHealShapes( &
     outDimTags, outDimTags_n, dimTags, dimTags_n, tolerance, &
     fixDegenerated, fixSmallEdges, fixSmallFaces, &
-    sewFaces, makeSolids, ierr) &
+    sewFaces, makeSolids, fixTolerances, ierr) &
     BIND(C, NAME="gmshModelOccHealShapes")
     IMPORT
     TYPE(C_PTR), INTENT(IN) :: outDimTags
@@ -1663,7 +1797,7 @@ INTERFACE
     REAL(C_DOUBLE), VALUE, INTENT(IN) :: tolerance
     INTEGER(C_INT), VALUE, INTENT(IN) :: fixDegenerated, &
                                          fixSmallEdges, fixSmallFaces, &
-                                         sewFaces, makeSolids
+                                         sewFaces, makeSolids, fixTolerances
     INTEGER(C_INT), INTENT(OUT) :: ierr
   END SUBROUTINE gmshModelOccHealShapes
 END INTERFACE
