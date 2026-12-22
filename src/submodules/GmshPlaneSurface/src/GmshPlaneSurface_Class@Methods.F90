@@ -16,11 +16,9 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(GmshPlaneSurface_Class) Methods
-USE ExceptionHandler_Class, ONLY: e
 USE Display_Method, ONLY: Display
 USE Display_Method, ONLY: ToString
-USE ReallocateUtility, ONLY: Reallocate
-USE SafeSizeUtility, ONLY: SafeSize
+USE ExceptionHandler_Class, ONLY: e
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -154,7 +152,6 @@ END IF
 
 CALL obj%outerloop%Copy(emptyLoop)
 obj%indx = math%zero_i
-obj%isInnerLoop = math%no
 obj%innerloopsSize = math%zero_i
 obj%innerloopsCapacity = math%zero_i
 
@@ -428,14 +425,15 @@ CALL Display(msg, unitno=unitno)
 CALL Display(obj%indx, "indx: ", unitno=unitno)
 CALL obj%outerloop%Display("outerloop: ", unitno=unitno)
 
-CALL Display(obj%innerloopsSize, "innerloopsSize: ")
-CALL Display(obj%innerloopsCapacity, "innerloopsCapacity: ")
+CALL Display(obj%innerloopsSize, "innerloopsSize: ", unitno=unitno)
+CALL Display(obj%innerloopsCapacity, "innerloopsCapacity: ", &
+             unitno=unitno)
 
 DO ii = 1, obj%innerloopsSize
   isok = ASSOCIATED(obj%innerloops(ii)%ptr)
   IF (isok) THEN
-    CALL obj%innerloops(ii)%ptr%Display("innerloops("//ToString(ii)//"): ", &
-                                        unitno=unitno)
+    CALL obj%innerloops(ii)%ptr%Display( &
+      "innerloops("//ToString(ii)//"): ", unitno=unitno)
   END IF
 END DO
 
