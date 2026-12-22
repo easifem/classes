@@ -45,9 +45,20 @@ PUBLIC :: GmshPointImportFromToml
 !
 ! The components are private. Use the `Set*` and `Get*` methods.
 !
+! A new point is at the origin, with `meshSize = 0` and `indx = 0`.
+! Both values 0 leave the choice to Gmsh: no mesh size constraint at
+! the point, and a tag chosen by Gmsh. These are also the defaults of
+! the toml import.
+!
+! Changes:
+!   - 2026-12-22: the defaults of `meshSize` and `indx` are 0, as in the
+!     toml import. Before, they were 1, so two new points both claimed
+!     tag 1 in Gmsh (#963).
+!
 ! Examples
 !
 ! - [test 1](|classes|GmshPoint/examples/Initiate_test_1.F90)
+! - [test 2](|classes|GmshPoint/examples/CreateGmshModel_test_2.F90)
 !
 ! See also: [[GmshPointPointer_]], [[GmshPointImportFromToml]]
 
@@ -59,10 +70,11 @@ TYPE :: GmshPoint_
   !! y coordinate, default 0
   REAL(DFP) :: z = math%zero
   !! z coordinate, default 0
-  REAL(DFP) :: meshSize = math%one
-  !! target element size near the point, default 1
-  INTEGER(I4B) :: indx = math%one_i
-  !! index (tag) of the point, default 1
+  REAL(DFP) :: meshSize = math%zero
+  !! target element size near the point, default 0
+  !! The value 0 adds no mesh size constraint at the point.
+  INTEGER(I4B) :: indx = math%zero_i
+  !! index (tag) of the point, default 0
   !! The value 0 asks Gmsh to choose the tag.
 
 CONTAINS
@@ -447,12 +459,9 @@ END INTERFACE
 ! Reads the point from a toml table and initiates `obj` with it.
 ! The table can have the keys `x`, `y`, `z`, `meshSize` and `id`.
 ! The key `id` gives the index of the point.
-! A missing key gets the value 0.
-!
-! @note
-! The default of a missing key is 0, not the default of the type.
-! Hence a missing `meshSize` gives 0, not 1.
-! @endnote
+! A missing key gets the value 0, which is also the default of the
+! type. A missing `meshSize` adds no mesh size constraint, and a
+! missing `id` lets Gmsh choose the tag.
 !
 ! Examples
 !
@@ -590,10 +599,12 @@ END INTERFACE GmshPointImportFromToml
 ! If `indx` is not 0, the point uses `indx` as its tag.
 ! If `indx` is 0, Gmsh chooses the tag.
 ! The method then stores that tag in `indx`.
+! If `meshSize` is 0, Gmsh adds no mesh size constraint at the point.
 !
 ! Examples
 !
 ! - [test 1](|classes|GmshPoint/examples/CreateGmshModel_test_1.F90)
+! - [test 2](|classes|GmshPoint/examples/CreateGmshModel_test_2.F90)
 !
 ! See also: [[obj_SetIndx]]
 
