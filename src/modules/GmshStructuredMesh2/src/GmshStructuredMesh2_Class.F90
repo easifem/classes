@@ -470,16 +470,26 @@ END INTERFACE
 ! summary:  Display the content
 !
 ! Prints `msg`, then the data of `obj`.
-! This covers the points, the transfinite data, the edges, the curve
-! loops and the counters.
+! This covers the points, the transfinite data, the mesh type name of
+! each edge, the edges, the curve loops and the counters.
+! For each allocatable array it prints whether the array is
+! allocated, and the array only if it is. So `Display` also works
+! before `Initiate` and after `DEALLOCATE`.
+!
+! Changes:
+!   - 2026-12-22: works on an object without allocated arrays, shows
+!     the mesh type name of each edge, and `obj` is `INTENT(IN)`.
+!     Before, an empty object could crash (#1024).
 !
 ! Examples
 !
 ! - [test 1](|classes|GmshStructuredMesh2/examples/Display_test_1.F90)
+! - [test 2](|classes|GmshStructuredMesh2/examples/Display_test_2.F90)
+!   an empty, an initiated and a deallocated object
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitNo)
-    CLASS(GmshStructuredMesh2_), INTENT(inout) :: obj
+    CLASS(GmshStructuredMesh2_), INTENT(IN) :: obj
     !! Gmsh structured mesh
     CHARACTER(*), INTENT(IN) :: msg
     !! message printed before the content
