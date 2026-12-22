@@ -10,7 +10,7 @@
 !   and the quadrature rule is the line rule of order 6.
 ! - Test 2: the weights times the Jacobian add up to the length.
 ! - Test 3: the functions and their derivatives along the edge are those
-!   of the cell functions at the same points of the biunit tetrahedron.
+!   of the cell functions at the same points of the unit tetrahedron.
 !   The cell functions come from TetrahedronH1HieFE_GetLocalElemShapeData.
 ! - Test 4: the physical points lie on the edge.
 
@@ -34,10 +34,9 @@ USE TetrahedronInterpolationUtility, ONLY: EdgeConnectivity_Tetrahedron
 IMPLICIT NONE
 REAL(DFP), PARAMETER :: tol = 1.0E-10_DFP
 REAL(DFP), PARAMETER :: box(3) = [2.0_DFP, 1.0_DFP, 3.0_DFP]
-! Corners of the biunit reference tetrahedron
+! Corners of the unit reference tetrahedron
 REAL(DFP), PARAMETER :: corner(3, 4) = RESHAPE([ &
-                        -1, -1, -1, 1, -1, -1, -1, 1, -1, -1, -1, 1], &
-                        [3, 4])
+                        0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1], [3, 4])
 INTEGER(I4B), PARAMETER :: gl = TypeInterpolationOpt%GaussLegendre
 INTEGER(I4B), PARAMETER :: edgeOrder(6) = [1, 5, 3, 4, 2, 5]
 INTEGER(I4B), PARAMETER :: edgeOrient(6) = [1, -1, -1, 1, 1, -1]
@@ -78,10 +77,10 @@ DO iedge = 1, 6
   msg = "edge "//ToString(iedge)//": "
   n = edgeOrder(iedge) + 1
   xi = corner(:, edgeCon(:, iedge))
-  ! Derivative of the reference coordinates along the biunit line
-  dir = 0.5_DFP * (xi(:, 2) - xi(:, 1))
+  ! Derivative of the reference coordinates along the unit line
+  dir = xi(:, 2) - xi(:, 1)
   DO ip = 1, 2
-    xe(:, ip) = 0.5_DFP * (1.0_DFP + xi(:, ip)) * box
+    xe(:, ip) = xi(:, ip) * box
   END DO
 
   CALL obj%TetrahedronH1HieFE_GetEdgeElemShapeData( &
@@ -103,7 +102,7 @@ DO iedge = 1, 6
   ALLOCATE (points(4, nips))
   points = 1.0_DFP
   DO ip = 1, nips
-    s = 1.0_DFP + quad%points(1, ip)
+    s = quad%points(1, ip)
     points(1:3, ip) = xi(:, 1) + s * dir
   END DO
   CALL Initiate(cellQuad, points=points)
@@ -130,7 +129,7 @@ DO iedge = 1, 6
   ! Test 4: physical points
   isok = .TRUE.
   DO ip = 1, nips
-    want = 0.5_DFP * (1.0_DFP + points(1:3, ip)) * box
+    want = points(1:3, ip) * box
     isok = isok .AND. ALL(ABS(elemsd%coord(1:3, ip) - want) .LT. tol)
   END DO
   CALL OK(isok, msg//"physical points")

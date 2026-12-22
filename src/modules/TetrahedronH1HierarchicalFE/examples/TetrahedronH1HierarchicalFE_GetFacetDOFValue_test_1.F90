@@ -49,10 +49,9 @@ USE UserFunction_Class, ONLY: UserFunction_
 IMPLICIT NONE
 REAL(DFP), PARAMETER :: tol = 1.0E-9_DFP
 REAL(DFP), PARAMETER :: c(3) = [0.25_DFP, 0.5_DFP, -0.25_DFP]
-! Corners of the biunit reference tetrahedron
+! Corners of the unit reference tetrahedron
 REAL(DFP), PARAMETER :: corner(3, 4) = RESHAPE([ &
-                        -1, -1, -1, 1, -1, -1, -1, 1, -1, -1, -1, 1], &
-                        [3, 4])
+                        0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1], [3, 4])
 ! Global numbers of the face vertices, one column per orientation
 INTEGER(I4B), PARAMETER :: gnum(3, 6) = RESHAPE( &
                            [1, 2, 3, 2, 3, 1, 3, 1, 2, 1, 3, 2, 3, 2, 1, &
