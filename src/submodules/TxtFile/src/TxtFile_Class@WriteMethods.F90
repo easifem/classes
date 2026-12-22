@@ -21,6 +21,11 @@ USE PENF, ONLY: STR
 USE RealVector_Method, ONLY: IsInitiated
 USE StringUtility, ONLY: UpperCase
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "TxtFile_Class@WriteMethods.F90"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -28,7 +33,9 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE txt_convertMarkdownToSource
-CHARACTER(LEN=*), PARAMETER :: myName = "txt_convertMarkdownToSource"
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "txt_convertMarkdownToSource()"
+#endif
 TYPE(String) :: aline, lang0
 INTEGER(I4B) :: iostat
 INTEGER(I4B) :: inUnit
@@ -38,48 +45,41 @@ INTEGER(I4B) :: ii
 LOGICAL(LGT) :: insideCodeBlock
 CHARACTER(len=100) :: iomsg
 CHARACTER(len=3) :: fence
-  !!
-  !! check
-  !!
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+
 IF (.NOT. obj%isInitiated() .OR. .NOT. obj%isOpen()) &
-  & CALL e%raiseError(modName//"::"//myName//" - "// &
+  & CALL e%RaiseError(modName//"::"//myName//" - "// &
   & 'Markdown file is not initiated.')
-  !!
-  !! check
-  !!
+
 IF (.NOT. outfile%isInitiated() .OR. .NOT. outfile%isOpen()) &
-  & CALL e%raiseError(modName//"::"//myName//" - "// &
+  & CALL e%RaiseError(modName//"::"//myName//" - "// &
   & 'output file is not initiated')
-  !!
-  !! check
-  !!
+
 IF (.NOT. obj%isRead()) &
-  & CALL e%raiseError(modName//"::"//myName//" - "// &
+  & CALL e%RaiseError(modName//"::"//myName//" - "// &
   & 'Markdown file does not have read access')
-  !!
-  !! check
-  !!
+
 IF (.NOT. outfile%isWrite()) &
-  & CALL e%raiseError(modName//"::"//myName//" - "// &
+  & CALL e%RaiseError(modName//"::"//myName//" - "// &
   & 'Source file does not have write access')
-  !!
+#endif
+
 IF (PRESENT(lang)) THEN
   lang0 = TRIM(lang)
 ELSE
   lang0 = "fortran"
 END IF
-  !!
-  !! program starts
-  !!
+
 inUnit = obj%getUnitNo()
 outUnit = outfile%getUnitNo()
 insideCodeBlock = .FALSE.
 tagcount = 0
-  !!
+
 readLoop: DO
-    !!
   CALL obj%readLine(val=aline, iostat=iostat, iomsg=iomsg)
-    !!
   IF (obj%isEOF() .OR. iostat .GT. 0) EXIT readLoop
 
   ! First three characters after the leading blanks. The assignment pads
@@ -103,7 +103,12 @@ readLoop: DO
   IF (insideCodeBlock) WRITE (outUnit, "(a)") aline%chars()
 
 END DO readLoop
-  !!
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+
 END PROCEDURE txt_convertMarkdownToSource
 
 !----------------------------------------------------------------------------
@@ -111,21 +116,34 @@ END PROCEDURE txt_convertMarkdownToSource
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE txt_write_Blank
-CHARACTER(LEN=*), PARAMETER :: myName = 'txt_write_Blank'
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "txt_write_Blank()"
+#endif
 INTEGER(I4B) :: ioerr
-  !!
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 IF (obj%isOpen() .AND. obj%isWrite()) THEN
-    !!
   WRITE ( &
     & UNIT=obj%getUnitNo(), &
     & FMT='(A)', &
     & ADVANCE="YES", &
     & IOSTAT=ioerr) ""
+#ifdef DEBUG_VER
 ELSE
-  CALL e%raiseError(modName//'::'//myName//' - '// &
-    & 'Either file is cloased or it does not have write access')
-    !!
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+    & 'Either file is closed or it does not have write access')
+#endif
 END IF
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+
 END PROCEDURE txt_write_Blank
 
 !----------------------------------------------------------------------------
@@ -133,29 +151,31 @@ END PROCEDURE txt_write_Blank
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE txt_write_Line
-CHARACTER(LEN=*), PARAMETER :: myName = 'txt_write_Line'
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "txt_write_Line()"
+#endif
 INTEGER(I4B) :: ioerr
 CHARACTER(LEN=3) :: adv0
-  !!
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 IF (obj%isOpen() .AND. obj%isWrite()) THEN
-    !!
   IF (PRESENT(advance)) THEN
     adv0 = TRIM(UpperCase(advance))
   ELSE
     adv0 = "YES"
   END IF
-    !!
   IF (TRIM(adv0) .EQ. "YES") THEN
-      !!
     WRITE ( &
       & UNIT=obj%getUnitNo(), &
       & FMT='(A)', &
       & ADVANCE="YES", &
       & IOSTAT=ioerr, &
       & IOMSG=iomsg) val%chars()
-      !!
   ELSE
-      !!
     WRITE ( &
       & UNIT=obj%getUnitNo(), &
       & FMT='(A)', &
@@ -164,15 +184,19 @@ IF (obj%isOpen() .AND. obj%isWrite()) THEN
       & IOMSG=iomsg) val%chars()//obj%separator
       !! no TRIM here, the default separator is a space
   END IF
-    !!
   IF (PRESENT(iostat)) iostat = ioerr
-    !!
+#ifdef DEBUG_VER
 ELSE
-    !!
-  CALL e%raiseError(modName//'::'//myName//' - '// &
-    & 'Either file is cloased or it does not have write access')
-    !!
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+    & 'Either file is closed or it does not have write access')
+#endif
 END IF
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+
 END PROCEDURE txt_write_Line
 
 !----------------------------------------------------------------------------
@@ -180,20 +204,24 @@ END PROCEDURE txt_write_Line
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE txt_write_Lines
-CHARACTER(LEN=*), PARAMETER :: myName = "txt_write_Lines"
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "txt_write_Lines()"
+#endif
 CHARACTER(LEN=3) :: adv0
 INTEGER(I4B) :: ii, unit, ioerr
-  !!
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 IF (obj%isOpen() .AND. obj%isWrite()) THEN
-    !!
   IF (PRESENT(advance)) THEN
     adv0 = UpperCase(advance)
   ELSE
     adv0 = "YES"
   END IF
-    !!
   unit = obj%getUnitNo()
-    !!
   DO ii = 1, SIZE(val)
     WRITE ( &
       & UNIT=unit, &
@@ -202,14 +230,19 @@ IF (obj%isOpen() .AND. obj%isWrite()) THEN
       & IOSTAT=ioerr, &
       & IOMSG=iomsg) val(ii)%chars()
   END DO
-    !!
   IF (PRESENT(iostat)) iostat = ioerr
-    !!
+#ifdef DEBUG_VER
 ELSE
-  CALL e%raiseError(modName//'::'//myName//' - '// &
-    & 'Either file is cloased or it does not have write access')
-    !!
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+    & 'Either file is closed or it does not have write access')
+#endif
 END IF
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+
 END PROCEDURE txt_write_Lines
 
 !----------------------------------------------------------------------------
@@ -217,7 +250,16 @@ END PROCEDURE txt_write_Lines
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE txt_write_Char
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "txt_write_Char()"
+#endif
 TYPE(String) :: aline
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 aline = val
 CALL obj%writeLine( &
   & val=aline, &
@@ -225,6 +267,12 @@ CALL obj%writeLine( &
   & iomsg=iomsg, &
   & advance=advance)
 aline = ""
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+
 END PROCEDURE txt_write_Char
 
 !----------------------------------------------------------------------------
@@ -232,7 +280,9 @@ END PROCEDURE txt_write_Char
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE txt_write_Int8
-CHARACTER(LEN=*), PARAMETER :: myName = "txt_write_Int8"
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "txt_write_Int8()"
+#endif
 #include "./Write_Scalar.F90"
 END PROCEDURE txt_write_Int8
 
@@ -241,7 +291,9 @@ END PROCEDURE txt_write_Int8
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE txt_write_Int16
-CHARACTER(LEN=*), PARAMETER :: myName = "txt_write_Int16"
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "txt_write_Int16()"
+#endif
 #include "./Write_Scalar.F90"
 END PROCEDURE txt_write_Int16
 
@@ -250,7 +302,9 @@ END PROCEDURE txt_write_Int16
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE txt_write_Int32
-CHARACTER(LEN=*), PARAMETER :: myName = "txt_write_Int32"
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "txt_write_Int32()"
+#endif
 #include "./Write_Scalar.F90"
 END PROCEDURE txt_write_Int32
 
@@ -259,7 +313,9 @@ END PROCEDURE txt_write_Int32
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE txt_write_Int64
-CHARACTER(LEN=*), PARAMETER :: myName = "txt_write_Int64"
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "txt_write_Int64()"
+#endif
 #include "./Write_Scalar.F90"
 END PROCEDURE txt_write_Int64
 
@@ -268,7 +324,9 @@ END PROCEDURE txt_write_Int64
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE txt_write_Real32
-CHARACTER(LEN=*), PARAMETER :: myName = "txt_write_Real32"
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "txt_write_Real32()"
+#endif
 #include "./Write_Scalar.F90"
 END PROCEDURE txt_write_Real32
 
@@ -277,7 +335,9 @@ END PROCEDURE txt_write_Real32
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE txt_write_Real64
-CHARACTER(LEN=*), PARAMETER :: myName = "txt_write_Real64"
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "txt_write_Real64()"
+#endif
 #include "./Write_Scalar.F90"
 END PROCEDURE txt_write_Real64
 
@@ -286,7 +346,9 @@ END PROCEDURE txt_write_Real64
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE txt_write_vec_Int8
-CHARACTER(LEN=*), PARAMETER :: myName = "txt_write_vec_Int8"
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "txt_write_vec_Int8()"
+#endif
 #include "./Write_Vector.F90"
 END PROCEDURE txt_write_vec_Int8
 
@@ -295,7 +357,9 @@ END PROCEDURE txt_write_vec_Int8
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE txt_write_vec_Int16
-CHARACTER(LEN=*), PARAMETER :: myName = "txt_write_vec_Int16"
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "txt_write_vec_Int16()"
+#endif
 #include "./Write_Vector.F90"
 END PROCEDURE txt_write_vec_Int16
 
@@ -304,7 +368,9 @@ END PROCEDURE txt_write_vec_Int16
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE txt_write_vec_Int32
-CHARACTER(LEN=*), PARAMETER :: myName = "txt_write_vec_Int32"
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "txt_write_vec_Int32()"
+#endif
 #include "./Write_Vector.F90"
 END PROCEDURE txt_write_vec_Int32
 
@@ -313,7 +379,9 @@ END PROCEDURE txt_write_vec_Int32
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE txt_write_vec_Int64
-CHARACTER(LEN=*), PARAMETER :: myName = "txt_write_vec_Int64"
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "txt_write_vec_Int64()"
+#endif
 #include "./Write_Vector.F90"
 END PROCEDURE txt_write_vec_Int64
 
@@ -322,7 +390,15 @@ END PROCEDURE txt_write_vec_Int64
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE txt_write_IntVector
-CHARACTER(LEN=*), PARAMETER :: myName = "txt_write_IntVector"
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "txt_write_IntVector()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 IF (isInitiated(val)) THEN
   ! The storage val%val can be longer than the data
   CALL obj%WRITE( &
@@ -332,6 +408,12 @@ IF (isInitiated(val)) THEN
     & advance=advance, &
     & orient=orient)
 END IF
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+
 END PROCEDURE txt_write_IntVector
 
 !----------------------------------------------------------------------------
@@ -339,8 +421,16 @@ END PROCEDURE txt_write_IntVector
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE txt_write_vec_IntVector
-CHARACTER(LEN=*), PARAMETER :: myName = "txt_write_vec_IntVector"
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "txt_write_vec_IntVector()"
+#endif
 INTEGER(I4B) :: ii
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 DO ii = 1, SIZE(val)
   ! The storage val(ii)%val can be longer than the data
   CALL obj%WRITE( &
@@ -350,6 +440,12 @@ DO ii = 1, SIZE(val)
     & advance=advance, &
     & orient="ROW")
 END DO
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+
 END PROCEDURE txt_write_vec_IntVector
 
 !----------------------------------------------------------------------------
@@ -357,7 +453,9 @@ END PROCEDURE txt_write_vec_IntVector
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE txt_write_vec_Real32
-CHARACTER(LEN=*), PARAMETER :: myName = "txt_write_vec_Real32"
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "txt_write_vec_Real32()"
+#endif
 #include "./Write_Vector.F90"
 END PROCEDURE txt_write_vec_Real32
 
@@ -366,7 +464,9 @@ END PROCEDURE txt_write_vec_Real32
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE txt_write_vec_Real64
-CHARACTER(LEN=*), PARAMETER :: myName = "txt_write_vec_Real64"
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "txt_write_vec_Real64()"
+#endif
 #include "./Write_Vector.F90"
 END PROCEDURE txt_write_vec_Real64
 
@@ -375,7 +475,15 @@ END PROCEDURE txt_write_vec_Real64
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE txt_write_RealVector
-CHARACTER(LEN=*), PARAMETER :: myName = "txt_write_RealVector"
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "txt_write_RealVector()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 IF (isInitiated(val)) THEN
   CALL obj%WRITE( &
     & val=val%val, &
@@ -384,6 +492,12 @@ IF (isInitiated(val)) THEN
     & advance=advance, &
     & orient=orient)
 END IF
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+
 END PROCEDURE txt_write_RealVector
 
 !----------------------------------------------------------------------------
@@ -391,8 +505,16 @@ END PROCEDURE txt_write_RealVector
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE txt_write_vec_RealVector
-CHARACTER(LEN=*), PARAMETER :: myName = "txt_write_vec_RealVector"
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "txt_write_vec_RealVector()"
+#endif
 INTEGER(I4B) :: ii
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 DO ii = 1, SIZE(val)
   CALL obj%WRITE( &
     & val=val(ii)%val, &
@@ -401,6 +523,12 @@ DO ii = 1, SIZE(val)
     & advance=advance, &
     & orient="ROW")
 END DO
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+
 END PROCEDURE txt_write_vec_RealVector
 
 !----------------------------------------------------------------------------
@@ -408,7 +536,9 @@ END PROCEDURE txt_write_vec_RealVector
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE txt_write_mat_Int8
-CHARACTER(LEN=*), PARAMETER :: myName = "txt_write_mat_Int8"
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "txt_write_mat_Int8()"
+#endif
 #include "./Write_Matrix.F90"
 END PROCEDURE txt_write_mat_Int8
 
@@ -417,7 +547,9 @@ END PROCEDURE txt_write_mat_Int8
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE txt_write_mat_Int16
-CHARACTER(LEN=*), PARAMETER :: myName = "txt_write_mat_Int16"
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "txt_write_mat_Int16()"
+#endif
 #include "./Write_Matrix.F90"
 END PROCEDURE txt_write_mat_Int16
 
@@ -426,7 +558,9 @@ END PROCEDURE txt_write_mat_Int16
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE txt_write_mat_Int32
-CHARACTER(LEN=*), PARAMETER :: myName = "txt_write_mat_Int32"
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "txt_write_mat_Int32()"
+#endif
 #include "./Write_Matrix.F90"
 END PROCEDURE txt_write_mat_Int32
 
@@ -435,7 +569,9 @@ END PROCEDURE txt_write_mat_Int32
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE txt_write_mat_Int64
-CHARACTER(LEN=*), PARAMETER :: myName = "txt_write_mat_Int64"
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "txt_write_mat_Int64()"
+#endif
 #include "./Write_Matrix.F90"
 END PROCEDURE txt_write_mat_Int64
 
@@ -444,7 +580,9 @@ END PROCEDURE txt_write_mat_Int64
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE txt_write_mat_Real32
-CHARACTER(LEN=*), PARAMETER :: myName = "txt_write_mat_Real32"
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "txt_write_mat_Real32()"
+#endif
 #include "./Write_Matrix.F90"
 END PROCEDURE txt_write_mat_Real32
 
@@ -453,7 +591,9 @@ END PROCEDURE txt_write_mat_Real32
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE txt_write_mat_Real64
-CHARACTER(LEN=*), PARAMETER :: myName = "txt_write_mat_Real64"
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "txt_write_mat_Real64()"
+#endif
 #include "./Write_Matrix.F90"
 END PROCEDURE txt_write_mat_Real64
 

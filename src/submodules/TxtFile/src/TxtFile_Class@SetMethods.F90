@@ -20,6 +20,11 @@ USE Display_Method, ONLY: ToString
 USE GlobalData, ONLY: stderr
 USE GlobalData, ONLY: stdout
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "TxtFile_Class@SetMethods.F90"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -27,7 +32,22 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE txt_setEchoStat
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "txt_setEchoStat()"
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
   obj%echostat = bool
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+
 END PROCEDURE txt_setEchoStat
 
 !----------------------------------------------------------------------------
@@ -36,8 +56,11 @@ END PROCEDURE txt_setEchoStat
 
 MODULE PROCEDURE txt_setEchoUnit
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = 'txt_setEchoUnit()'
+  CHARACTER(*), PARAMETER :: myName = "txt_setEchoUnit()"
   LOGICAL :: isok
+
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
 
   ! -1 means no echo unit. Any other unit must be connected; the units
   ! from OPEN(NEWUNIT=) are negative.
@@ -51,11 +74,19 @@ MODULE PROCEDURE txt_setEchoUnit
     CALL e%RaiseError(modName//'::'//myName//' - '// &
                       'Illegal unit number '//tostring(unitno)// &
                       '. It must be open, and not stdout or stderr.')
+    CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                            '[END] ')
     RETURN
   END IF
 #endif
 
   obj%echounit = unitno
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+
 END PROCEDURE txt_setEchoUnit
 
 !----------------------------------------------------------------------------

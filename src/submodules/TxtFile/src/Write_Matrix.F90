@@ -19,6 +19,11 @@ INTEGER(I4B) :: ii
 TYPE(String) :: aline
 CHARACTER(1) :: orient0
 
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 IF (PRESENT(orient)) THEN
   orient0 = UpperCase(orient(1:1))
 ELSE
@@ -48,3 +53,8 @@ CASE ("C", "T")
   END DO
 
 END SELECT
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif

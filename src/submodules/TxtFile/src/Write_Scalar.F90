@@ -16,6 +16,12 @@
 !
 
 TYPE(String) :: aline
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 aline = val
 CALL obj%writeLine( &
   & val=aline, &
@@ -23,3 +29,8 @@ CALL obj%writeLine( &
   & iomsg=iomsg, &
   & advance=advance )
 aline=""
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif

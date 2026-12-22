@@ -21,6 +21,10 @@ USE InputUtility, ONLY: Input
 
 IMPLICIT NONE
 
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "TxtFile_Class@EnquireMethods.F90"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -28,10 +32,18 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE txt_IsValidRecord
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "txt_IsValidRecord()"
+#endif
 LOGICAL(LGT) :: ignoreComment0
 LOGICAL(LGT) :: ignoreBlank0
 CHARACTER(LEN=1) :: asymb
 TYPE(String) :: aline0
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
 
 ignoreBlank0 = Input(option=ignoreBlank, default=.FALSE.)
 ignoreComment0 = Input(option=ignoreComment, default=.FALSE.)
@@ -53,6 +65,11 @@ ELSE
 END IF
 
 aline0 = ""
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 
 END PROCEDURE txt_IsValidRecord
 
