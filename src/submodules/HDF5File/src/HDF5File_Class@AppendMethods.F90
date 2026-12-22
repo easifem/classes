@@ -27,6 +27,7 @@
 !   - 2026-10-26: chunk shape and filters from the chunk policy; HDF5
 !     types from the kind of the data; error checks only in DEBUG mode
 !   - 2026-10-28: ReadSlab_, read a slab into a buffer
+!   - 2026-12-22: AppendColumn; the Append routines use no C pointers
 
 SUBMODULE(HDF5File_Class) AppendMethods
 USE HDF5, ONLY: SIZE_T
@@ -57,7 +58,6 @@ USE HDF5, ONLY: H5_REAL_KIND
 USE HDF5, ONLY: H5T_STD_U8LE
 USE ISO_C_BINDING, ONLY: C_PTR
 USE ISO_C_BINDING, ONLY: C_LOC
-USE ISO_C_BINDING, ONLY: C_NULL_PTR
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -75,9 +75,9 @@ MODULE PROCEDURE obj_Append_d1
 CHARACTER(*), PARAMETER :: myName = "obj_Append_d1()"
 #endif
 INTEGER(HSIZE_T) :: ldims(1)
-INTEGER(HID_T) :: mem
-INTEGER(I4B) :: offset0
-TYPE(C_PTR) :: buf
+INTEGER(HID_T) :: mem, dset_id, fspace_id, mspace_id
+INTEGER(I4B) :: offset0, ERROR
+LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -86,9 +86,12 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 ldims = SHAPE(vals, KIND=HSIZE_T)
 mem = H5KIND_TO_TYPE(KIND(vals), H5_REAL_KIND)
-buf = C_NULL_PTR
-IF (SIZE(vals) .GT. 0) buf = C_LOC(vals(1))
-CALL AppendCore(obj, dsetname, ldims, mem, mem, buf, offset0)
+CALL AppendOpen(obj, dsetname, ldims, mem, offset0, dset_id, &
+                fspace_id, mspace_id, isok)
+IF (isok) THEN
+  CALL H5DWRITE_F(dset_id, mem, vals, ldims, ERROR, mspace_id, fspace_id)
+  CALL AppendClose(dsetname, dset_id, fspace_id, mspace_id, ERROR)
+END IF
 IF (PRESENT(offset)) offset = offset0
 
 #ifdef DEBUG_VER
@@ -106,9 +109,9 @@ MODULE PROCEDURE obj_Append_d2
 CHARACTER(*), PARAMETER :: myName = "obj_Append_d2()"
 #endif
 INTEGER(HSIZE_T) :: ldims(2)
-INTEGER(HID_T) :: mem
-INTEGER(I4B) :: offset0
-TYPE(C_PTR) :: buf
+INTEGER(HID_T) :: mem, dset_id, fspace_id, mspace_id
+INTEGER(I4B) :: offset0, ERROR
+LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -117,9 +120,12 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 ldims = SHAPE(vals, KIND=HSIZE_T)
 mem = H5KIND_TO_TYPE(KIND(vals), H5_REAL_KIND)
-buf = C_NULL_PTR
-IF (SIZE(vals) .GT. 0) buf = C_LOC(vals(1, 1))
-CALL AppendCore(obj, dsetname, ldims, mem, mem, buf, offset0)
+CALL AppendOpen(obj, dsetname, ldims, mem, offset0, dset_id, &
+                fspace_id, mspace_id, isok)
+IF (isok) THEN
+  CALL H5DWRITE_F(dset_id, mem, vals, ldims, ERROR, mspace_id, fspace_id)
+  CALL AppendClose(dsetname, dset_id, fspace_id, mspace_id, ERROR)
+END IF
 IF (PRESENT(offset)) offset = offset0
 
 #ifdef DEBUG_VER
@@ -137,9 +143,9 @@ MODULE PROCEDURE obj_Append_n1
 CHARACTER(*), PARAMETER :: myName = "obj_Append_n1()"
 #endif
 INTEGER(HSIZE_T) :: ldims(1)
-INTEGER(HID_T) :: mem
-INTEGER(I4B) :: offset0
-TYPE(C_PTR) :: buf
+INTEGER(HID_T) :: mem, dset_id, fspace_id, mspace_id
+INTEGER(I4B) :: offset0, ERROR
+LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -148,9 +154,12 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 ldims = SHAPE(vals, KIND=HSIZE_T)
 mem = H5KIND_TO_TYPE(KIND(vals), H5_INTEGER_KIND)
-buf = C_NULL_PTR
-IF (SIZE(vals) .GT. 0) buf = C_LOC(vals(1))
-CALL AppendCore(obj, dsetname, ldims, mem, mem, buf, offset0)
+CALL AppendOpen(obj, dsetname, ldims, mem, offset0, dset_id, &
+                fspace_id, mspace_id, isok)
+IF (isok) THEN
+  CALL H5DWRITE_F(dset_id, mem, vals, ldims, ERROR, mspace_id, fspace_id)
+  CALL AppendClose(dsetname, dset_id, fspace_id, mspace_id, ERROR)
+END IF
 IF (PRESENT(offset)) offset = offset0
 
 #ifdef DEBUG_VER
@@ -168,9 +177,9 @@ MODULE PROCEDURE obj_Append_n2
 CHARACTER(*), PARAMETER :: myName = "obj_Append_n2()"
 #endif
 INTEGER(HSIZE_T) :: ldims(2)
-INTEGER(HID_T) :: mem
-INTEGER(I4B) :: offset0
-TYPE(C_PTR) :: buf
+INTEGER(HID_T) :: mem, dset_id, fspace_id, mspace_id
+INTEGER(I4B) :: offset0, ERROR
+LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -179,9 +188,12 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 ldims = SHAPE(vals, KIND=HSIZE_T)
 mem = H5KIND_TO_TYPE(KIND(vals), H5_INTEGER_KIND)
-buf = C_NULL_PTR
-IF (SIZE(vals) .GT. 0) buf = C_LOC(vals(1, 1))
-CALL AppendCore(obj, dsetname, ldims, mem, mem, buf, offset0)
+CALL AppendOpen(obj, dsetname, ldims, mem, offset0, dset_id, &
+                fspace_id, mspace_id, isok)
+IF (isok) THEN
+  CALL H5DWRITE_F(dset_id, mem, vals, ldims, ERROR, mspace_id, fspace_id)
+  CALL AppendClose(dsetname, dset_id, fspace_id, mspace_id, ERROR)
+END IF
 IF (PRESENT(offset)) offset = offset0
 
 #ifdef DEBUG_VER
@@ -199,9 +211,9 @@ MODULE PROCEDURE obj_Append_u1
 CHARACTER(*), PARAMETER :: myName = "obj_Append_u1()"
 #endif
 INTEGER(HSIZE_T) :: ldims(1)
-INTEGER(HID_T) :: mem
-INTEGER(I4B) :: offset0
-TYPE(C_PTR) :: buf
+INTEGER(HID_T) :: mem, dset_id, fspace_id, mspace_id
+INTEGER(I4B) :: offset0, ERROR
+LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -212,9 +224,12 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 ! converts from the signed INT8 in memory, so negative values become 0
 ldims = SHAPE(vals, KIND=HSIZE_T)
 mem = H5KIND_TO_TYPE(KIND(vals), H5_INTEGER_KIND)
-buf = C_NULL_PTR
-IF (SIZE(vals) .GT. 0) buf = C_LOC(vals(1))
-CALL AppendCore(obj, dsetname, ldims, H5T_STD_U8LE, mem, buf, offset0)
+CALL AppendOpen(obj, dsetname, ldims, H5T_STD_U8LE, offset0, dset_id, &
+                fspace_id, mspace_id, isok)
+IF (isok) THEN
+  CALL H5DWRITE_F(dset_id, mem, vals, ldims, ERROR, mspace_id, fspace_id)
+  CALL AppendClose(dsetname, dset_id, fspace_id, mspace_id, ERROR)
+END IF
 IF (PRESENT(offset)) offset = offset0
 
 #ifdef DEBUG_VER
@@ -222,6 +237,78 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_Append_u1
+
+!----------------------------------------------------------------------------
+!                                                               AppendColumn
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_AppendColumn1
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_AppendColumn1()"
+#endif
+INTEGER(HSIZE_T) :: ldims(2)
+INTEGER(HID_T) :: mem, dset_id, fspace_id, mspace_id
+INTEGER(I4B) :: offset0, ERROR
+LOGICAL(LGT) :: isok
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+! vals is one column of a rank-2 dataset
+ldims = [SIZE(vals, KIND=HSIZE_T), 1_HSIZE_T]
+mem = H5KIND_TO_TYPE(KIND(vals), H5_REAL_KIND)
+CALL AppendOpen(obj, dsetname, ldims, mem, offset0, dset_id, &
+                fspace_id, mspace_id, isok)
+IF (isok) THEN
+  CALL H5DWRITE_F(dset_id, mem, vals, ldims(1:1), ERROR, mspace_id, &
+                  fspace_id)
+  CALL AppendClose(dsetname, dset_id, fspace_id, mspace_id, ERROR)
+END IF
+IF (PRESENT(offset)) offset = offset0
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_AppendColumn1
+
+!----------------------------------------------------------------------------
+!                                                               AppendColumn
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_AppendColumn2
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_AppendColumn2()"
+#endif
+INTEGER(HSIZE_T) :: ldims(2)
+INTEGER(HID_T) :: mem, dset_id, fspace_id, mspace_id
+INTEGER(I4B) :: offset0, ERROR
+LOGICAL(LGT) :: isok
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+! vals is one column of a rank-2 dataset
+ldims = [SIZE(vals, KIND=HSIZE_T), 1_HSIZE_T]
+mem = H5KIND_TO_TYPE(KIND(vals), H5_INTEGER_KIND)
+CALL AppendOpen(obj, dsetname, ldims, mem, offset0, dset_id, &
+                fspace_id, mspace_id, isok)
+IF (isok) THEN
+  CALL H5DWRITE_F(dset_id, mem, vals, ldims(1:1), ERROR, mspace_id, &
+                  fspace_id)
+  CALL AppendClose(dsetname, dset_id, fspace_id, mspace_id, ERROR)
+END IF
+IF (PRESENT(offset)) offset = offset0
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_AppendColumn2
 
 !----------------------------------------------------------------------------
 !                                                                  ReadSlab
@@ -659,16 +746,19 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_GetExtent
 
 !----------------------------------------------------------------------------
-!                                                                AppendCore
+!                                                                AppendOpen
 !----------------------------------------------------------------------------
 
 !> author: Shion Shimizu
 ! date: 2026-10-24
-! summary: Append data to an extendable dataset (creates if needed)
+! summary: Extend a dataset for new data (creates it if needed)
 !
-! ldims is the shape of the data (Fortran order). The data is Appended
-! along the last dimension. filetype is the data type in the file and
-! memtype is the data type in memory (buf).
+! ldims is the shape of the new data (Fortran order). The dataset grows
+! along the last dimension. filetype is the data type in the file.
+!
+! If isok is true, write the data with H5DWRITE_F, and then call
+! AppendClose. If isok is false, there is nothing to write, and nothing is
+! left open.
 !
 ! When the dataset is created, its chunk shape is computed from
 ! obj%chunkPolicy, see AppendChunkSize. When compression is on, the
@@ -680,33 +770,38 @@ END PROCEDURE obj_GetExtent
 ! size before the call; DEBUG mode raises an error.
 !
 ! Changes:
+!   - 2026-12-22: the caller writes the data, so the data needs no C
+!     pointer
 !   - 2026-10-26: chunk shape and filters from obj%chunkPolicy; error
 !     checks only in DEBUG mode
 
-SUBROUTINE AppendCore(obj, path, ldims, filetype, memtype, buf, offset)
+SUBROUTINE AppendOpen(obj, path, ldims, filetype, offset, dset_id, &
+                      fspace_id, mspace_id, isok)
   CLASS(HDF5File_), INTENT(INOUT) :: obj
   !! HDF5 file object
   CHARACTER(*), INTENT(IN) :: path
   !! path of the dataset
   INTEGER(HSIZE_T), INTENT(IN) :: ldims(:)
   !! shape of the data to Append (Fortran order)
-  INTEGER(HID_T), INTENT(IN) :: filetype, memtype
-  !! data type in the file and in memory
-  TYPE(C_PTR), INTENT(IN) :: buf
-  !! address of the data
+  INTEGER(HID_T), INTENT(IN) :: filetype
+  !! data type in the file
   INTEGER(I4B), INTENT(OUT) :: offset
   !! size of the last dimension before the call
+  INTEGER(HID_T), INTENT(OUT) :: dset_id, fspace_id, mspace_id
+  !! dataset, its dataspace with the new part selected, and the dataspace
+  !! of the data in memory
+  LOGICAL(LGT), INTENT(OUT) :: isok
+  !! true if the data can be written
 
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "AppendCore()"
+  CHARACTER(*), PARAMETER :: myName = "AppendOpen()"
 #endif
-  INTEGER(HID_T) :: dset_id, fspace_id, mspace_id, dcpl_id
+  INTEGER(HID_T) :: dcpl_id
   INTEGER(HSIZE_T) :: curdims(SIZE(ldims)), maxdims(SIZE(ldims)), &
                       newdims(SIZE(ldims)), chunk(SIZE(ldims)), &
                       start(SIZE(ldims))
   INTEGER(SIZE_T) :: bsize
   INTEGER(I4B) :: RANK, ERROR, ierr, lastslash, ndims
-  LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -806,44 +901,81 @@ SUBROUTINE AppendCore(obj, path, ldims, filetype, memtype, buf, offset)
 
   offset = INT(curdims(RANK), I4B)
 
-  IF (ldims(RANK) .GT. 0) THEN
-    newdims = curdims
-    newdims(RANK) = curdims(RANK) + ldims(RANK)
-    CALL H5DSET_EXTENT_F(dset_id, newdims, ERROR)
-    isok = ERROR .EQ. 0
-
-#ifdef DEBUG_VER
-    CALL AssertError1(isok, myName, &
-                      'Could not extend dataset '//path// &
-                      ', it should be created by Append.')
-#endif
-
-    IF (isok) THEN
-      CALL H5DGET_SPACE_F(dset_id, fspace_id, ERROR)
-      start = 0
-      start(RANK) = curdims(RANK)
-      CALL H5SSELECT_HYPERSLAB_F(fspace_id, H5S_SELECT_SET_F, start, &
-                                 ldims, ERROR)
-      CALL H5SCREATE_SIMPLE_F(RANK, ldims, mspace_id, ERROR)
-      CALL H5DWRITE_F(dset_id, memtype, buf, ERROR, mspace_id, fspace_id)
-
-#ifdef DEBUG_VER
-      CALL AssertError1(ERROR .EQ. 0, myName, &
-                        'Could not write to dataset '//path)
-#endif
-
-      CALL H5SCLOSE_F(mspace_id, ierr)
-      CALL H5SCLOSE_F(fspace_id, ierr)
-    END IF
+  ! Without new columns there is nothing to write
+  isok = ldims(RANK) .GT. 0
+  IF (.NOT. isok) THEN
+    CALL H5DCLOSE_F(dset_id, ERROR)
+    RETURN
   END IF
 
-  CALL H5DCLOSE_F(dset_id, ERROR)
+  newdims = curdims
+  newdims(RANK) = curdims(RANK) + ldims(RANK)
+  CALL H5DSET_EXTENT_F(dset_id, newdims, ERROR)
+  isok = ERROR .EQ. 0
+
+#ifdef DEBUG_VER
+  CALL AssertError1(isok, myName, &
+                    'Could not extend dataset '//path// &
+                    ', it should be created by Append.')
+#endif
+
+  IF (.NOT. isok) THEN
+    CALL H5DCLOSE_F(dset_id, ERROR)
+    RETURN
+  END IF
+
+  CALL H5DGET_SPACE_F(dset_id, fspace_id, ERROR)
+  start = 0
+  start(RANK) = curdims(RANK)
+  CALL H5SSELECT_HYPERSLAB_F(fspace_id, H5S_SELECT_SET_F, start, &
+                             ldims, ERROR)
+  CALL H5SCREATE_SIMPLE_F(RANK, ldims, mspace_id, ERROR)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                           '[END] ')
 #endif
-END SUBROUTINE AppendCore
+END SUBROUTINE AppendOpen
+
+!----------------------------------------------------------------------------
+!                                                               AppendClose
+!----------------------------------------------------------------------------
+
+! Close what AppendOpen has opened. writeError is the error code of
+! H5DWRITE_F; DEBUG mode raises an error if it is not zero.
+
+SUBROUTINE AppendClose(path, dset_id, fspace_id, mspace_id, writeError)
+  CHARACTER(*), INTENT(IN) :: path
+  !! path of the dataset
+  INTEGER(HID_T), INTENT(IN) :: dset_id, fspace_id, mspace_id
+  !! identifiers from AppendOpen
+  INTEGER(I4B), INTENT(IN) :: writeError
+  !! error code of H5DWRITE_F
+
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "AppendClose()"
+#endif
+  INTEGER(I4B) :: ierr
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+  CALL AssertError1(writeError .EQ. 0, myName, &
+                    'Could not write to dataset '//path)
+#endif
+
+  CALL H5SCLOSE_F(mspace_id, ierr)
+  CALL H5SCLOSE_F(fspace_id, ierr)
+  CALL H5DCLOSE_F(dset_id, ierr)
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+END SUBROUTINE AppendClose
 
 !----------------------------------------------------------------------------
 !                                                           AppendChunkSize
