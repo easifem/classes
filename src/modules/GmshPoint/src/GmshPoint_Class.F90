@@ -382,11 +382,20 @@ END INTERFACE
 ! date: 2026-03-24
 ! summary: Get the index
 !
-! Returns the index (tag) of the point.
+! Returns the index (tag) of the point. The tag can be passed to a Gmsh
+! function that takes a tag.
+!
+! Changes:
+!   - 2026-12-22: returns INTEGER(I4B). Before, it returned REAL(DFP),
+!     which an integer tag argument does not accept (#962).
+!
+! Returns:
+!   ans : INTEGER(I4B) - index (tag) of the point
 !
 ! Examples
 !
 ! - [test 1](|classes|GmshPoint/examples/Initiate_test_1.F90)
+! - [test 2](|classes|GmshPoint/examples/GetIndx_test_1.F90)
 !
 ! See also: [[obj_SetIndx]]
 
@@ -394,7 +403,7 @@ INTERFACE
   MODULE FUNCTION obj_GetIndx(obj) RESULT(ans)
     CLASS(GmshPoint_), INTENT(IN) :: obj
     !! the gmsh point
-    REAL(DFP) :: ans
+    INTEGER(I4B) :: ans
     !! the index
   END FUNCTION obj_GetIndx
 END INTERFACE
