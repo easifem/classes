@@ -109,6 +109,18 @@ CALL obj%DEALLOCATE()
 obj%isInit = math%yes
 IF (PRESENT(isBrokenSpace)) obj%isBrokenSpace = isBrokenSpace
 
+#ifdef DEBUG_VER
+isok = LEN(baseInterpolation) .GE. 4
+CALL AssertError1(isok, myName, &
+                  "baseInterpolation should have 4 letters or more, "// &
+                  "but it is "//baseInterpolation)
+
+isok = LEN(baseContinuity) .GE. 2
+CALL AssertError1(isok, myName, &
+                  "baseContinuity should have 2 letters or more, "// &
+                  "but it is "//baseContinuity)
+#endif
+
 obj%baseInterpolation = UpperCase(baseInterpolation(1:4))
 IF (obj%baseInterpolation .EQ. "LAGR") obj%isLagrange = math%yes
 

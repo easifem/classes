@@ -512,11 +512,16 @@ END INTERFACE
 ! The object then keeps coefficients that do not match the options.
 ! @endwarning
 !
+! Debug builds check that `baseInterpolation` has 4 letters or more
+! and `baseContinuity` 2 letters or more.
+!
 ! Changes:
 !   - 2026-12-16: Update `tdof`, `firstCall` and the spectral quadrature
 !     rule when `order` is present
 !   - 2026-12-16: Set `firstCall` when `ipType`, `basisType`, `alpha`,
 !     `beta` or `lambda` is present
+!   - 2026-12-22: Debug check of the length of `baseInterpolation` and
+!     `baseContinuity`
 !
 ! Examples
 !
