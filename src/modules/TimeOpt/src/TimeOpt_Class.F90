@@ -261,6 +261,8 @@ END INTERFACE
 !
 ! If the table has all four values, the method keeps them as given.
 !
+! The current time is set to `startTime`, and the current time step to 1.
+!
 ! @note
 ! If you give all four values, `endTime - startTime` must be equal to
 ! `dt * totalTimeSteps`. Debug builds raise an error if the relative
@@ -268,6 +270,7 @@ END INTERFACE
 ! @endnote
 !
 ! Changes:
+!   - 2026-12-22: The current time is set to `startTime`
 !   - 2026-12-15: Round-off no longer adds a step to `totalTimeSteps`
 !   - 2026-12-15: The table can hold all four time values
 !
@@ -277,6 +280,7 @@ END INTERFACE
 ! - [test 3](|classes|TimeOpt/examples/ImportFromToml_test_3.F90)
 ! - [test 4](|classes|TimeOpt/examples/ImportFromToml_test_4.F90)
 ! - [test 5](|classes|TimeOpt/examples/ImportFromToml_test_5.F90)
+! - [test 7](|classes|TimeOpt/examples/ImportFromToml_test_7.F90)
 !
 ! See also: [[TimeOpt_:ImportFromToml2]]
 
@@ -305,6 +309,7 @@ END INTERFACE
 ! The keys and the rules are the same as in [[TimeOpt_:ImportFromToml1]].
 !
 ! Changes:
+!   - 2026-12-22: The current time is set to `startTime`
 !   - 2026-12-15: `printToml` prints the table
 !
 ! Examples
@@ -312,6 +317,7 @@ END INTERFACE
 ! - [test 2](|classes|TimeOpt/examples/ImportFromToml_test_2.F90)
 ! - [test 5](|classes|TimeOpt/examples/ImportFromToml_test_5.F90)
 ! - [test 6](|classes|TimeOpt/examples/ImportFromToml_test_6.F90)
+! - [test 7](|classes|TimeOpt/examples/ImportFromToml_test_7.F90)
 !
 ! See also: [[TimeOpt_:ImportFromToml1]]
 

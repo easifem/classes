@@ -129,6 +129,8 @@ CALL GetValue(table=table, key="startTime", &
               default_value=TypeTimeOpt%startTime, &
               origin=origin, stat=stat, isFound=isStartTime)
 
+obj%currentTime = obj%startTime
+
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         'Reading endTime...')
