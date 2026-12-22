@@ -381,11 +381,17 @@ REAL(DFP) :: arg(3)
 REAL(DFP), DIMENSION(SIZE(x, 1), SIZE(x, 2), SIZE(x, 3)) :: func
 INTEGER(I4B) :: nx1, nx2, ny1, ny2, nz1, nz2, ii, jj, kk
 TYPE(VTKFile_) :: aVTKfile
+PROCEDURE(iface_SpaceFunction), POINTER :: f0
 
 IF (.NOT. ASSOCIATED(f)) THEN
   CALL e%raiseError(modName//'::'//myName//' - '// &
                     'function is not associated')
 END IF
+
+! gfortran loses the interface of the dummy procedure f in a MODULE
+! PROCEDURE body and calls it without the array descriptor of arg.
+! A local pointer with the explicit interface avoids this (#1188).
+f0 => f
 
 IF (ANY(SHAPE(x) .NE. SHAPE(y)) .OR. &
     ANY(SHAPE(y) .NE. SHAPE(z)) .OR. &
@@ -418,7 +424,7 @@ DO kk = 1, SIZE(x, 3)
       arg(1) = x(ii, jj, kk)
       arg(2) = y(ii, jj, kk)
       arg(3) = z(ii, jj, kk)
-      func(ii, jj, kk) = f(arg)
+      func(ii, jj, kk) = f0(arg)
     END DO
   END DO
 END DO
@@ -434,6 +440,7 @@ CALL aVTKfile%WriteDataArray( &
 
 CALL aVTKfile%WritePiece()
 CALL aVTKfile%DEALLOCATE()
+f0 => NULL()
 END PROCEDURE vts_plot_x3y3z3f
 
 !----------------------------------------------------------------------------
@@ -444,6 +451,12 @@ MODULE PROCEDURE vts_surface_x1y1f
 REAL(DFP), ALLOCATABLE :: xx(:, :, :), yy(:, :, :), zz(:, :, :)
 REAL(DFP) :: arg(3)
 INTEGER(I4B) :: ii, jj, kk
+PROCEDURE(iface_SpaceFunction), POINTER :: f0
+
+! gfortran loses the interface of the dummy procedure f in a MODULE
+! PROCEDURE body and calls it without the array descriptor of arg.
+! A local pointer with the explicit interface avoids this (#1188).
+f0 => f
 
 CALL MeshGrid(x=xx, y=yy, z=zz, xgv=x, ygv=y, zgv=[0.0_DFP])
 
@@ -453,13 +466,14 @@ DO kk = 1, SIZE(xx, 3)
       arg(1) = xx(ii, jj, kk)
       arg(2) = yy(ii, jj, kk)
       arg(3) = zz(ii, jj, kk)
-      zz(ii, jj, kk) = f(arg)
+      zz(ii, jj, kk) = f0(arg)
     END DO
   END DO
 END DO
 
 CALL obj%plot(x=xx, y=yy, z=zz, filename=filename)
 DEALLOCATE (xx, yy, zz)
+f0 => NULL()
 
 END PROCEDURE vts_surface_x1y1f
 
@@ -471,6 +485,12 @@ MODULE PROCEDURE vts_surface_x2y2f
 REAL(DFP), DIMENSION(SIZE(x, 1), SIZE(x, 2), 1) :: xx, yy, zz
 REAL(DFP) :: arg(3)
 INTEGER(I4B) :: ii, jj, kk
+PROCEDURE(iface_SpaceFunction), POINTER :: f0
+
+! gfortran loses the interface of the dummy procedure f in a MODULE
+! PROCEDURE body and calls it without the array descriptor of arg.
+! A local pointer with the explicit interface avoids this (#1188).
+f0 => f
 
 xx(:, :, 1) = x
 yy(:, :, 1) = y
@@ -480,11 +500,12 @@ DO kk = 1, SIZE(xx, 3)
       arg(1) = xx(ii, jj, kk)
       arg(2) = yy(ii, jj, kk)
       arg(3) = zz(ii, jj, kk)
-      zz(ii, jj, kk) = f(arg)
+      zz(ii, jj, kk) = f0(arg)
     END DO
   END DO
 END DO
 CALL obj%plot(x=xx, y=yy, z=zz, filename=filename)
+f0 => NULL()
 END PROCEDURE vts_surface_x2y2f
 
 END SUBMODULE StructuredGridMethods

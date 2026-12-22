@@ -830,11 +830,9 @@ END INTERFACE
 ! returns a scalar.
 ! @endnote
 !
-! @bug
-! With gfortran this routine crashes when it calls `f`, because the
-! compiler passes the point to `f` without its array descriptor. See
-! issue #1188.
-! @endbug
+! Changes:
+!   - 2026-12-22: no longer crashes when it calls `f`. gfortran called
+!     `f` without the array descriptor of the point (#1188).
 !
 ! Examples
 !
@@ -876,11 +874,9 @@ END INTERFACE
 ! returns a scalar.
 ! @endnote
 !
-! @bug
-! With gfortran this routine crashes when it calls `f`, because the
-! compiler passes the point to `f` without its array descriptor. See
-! issue #1188.
-! @endbug
+! Changes:
+!   - 2026-12-22: no longer crashes when it calls `f`. gfortran called
+!     `f` without the array descriptor of the point (#1188).
 !
 ! Examples
 !
@@ -923,11 +919,9 @@ END INTERFACE
 ! the routine raises an error.
 ! @endnote
 !
-! @bug
-! With gfortran this routine crashes when it calls `f`, because the
-! compiler passes the point to `f` without its array descriptor. See
-! issue #1188.
-! @endbug
+! Changes:
+!   - 2026-12-22: no longer crashes when it calls `f`. gfortran called
+!     `f` without the array descriptor of the point (#1188).
 !
 ! Examples
 !
@@ -972,11 +966,9 @@ END INTERFACE
 ! returns a scalar.
 ! @endnote
 !
-! @bug
-! With gfortran this routine crashes when it calls `f`, because the
-! compiler passes the point to `f` without its array descriptor. See
-! issue #1188.
-! @endbug
+! Changes:
+!   - 2026-12-22: no longer crashes when it calls `f`. gfortran called
+!     `f` without the array descriptor of the point (#1188).
 !
 ! Examples
 !
@@ -1024,11 +1016,9 @@ END INTERFACE
 ! `f`. Do not use that entry in `f`.
 ! @endwarning
 !
-! @bug
-! With gfortran this routine crashes when it calls `f`, because the
-! compiler passes the point to `f` without its array descriptor. See
-! issue #1188.
-! @endbug
+! Changes:
+!   - 2026-12-22: no longer crashes when it calls `f`. gfortran called
+!     `f` without the array descriptor of the point (#1188).
 !
 ! Examples
 !
