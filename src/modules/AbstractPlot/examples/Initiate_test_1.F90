@@ -1,25 +1,26 @@
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-12-13
-! summary: AbstractPlot Initiate is a stub that raises an error
+! summary: AbstractPlot Initiate is deferred; a child implements it
+!
+! AbstractPlot_ is abstract and Initiate is a deferred binding: a child
+! type must implement it, or the child does not compile. MyPlot_Class.F90
+! defines MyPlot_, whose Initiate sets the Gmsh engine.
+! A call through a CLASS(AbstractPlot_) pointer runs it.
 
 PROGRAM main
 USE AbstractPlot_Class, ONLY: AbstractPlot_
+USE AbstractPlot_Class, ONLY: PLOT_ENGINE_GMSH
 USE AbstractPlot_Class, ONLY: PLOT_ENGINE_NAME
 USE AbstractPlot_Class, ONLY: PLOT_ENGINE_VTK
 USE BaseType, ONLY: math => TypeMathOpt
 USE ExceptionHandler_Class, ONLY: e
+USE MyPlot_Class, ONLY: MyPlot_
 USE Test_Method, ONLY: OK
 IMPLICIT NONE
 
-! A child that keeps the Initiate of AbstractPlot_
-TYPE, EXTENDS(AbstractPlot_) :: MyPlot_
-END TYPE MyPlot_
-
-TYPE(MyPlot_) :: obj
+TYPE(MyPlot_), TARGET :: obj
 
 CALL e%SetQuietMode(math%yes)
-! The stub raises an error; keep the program running to check it.
-CALL e%SetStopOnError(math%no)
 
 ! Test 1: the default plot engine is VTK
 BLOCK
@@ -28,12 +29,15 @@ BLOCK
           "engine name is VTK")
 END BLOCK
 
-! Test 2: Initiate of the base type reports NOT IMPLEMENTED
+! Test 2: Initiate through a CLASS(AbstractPlot_) pointer runs the
+! Initiate of the child
 BLOCK
-  CALL obj%Initiate()
-  CALL OK(INDEX(e%GetLastMessage(), "NOT IMPLEMENTED") .GT. 0, &
-          "Initiate is not implemented")
+  CLASS(AbstractPlot_), POINTER :: plot
+  plot => obj
+  CALL plot%Initiate()
+  CALL OK(plot%plotEngine .EQ. PLOT_ENGINE_GMSH, &
+          "Initiate of the child sets Gmsh")
+  NULLIFY (plot)
 END BLOCK
 
-CALL e%SetStopOnError(math%yes)
 END PROGRAM main
