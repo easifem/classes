@@ -27,48 +27,16 @@
 ! isotropic linear elasticity.
 
 MODULE AssembleStiffnessMatrixUtility
-USE AbstractMesh_Class, ONLY: AbstractMesh_
-USE GlobalData, ONLY: DFP, LGT, I4B
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
 USE MatrixField_Class, ONLY: MatrixField_
-USE FEDOF_Class, ONLY: FEDOF_
 USE MeshField_Class, ONLY: MeshField_
-USE FieldOpt_Class, ONLY: TypeFieldOpt
 USE VectorField_Class, ONLY: VectorField_
 IMPLICIT NONE
 
 PRIVATE
 PUBLIC :: VectorFieldAssembleStiffnessMatrix
-
-CHARACTER(*), PARAMETER :: modName = "AssembleStiffnessMatrixUtility"
-
-!----------------------------------------------------------------------------
-!                                                                 DefaultOpt_
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2026-12-13
-! summary: Named constants used inside this module
-!
-! This type holds the constants that the assembly routines use.
-! The module has one constant of this type, `defaultOpt`.
-! It is private and not part of the public interface.
-
-TYPE :: DefaultOpt_
-  REAL(DFP) :: one = 1.0_DFP, zero = 0.0_DFP, minus_one = -1.0_DFP, &
-               half = 0.5_DFP
-  !! the real numbers 1, 0, -1 and 0.5
-  LOGICAL(LGT) :: yes = .TRUE.
-  !! the value `.TRUE.`
-  LOGICAL(LGT) :: no = .FALSE.
-  !! the value `.FALSE.`
-  INTEGER(I4B) :: storageFormatDOF = TypeFieldOpt%storageFormatDOF
-  !! storage format "DOF" from `TypeFieldOpt`
-  INTEGER(I4B) :: storageFormatNodes = TypeFieldOpt%storageFormatNodes
-  !! storage format "Nodes" from `TypeFieldOpt`
-END TYPE DefaultOpt_
-
-TYPE(DefaultOpt_), PARAMETER :: defaultOpt = DefaultOpt_()
-!! the single instance of `DefaultOpt_`, with all default values
 
 !----------------------------------------------------------------------------
 !                       VectorFieldAssembleStiffnessMatrix@VectorFieldMethods
@@ -97,12 +65,27 @@ TYPE(DefaultOpt_), PARAMETER :: defaultOpt = DefaultOpt_()
 ! and `geofedof`.
 ! Initialize `tanmat` for the same degrees of freedom.
 ! The number of space components of `nodeField` must equal the space
-! dimension of the mesh. The routine does not check this.
+! dimension of the mesh. A debug build checks this.
 ! @endnote
+!
+! @note
+! `lambdaField` and `muField` must be scalar mesh fields on the mesh of
+! `nodeField`. Each can be constant, or defined at the quadrature points
+! or at the nodes. The values of a nodal field are interpolated to the
+! quadrature points.
+! @endnote
+!
+! Changes:
+!   - 2026-12-21: Fixed the reading of `lambdaField` and `muField`,
+!     accept nodal fields that vary in space
 !
 ! Examples
 !
 ! - [test 1](|classes|AssembleStiffnessMatrix/examples/VectorFieldAssembleStiffnessMatrix_test_1.F90)
+!   constant material
+! - [test 2](|classes|AssembleStiffnessMatrix/examples/VectorFieldAssembleStiffnessMatrix_test_2.F90)
+!   material that varies in space, at the nodes and at the quadrature
+!   points
 !
 ! See also: [[StiffnessMatrix_]]
 
