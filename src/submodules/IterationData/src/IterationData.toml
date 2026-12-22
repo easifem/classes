@@ -1,10 +1,47 @@
+# Sample input of IterationData_ (IterationData_Class)
+#
+# This file shows all keys that ImportFromToml reads:
+#
+#   CALL obj%ImportFromToml(tomlName="IterationData", &
+#                           filename="IterationData.toml")
+#
+# - All keys are optional. A missing key gets the default value.
+# - Unknown keys are ignored without a message, so check the spelling.
+# - The case of the values of convergenceType, convergenceIn and normType
+#   does not matter.
+
 [IterationData]
+
 name = "Picard"
+# Name of the iteration scheme, any text. Default: ""
+
 maxIter = 100
+# Maximum number of iterations. Default: 100
+# IsConverged does not check it; the iteration loop has to do this.
+
+storeHistory = false
+# true: store the residual and solution error of each iteration, from 0 to
+# maxIter. Default: false
+
+convergenceIn = "residual"
+# What to check: "residual", "solution" or "both". Default: "residual"
+# With "both", the residual and the solution must converge.
+
+convergenceType = "relative"
+# How to check the error E, with the error E0 of the start:
+# - "relative": E <= relativeTolerance * E0
+# - "absolute": E <= absoluteTolerance
+# - "both":     E <= relativeTolerance * E0 + absoluteTolerance
+# Default: "relative"
+
 residualRelativeTolerance = 1.0E-5
 residualAbsoluteTolerance = 1.0E-5
+# Tolerances of the residual. Default: 1.0E-5
+
 solutionRelativeTolerance = 1.0E-5
 solutionAbsoluteTolerance = 1.0E-5
-convergenceType = "relative"       # "absolute", "both"
-convergenceIn = "residual"         # "solution", "both"
-normType = "L2"                    # "L1", "Infinity"
+# Tolerances of the solution. Default: 1.0E-5
+
+normType = "L2"
+# Norm of the errors: "L1", "L2" or "Infinity". Default: "L2"
+# IterationData_ only stores it; the caller computes the errors.
