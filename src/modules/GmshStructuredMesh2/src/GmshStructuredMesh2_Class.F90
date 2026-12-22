@@ -136,6 +136,10 @@ TYPE :: GmshStructuredMesh2_
   !! A negative number means the edge runs against the loop direction.
   INTEGER(I4B) :: tSurfaces = 0
   !! Total number of surfaces, one for each cell
+  INTEGER(I4B), ALLOCATABLE :: pointTags(:)
+  !! Gmsh tags of the points, in node order. `GeneratePoints` sets it.
+  INTEGER(I4B), ALLOCATABLE :: curveTags(:)
+  !! Gmsh tags of the edges, in edge order. `GenerateCurves` sets it.
 
 CONTAINS
   PRIVATE
@@ -315,14 +319,24 @@ END INTERFACE
 ! 4. It generates the 2D mesh.
 ! 5. It writes the mesh file.
 !
+! The model can already hold other entities: the routine uses the
+! tags that Gmsh gives to the new points, curves and surfaces.
+!
 ! @note
 ! Call [[obj_Initiate]] first. The caller must set up the Gmsh
 ! session `gmsh` before the call.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-22: the grid is right in a model that already has
+!     entities. Before, the routine assumed that the tags of the new
+!     points, curves and surfaces started at 1 (#1023).
+!
 ! Examples
 !
 ! - [test 1](|classes|GmshStructuredMesh2/examples/Generate_test_1.F90)
+! - [test 2](|classes|GmshStructuredMesh2/examples/Generate_test_2.F90)
+!   a model that already has a triangle
 !
 ! See also: [[obj_GeneratePoints]], [[obj_GenerateCurves]],
 ! [[obj_GenerateSurfaces]]
@@ -346,6 +360,11 @@ END INTERFACE
 !
 ! Adds every point of `obj` to the Gmsh geometry, with mesh size 1.
 ! The points go in the order of their node numbers.
+! The tags that Gmsh gives them go to `obj%pointTags`.
+!
+! Changes:
+!   - 2026-12-22: stores the tags of the points in `obj%pointTags`
+!     (#1023).
 !
 ! Examples
 !
@@ -374,10 +393,18 @@ END INTERFACE
 ! It then marks each line as a transfinite curve.
 ! The number of points, the mesh type and the coefficient come from
 ! the axis segment that holds the edge.
+! The tags that Gmsh gives the lines go to `obj%curveTags`.
 !
 ! @note
-! Call [[obj_GeneratePoints]] first. The lines refer to the points.
+! Call [[obj_GeneratePoints]] first. The lines join the points by
+! their tags in `obj%pointTags`. In a debug build, a call without
+! these tags is an error.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-22: uses the point tags in `obj%pointTags` and stores the
+!     tags of the lines in `obj%curveTags`. Before, it used the node
+!     numbers as point tags and the edge numbers as curve tags (#1023).
 !
 ! Examples
 !
@@ -408,8 +435,16 @@ END INTERFACE
 ! into quadrangles.
 !
 ! @note
-! Call [[obj_GenerateCurves]] first. The surfaces refer to the curves.
+! Call [[obj_GenerateCurves]] first. The curve loops use the curve
+! tags in `obj%curveTags`. In a debug build, a call without these
+! tags is an error.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-22: uses the curve tags in `obj%curveTags` and the tags
+!     that Gmsh gives the curve loops and surfaces. Before, it used
+!     the edge numbers as curve tags and the cell numbers as loop and
+!     surface tags (#1023).
 !
 ! Examples
 !

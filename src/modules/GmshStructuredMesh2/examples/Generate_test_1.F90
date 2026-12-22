@@ -4,9 +4,7 @@
 !
 ! Generate adds the points, curves and surfaces to the built-in (geo)
 ! kernel of Gmsh, synchronizes the model, meshes it in 2D and writes
-! the file obj%filename. Initialize Gmsh and add an empty model
-! first: the routine expects the tags of points, curves and surfaces
-! to start at 1.
+! the file obj%filename. Initialize Gmsh and add a model first.
 !
 ! Needs easifemClasses built with the Gmsh SDK (USE_GMSH_SDK).
 
