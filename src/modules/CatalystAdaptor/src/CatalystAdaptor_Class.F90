@@ -152,7 +152,8 @@ END TYPE CatalystAdaptor_
 !
 ! - `isActive`: default is true.
 ! - `scripts`: array of Python script paths. It is a required key when
-!   `isActive` is true.
+!   `isActive` is true. If it is missing, the routine raises an error
+!   and sets `isActive` to false, so `Initiate` does not start Catalyst.
 ! - `implementation`: default is `"paraview"`.
 ! - `searchPath`: default is `"/usr/lib/catalyst"`.
 ! - `channelName`: default is `"grid"`.
@@ -179,9 +180,14 @@ END TYPE CatalystAdaptor_
 ! warning and sets `isActive` to false.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-22: sets `isActive` to false when `scripts` is missing.
+!     `Initiate` read the scripts before and crashed (#1190).
+!
 ! Examples
 !
 ! - [test 1](|classes|CatalystAdaptor/examples/ImportFromToml_test_1.F90)
+! - [test 2](|classes|CatalystAdaptor/examples/ImportFromToml_test_2.F90)
 !
 ! See also: [[CatalystAdaptor_:Initiate]]
 

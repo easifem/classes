@@ -108,10 +108,12 @@ isFound = math%no
 CALL GetValue(table=node, key="scripts", VALUE=obj%scripts, &
               origin=origin, stat=stat, isFound=isFound)
 
+! Without scripts, Initiate must not start catalyst (#1190)
 IF (obj%isActive .AND. .NOT. isFound) THEN
   CALL e%RaiseError(modName//'::'//myName//' - '// &
                     '[CONFIG ERROR] :: [catalyst] table needs scripts = '// &
                     '["script.py", ...]')
+  obj%isActive = math%no
 END IF
 
 ! environment variables for the python scripts (optional)
