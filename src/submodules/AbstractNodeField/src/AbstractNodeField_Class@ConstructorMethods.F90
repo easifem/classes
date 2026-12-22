@@ -17,9 +17,11 @@
 SUBMODULE(AbstractNodeField_Class) ConstructorMethods
 USE AbstractField_Class, ONLY: AbstractFieldInitiate
 USE AbstractField_Class, ONLY: AbstractFieldDeallocate
+USE DirichletBC_Class, ONLY: DirichletBCDeallocate
 USE Display_Method, ONLY: ToString
 USE DOF_Method, ONLY: DOF_Deallocate => DEALLOCATE
 USE DOF_Method, ONLY: DOF_Initiate => Initiate
+USE NeumannBC_Class, ONLY: NeumannBCDeallocate
 USE ReallocateUtility, ONLY: Reallocate
 USE RealVector_Method, ONLY: RealVector_Deallocate => DEALLOCATE
 USE RealVector_Method, ONLY: RealVector_Initiate => Initiate
@@ -178,6 +180,8 @@ SELECT TYPE (obj2); CLASS IS (AbstractNodeField_)
     END DO
   END IF
 
+  ! obj shares the boundary conditions of obj2, obj2 owns them
+  obj%isBCOwner = math%no
   isok = ALLOCATED(obj2%dbc)
   IF (isok) THEN
     tsize = SIZE(obj2%dbc)
@@ -586,6 +590,14 @@ IF (isok) THEN
   END DO
   DEALLOCATE (obj%timefedofs)
 END IF
+
+! free the boundary conditions only when the field owns them
+IF (obj%isBCOwner) THEN
+  CALL DirichletBCDeallocate(obj%dbc)
+  CALL NeumannBCDeallocate(obj%nbc)
+  CALL NeumannBCDeallocate(obj%nbc_point)
+END IF
+obj%isBCOwner = math%no
 
 isok = ALLOCATED(obj%dbc)
 IF (isok) THEN

@@ -11,6 +11,7 @@
 !
 ! - y is initiated, with the size and the values of x,
 ! - y shares the Dirichlet BCs of x, so ApplyDirichletBC works on y,
+! - x owns the BCs (isBCOwner), y does not,
 ! - the values are copied, so changing y does not change x,
 ! - deallocating y keeps the BCs of x.
 
@@ -55,6 +56,8 @@ END BLOCK
 
 ! Test 2: y has the Dirichlet BCs of x
 BLOCK
+  CALL OK(x%isBCOwner, "x owns the BCs")
+  CALL OK(.NOT. y%isBCOwner, "y does not own the BCs")
   CALL y%ApplyDirichletBC(times=0.0_DFP)
   CALL y%Get(VALUE=found, tsize=tsize)
   want = [1.0_DFP, 2.0_DFP, 2.0_DFP, 1.0_DFP, 50.0_DFP, 60.0_DFP]

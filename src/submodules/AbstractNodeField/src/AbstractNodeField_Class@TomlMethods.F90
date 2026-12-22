@@ -252,13 +252,29 @@ CHARACTER(*), PARAMETER :: myName = "obj_ReadBCFromToml()"
 #endif
 
 #ifdef DEBUG_VER
+LOGICAL(LGT) :: isok
+#endif
+
+#ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+! a field made by Initiate(obj2=...) shares the boundary conditions
+isok = obj%isBCOwner
+IF (.NOT. isok) isok = AbstractFieldBCListIsEmpty(obj)
+CALL AssertError1(isok, myName, &
+                  'obj shares its boundary conditions with another '// &
+                  'field, it cannot read new ones')
 #endif
 
 CALL AbstractFieldReadDBCFromToml(obj=obj, table=table)
 CALL AbstractFieldReadNBCFromToml(obj=obj, table=table)
 CALL AbstractFieldReadPointNBCFromToml(obj=obj, table=table)
+
+! the field owns the boundary conditions it reads
+obj%isBCOwner = math%yes
 
 ! count the new boundary conditions in the next SetMaxTotalNodeNumForBC
 obj%isMaxTotalNodeNumForBCSet = math%no
@@ -1629,6 +1645,41 @@ SUBROUTINE AbstractFieldReadPointNBCFromToml(obj, table)
                           '[END] ')
 #endif
 END SUBROUTINE AbstractFieldReadPointNBCFromToml
+
+!----------------------------------------------------------------------------
+!                                                AbstractFieldBCListIsEmpty
+!----------------------------------------------------------------------------
+
+#ifdef DEBUG_VER
+! True when dbc, nbc and nbc_point have no associated entry
+! (used only in debug mode)
+FUNCTION AbstractFieldBCListIsEmpty(obj) RESULT(ans)
+  CLASS(AbstractNodeField_), INTENT(IN) :: obj
+  LOGICAL(LGT) :: ans
+
+  INTEGER(I4B) :: ii
+
+  ans = math%yes
+
+  IF (ALLOCATED(obj%dbc)) THEN
+    DO ii = 1, SIZE(obj%dbc)
+      IF (ASSOCIATED(obj%dbc(ii)%ptr)) ans = math%no
+    END DO
+  END IF
+
+  IF (ALLOCATED(obj%nbc)) THEN
+    DO ii = 1, SIZE(obj%nbc)
+      IF (ASSOCIATED(obj%nbc(ii)%ptr)) ans = math%no
+    END DO
+  END IF
+
+  IF (ALLOCATED(obj%nbc_point)) THEN
+    DO ii = 1, SIZE(obj%nbc_point)
+      IF (ASSOCIATED(obj%nbc_point(ii)%ptr)) ans = math%no
+    END DO
+  END IF
+END FUNCTION AbstractFieldBCListIsEmpty
+#endif
 
 !----------------------------------------------------------------------------
 !                                                                    Errors
