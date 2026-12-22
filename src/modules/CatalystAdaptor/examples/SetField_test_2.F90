@@ -4,7 +4,7 @@
 !
 ! The adaptor starts with the Catalyst stub implementation (see
 ! SetField_test_2.toml), so it needs no ParaView and does not read the
-! script. The mesh two_quads_a has two Quadrangle4 elements and six
+! script. The mesh square_3x2.h5 has two Quadrangle4 elements and six
 ! nodes. The fields u (two space components) and p have order 1.
 !
 ! SetField(name="u", field=u) with a vector field adds the field u with
@@ -25,8 +25,6 @@ USE FEDOF_Class, ONLY: FEDOF_
 USE FEDomain_Class, ONLY: FEDomain_
 USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: I4B
-USE HDF5File_Class, ONLY: HDF5File_
-USE MSHFile_Class, ONLY: MSHFile_
 USE ScalarField_Class, ONLY: ScalarField_
 USE Test_Method, ONLY: OK
 USE tomlf, ONLY: toml_table
@@ -35,10 +33,8 @@ USE VectorField_Class, ONLY: VectorField_
 IMPLICIT NONE
 
 CHARACTER(*), PARAMETER :: tomlFile = "./SetField_test_2.toml"
-CHARACTER(*), PARAMETER :: h5Name = "./SetField_test_2.h5"
 TYPE(CatalystAdaptor_) :: obj
 TYPE(FEDomain_) :: dom
-TYPE(HDF5File_) :: meshfile
 TYPE(FEDOF_), TARGET :: fedof, geofedof
 TYPE(VectorField_) :: u
 TYPE(ScalarField_) :: p
@@ -50,7 +46,7 @@ CALL e%SetQuietMode(math%yes)
 CALL e%SetStopOnError(math%no)
 
 ! domain and fields
-CALL MakeDomain("./meshdata/two_quads_a.msh.txt", h5Name, meshfile, dom)
+CALL dom%ImportFromToml(filename=tomlFile, tomlName="domain")
 CALL fedof%Initiate(order=1, dom=dom, baseContinuity="H1", &
                     baseInterpolation="Lagrange", &
                     ipType=TypeQuadratureOpt%equidistance)
@@ -102,35 +98,4 @@ CALL p%DEALLOCATE()
 CALL fedof%DEALLOCATE()
 CALL geofedof%DEALLOCATE()
 CALL dom%DEALLOCATE()
-CALL meshfile%CLOSE()
-CALL meshfile%Delete()
-CALL meshfile%DEALLOCATE()
-
-CONTAINS
-
-! Read a Gmsh text mesh, write it to an HDF5 file and read the domain.
-
-SUBROUTINE MakeDomain(mshName, outName, outFile, outDom)
-  CHARACTER(*), INTENT(IN) :: mshName
-  !! Gmsh mesh file to read
-  CHARACTER(*), INTENT(IN) :: outName
-  !! HDF5 file to write
-  TYPE(HDF5File_), INTENT(INOUT) :: outFile
-  !! HDF5 mesh file
-  TYPE(FEDomain_), INTENT(INOUT) :: outDom
-  !! domain read from outFile
-
-  TYPE(MSHFile_) :: source
-
-  CALL source%Initiate(filename=mshName, STATUS="OLD", ACTION="READ")
-  CALL source%OPEN()
-  CALL source%READ()
-  CALL outFile%Initiate(filename=outName, mode="NEW")
-  CALL outFile%SetOverwriteStat(math%yes)
-  CALL outFile%OPEN()
-  CALL source%Export(hdf5=outFile, group="")
-  CALL source%DEALLOCATE()
-  CALL outDom%Initiate(outFile, "")
-END SUBROUTINE MakeDomain
-
 END PROGRAM main

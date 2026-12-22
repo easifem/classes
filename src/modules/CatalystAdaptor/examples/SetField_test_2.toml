@@ -1,7 +1,13 @@
 # Input file for SetField_test_2.F90.
+# square_3x2.h5: square [0, 10] x [0, 10], two Quadrangle4 elements,
+# six nodes.
+
+[domain]
+filename = "./meshdata/square_3x2.h5"
+totalMedium = 1
+
 # The Catalyst stub implementation does nothing; it does not read the
 # script, so the script file does not exist.
-
 [catalyst]
 isActive = true
 implementation = "stub"
