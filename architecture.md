@@ -147,6 +147,11 @@ it is one library target, so the build tool resolves the module order.
 - `USE_LIS`, `USE_GMSH_SDK`, `USE_PLPLOT` come from easifemBase's exported
   definitions or `-D` options; with an option off, CMake compiles the
   `NO_*`/`NoGmsh` stub instead of the real module.
+- The `BIND(C)` interfaces in `GmshAPI/src/GmshInterface` follow the C API
+  of gmsh 5. `src/modules/GmshAPI/CMakeLists.txt` reads the version from
+  `gmshc.h` and stops configure for another major version: the C API has
+  no optional arguments, so a wrong argument list is never a compile
+  error.
 - Several directories exist but are not built (e.g. `FiniteElement`,
   `MixedFiniteElement`, `TensorField`, `Fhash`, `EdgeList`, `easifemClasses`,
   `oldLibrary`, `XDMFFile`, empty `Mesh`, `MeshData`, `Kernel`). Check the
