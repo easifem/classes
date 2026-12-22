@@ -17,9 +17,6 @@
 
 SUBMODULE(GmshLine_Class) GmshMethods
 USE ExceptionHandler_Class, ONLY: e
-USE Display_Method, ONLY: Display
-USE Display_Method, ONLY: ToString
-USE ReallocateUtility, ONLY: Reallocate
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -38,7 +35,7 @@ CHARACTER(*), PARAMETER :: myName = "obj_CreateGmshModel()"
 #endif
 
 LOGICAL(LGT) :: isok
-INTEGER(I4B) :: ierr
+INTEGER(I4B) :: tag
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -53,8 +50,9 @@ CALL AssertError1(isok, myName, &
 
 isok = obj%indx .NE. math%zero_i
 IF (isok) THEN
-  ierr = gmsh%model%geo%AddLine( &
-         startTag=obj%pointId(1), endTag=obj%pointId(2), tag=obj%indx)
+  ! Gmsh returns the tag, which is obj%indx
+  tag = gmsh%model%geo%AddLine( &
+        startTag=obj%pointId(1), endTag=obj%pointId(2), tag=obj%indx)
 ELSE
   obj%indx = gmsh%model%geo%AddLine( &
              startTag=obj%pointId(1), endTag=obj%pointId(2))

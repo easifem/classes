@@ -16,13 +16,13 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 MODULE GmshLine_Class
+USE BaseType, ONLY: math => TypeMathOpt
 USE GlobalData, ONLY: I4B
 USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: LGT
-USE BaseType, ONLY: math => TypeMathOpt
+USE Gmsh_Class, ONLY: Gmsh_
 USE tomlf, ONLY: toml_table
 USE TxtFile_Class, ONLY: TxtFile_
-USE Gmsh_Class, ONLY: Gmsh_
 IMPLICIT NONE
 
 PRIVATE
@@ -218,7 +218,7 @@ END INTERFACE
 ! summary: Get the tag of a Gmsh line
 !
 ! Returns the tag of the line.
-! A line that was never initiated has the tag 1.
+! A line that was never initiated has the tag 0 (Gmsh picks the tag).
 ! The tag can be passed to a Gmsh function that takes tags.
 !
 ! Changes:
@@ -254,13 +254,17 @@ END INTERFACE
 !
 ! Prints the message `msg`, then the end points and the tag of the line.
 !
+! Changes:
+!   - 2026-12-22: `obj` is INTENT(IN). Before, it was INTENT(INOUT),
+!     although the method only reads it (#968).
+!
 ! Examples
 !
 ! - [test 1](|classes|GmshLine/examples/Display_test_1.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitno)
-    CLASS(GmshLine_), INTENT(INOUT) :: obj
+    CLASS(GmshLine_), INTENT(IN) :: obj
     !! the line
     CHARACTER(*), INTENT(IN) :: msg
     !! message printed before the values
@@ -318,10 +322,17 @@ END INTERFACE
 ! from it.
 ! Pass the file as `afile` or give its name as `filename`.
 ! The table holds the keys `point` and `id`.
+! If `printToml` is true, the method prints the table to the screen
+! before it reads the line.
+!
+! Changes:
+!   - 2026-12-22: `printToml` prints the table. Before, the method
+!     ignored it (#968).
 !
 ! Examples
 !
 ! - [test 1](|classes|GmshLine/examples/ImportFromToml_test_1.F90)
+! - [test 3](|classes|GmshLine/examples/ImportFromToml_test_3.F90)
 !
 ! See also: [[GmshLine_:ImportFromToml1]]
 
@@ -337,7 +348,8 @@ INTERFACE
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
     !! name of the toml file; the method opens and closes the file
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! not used yet; the method ignores it
+    !! If true, print the table to the screen.
+    !! Default: false
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 
@@ -392,10 +404,18 @@ END INTERFACE GmshLineImportFromToml
 ! Each element of the array describes one line.
 ! Pass the file as `afile` or give its name as `filename`.
 ! The rules for `obj` are the same as in [[GmshLine_:ImportFromToml3]].
+! If `printToml` is true and the array is in the file, the method
+! prints each table of the array to the screen before it reads the
+! lines.
+!
+! Changes:
+!   - 2026-12-22: `printToml` prints the array. Before, the method
+!     ignored it (#964, #968).
 !
 ! Examples
 !
 ! - [test 1](|classes|GmshLine/examples/GmshLineImportFromToml_test_1.F90)
+! - [test 2](|classes|GmshLine/examples/GmshLineImportFromToml_test_2.F90)
 !
 ! See also: [[GmshLine_:ImportFromToml3]]
 
@@ -411,7 +431,8 @@ INTERFACE GmshLineImportFromToml
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
     !! name of the toml file; the method opens and closes the file
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! not used yet; the method ignores it
+    !! If true, print each table of the array to the screen.
+    !! Default: false
   END SUBROUTINE obj_ImportFromToml4
 END INTERFACE GmshLineImportFromToml
 
