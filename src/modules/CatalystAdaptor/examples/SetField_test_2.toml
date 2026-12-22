@@ -1,0 +1,8 @@
+# Input file for SetField_test_2.F90.
+# The Catalyst stub implementation does nothing; it does not read the
+# script, so the script file does not exist.
+
+[catalyst]
+isActive = true
+implementation = "stub"
+scripts = ["./unused.py"]

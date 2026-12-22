@@ -503,6 +503,12 @@ END PROCEDURE obj_Display
 !
 ! If a field with the name is not found, a new field is added, and
 ! fieldValue, fieldNames, and fieldNComp are reallocated.
+!
+! If the field exists with another number of components, a debug build
+! raises an error. The field keeps its number of components.
+!
+! Changes:
+!   - 2026-12-22: debug error for another number of components (#1191)
 
 FUNCTION GetFieldIndex(obj, name, ncomp) RESULT(ans)
   CLASS(CatalystAdaptor_), INTENT(INOUT) :: obj
@@ -510,6 +516,9 @@ FUNCTION GetFieldIndex(obj, name, ncomp) RESULT(ans)
   INTEGER(I4B), INTENT(IN) :: ncomp
   INTEGER(I4B) :: ans
 
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "GetFieldIndex()"
+#endif
   INTEGER(I4B) :: ii
   REAL(DFP), ALLOCATABLE :: temp(:, :, :)
   TYPE(String), ALLOCATABLE :: tempNames(:)
@@ -517,6 +526,15 @@ FUNCTION GetFieldIndex(obj, name, ncomp) RESULT(ans)
 
   DO ii = 1, obj%nFields
     IF (obj%fieldNames(ii) == name) THEN
+#ifdef DEBUG_VER
+      IF (obj%fieldNComp(ii) .NE. ncomp) THEN
+        CALL e%RaiseError(modName//'::'//myName//' - '// &
+                          '[ARG ERROR] :: field '//name//' has '// &
+                          ToString(obj%fieldNComp(ii))// &
+                          ' components, not '//ToString(ncomp)// &
+                          '. Use another name.')
+      END IF
+#endif
       ans = ii
       RETURN
     END IF
