@@ -76,8 +76,7 @@ IF (bool2) THEN
 END IF
 
 IF (PRESENT(islocal)) THEN
-  CALL AssertError1(islocal, myName, &
-                    "globalNode should be a local node, islocal = true")
+#include "../../include/localNodeError.F90"
 END IF
 
 #endif
@@ -225,7 +224,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-#include "./include/localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 #ifdef DEBUG_VER
 CALL AssertError1(obj%isInitiated(), myName, &
@@ -312,7 +311,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-#include "./include/localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 isok = obj%engine%INDEX("NATIVE") .EQ. math%one_i
 IF (isok) THEN
@@ -359,7 +358,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-#include "./include/localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 indx = GetNodeLoc(obj=obj%dof, nodenum=globalNode, idof=timeCompo)
 CALL obj%GetSingle(indx=indx, VALUE=VALUE)

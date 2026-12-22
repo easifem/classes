@@ -85,7 +85,7 @@ CALL AssertError2(SIZE(VALUE, 2), obj%timeCompo, myName, &
                   "a=size(value, 2) b=obj%timeCompo")
 #endif
 
-#include "./localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 #ifdef DEBUG_VER
 isok = .NOT. obj%isIntTempVecInUse
@@ -428,7 +428,7 @@ CALL AssertError2(SIZE(VALUE), SIZE(globalNode), myName, &
                   "a=size(value), b= size(globalNode)")
 #endif
 
-#include "./localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 #ifdef DEBUG_VER
 isok = .NOT. obj%isIntTempVecInUse
@@ -488,7 +488,7 @@ isok = (timeCompo .GE. 1) .AND. (timeCompo .LE. obj%timeCompo)
 CALL AssertError1(isok, myName, "timeCompo out of bound")
 #endif
 
-#include "./localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 indx = GetNodeLoc(obj=obj%dof, nodenum=globalNode, &
                   ivar=1, spaceCompo=spaceCompo, timeCompo=timeCompo)
@@ -535,7 +535,7 @@ CASE (SpaceTime)
                     "a=VALUE%s(3), b=obj%timeCompo")
 #endif
 
-#include "./localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
   ! VALUE%val is in (i, J, a) format (space component, node, time
   ! component). For a time component a, GetNodeLoc_ returns the

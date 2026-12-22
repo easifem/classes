@@ -206,7 +206,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-#include "./localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 CALL GetValue(obj=obj%mat, VALUE=VALUE, nodenum=globalNode, &
               storageFMT=storageFMT, nrow=nrow, ncol=ncol)
@@ -232,7 +232,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-#include "./localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 CALL GetValue(obj=obj%mat, VALUE=VALUE, idof=idof, jdof=jdof, &
               iNodeNum=iNodeNum, jNodeNum=jNodeNum)
@@ -259,7 +259,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-#include "./localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 CALL GetValue(obj=obj%mat, VALUE=VALUE, ivar=ivar, jvar=jvar, &
               iNodeNum=iNodeNum, jNodeNum=jNodeNum, nrow=nrow, ncol=ncol)
@@ -285,7 +285,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-#include "./localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 CALL GetValue(obj=obj%mat, VALUE=VALUE, ivar=ivar, jvar=jvar, &
               iNodeNum=iNodeNum, jNodeNum=jNodeNum, idof=idof, jdof=jdof, &
@@ -311,7 +311,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-#include "./localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 CALL GetValue(obj=obj%mat, VALUE=VALUE, ivar=ivar, jvar=jvar, &
               iNodeNum=iNodeNum, jNodeNum=jNodeNum, idof=idof, jdof=jdof)
@@ -337,7 +337,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-#include "./localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 CALL GetValue(obj=obj%mat, VALUE=VALUE, ivar=ivar, jvar=jvar, &
               iNodeNum=iNodeNum, jNodeNum=jNodeNum, ispacecompo=ispacecompo, &
@@ -365,7 +365,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-#include "./localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 CALL GetValue(obj=obj%mat, VALUE=VALUE, ivar=ivar, jvar=jvar, &
               iNodeNum=iNodeNum, jNodeNum=jNodeNum, ispacecompo=ispacecompo, &

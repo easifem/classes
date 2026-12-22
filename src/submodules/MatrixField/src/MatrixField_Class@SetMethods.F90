@@ -82,7 +82,7 @@ CALL AssertError2(val1, val3, myName, &
                   "b=(.tdof. obj%mat%csr%idof) * SIZE(globalNode)")
 #endif
 
-#include "./localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 add0 = Input(default=math%no, option=addContribution)
 scale0 = Input(default=math%one, option=scale)
@@ -120,7 +120,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 #ifdef DEBUG_VER
 IF (PRESENT(islocal)) THEN
-#include "./localNodeError.F90"
+#include "../../include/localNodeError.F90"
 END IF
 #endif
 
@@ -196,7 +196,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-#include "./localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 add0 = Input(default=math%no, option=addContribution)
 scale0 = Input(default=math%one, option=scale)
@@ -231,7 +231,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-#include "./localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 add0 = Input(default=math%no, option=addContribution)
 scale0 = Input(default=math%one, option=scale)
@@ -266,7 +266,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-#include "./localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 add0 = Input(default=math%no, option=addContribution)
 scale0 = Input(default=math%one, option=scale)
@@ -302,7 +302,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-#include "./localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 add0 = Input(default=math%no, option=addContribution)
 scale0 = Input(default=math%one, option=scale)
@@ -338,7 +338,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-#include "./localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 add0 = Input(default=math%no, option=addContribution)
 scale0 = Input(default=math%one, option=scale)
@@ -379,7 +379,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-#include "./localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 add0 = Input(default=math%no, option=addContribution)
 scale0 = Input(default=math%one, option=scale)
@@ -421,7 +421,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-#include "./localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 add0 = Input(default=math%no, option=addContribution)
 scale0 = Input(default=math%one, option=scale)
@@ -461,7 +461,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-#include "./localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 add0 = Input(default=math%no, option=addContribution)
 scale0 = Input(default=math%one, option=scale)

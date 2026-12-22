@@ -62,7 +62,7 @@ CALL AssertError1(isok, myName, &
                   "ScalarField_::obj not initiated")
 #endif
 
-#include "./include/localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 #ifdef DEBUG_VER
 ! node n is at index n only with one DOF per node
@@ -175,7 +175,7 @@ isok = obj%fieldType .NE. TypeFieldOpt%constant
 CALL AssertError1(isok, myName, "Not callable for Constant field")
 #endif
 
-#include "./include/localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 #ifdef DEBUG_VER
 ! node n is at index n only with one DOF per node
@@ -230,7 +230,7 @@ isok = i1 .GE. i2
 CALL AssertError1(isok, myName, "Size of value is not enought")
 #endif
 
-#include "./include/localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 #ifdef DEBUG_VER
 ! node n is at index n only with one DOF per node

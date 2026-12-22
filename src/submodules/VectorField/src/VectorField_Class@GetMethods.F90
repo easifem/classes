@@ -224,7 +224,7 @@ CALL AssertError1(obj%isInitiated(), myName, &
                   "VectorField_:: obj is not initiated")
 #endif
 
-#include "./localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 tnodes = SIZE(globalNode)
 tcompo = obj%spaceCompo
@@ -294,7 +294,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-#include "./localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 IF (obj%engine%chars() .EQ. "NATIVE_SERIAL") THEN
   CALL GetValue_(obj=obj%realVec, dofobj=obj%dof, ivar=1, &
@@ -338,7 +338,7 @@ CALL AssertError3(spaceCompo, obj%spaceCompo, myName, &
 
 #endif
 
-#include "./localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 indx = GetNodeLoc(obj=obj%dof, nodenum=globalNode, idof=spaceCompo)
 CALL obj%GetSingle(VALUE=VALUE, indx=indx)

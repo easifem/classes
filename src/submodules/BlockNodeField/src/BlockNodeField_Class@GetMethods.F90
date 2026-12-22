@@ -60,7 +60,7 @@ CALL AssertError1(isok, myName, &
                   'BlockNodeField_::obj is not initiated')
 #endif
 
-#include "./localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 indx = GetNodeLoc(obj=obj%dof, nodenum=globalNode, ivar=ivar, idof=idof)
 CALL obj%GetSingle(VALUE=VALUE, indx=indx)
@@ -121,7 +121,7 @@ CALL AssertError2(SIZE(VALUE), SIZE(globalNode), myName, &
                   "a=SIZE(VALUE) b = SIZE(globalNode)")
 #endif
 
-#include "./localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 CALL GetNodeLoc_(obj=obj%dof, ivar=ivar, idof=idof, nodenum=globalNode, &
                  ans=indx, tsize=tsize)
@@ -281,7 +281,7 @@ CALL AssertError2(SIZE(globalNode), SIZE(VALUE), myName, &
                   "a=size(globalNode), b=Size(value)")
 #endif
 
-#include "./localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 idof = GetIDOF(obj=obj%dof, ivar=ivar, spaceCompo=spaceCompo, &
                timeCompo=timeCompo)
