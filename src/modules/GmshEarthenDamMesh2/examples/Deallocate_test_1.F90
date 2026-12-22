@@ -4,8 +4,8 @@
 !
 ! Deallocate should bring the object back to its default state:
 ! recombineAll is .FALSE., filename is empty, and points, lines,
-! surfaces and physicalGroups are not allocated. The test reads the
-! state back with Display.
+! surfaces and physicalGroups are not allocated. The test writes the
+! state with Display to a text file and reads it back.
 !
 ! The model is read from the table [dam] of GmshEarthenDamMesh2.toml.
 
@@ -14,10 +14,13 @@ USE BaseType, ONLY: math => TypeMathOpt
 USE ExceptionHandler_Class, ONLY: e
 USE GlobalData, ONLY: I4B
 USE GmshEarthenDamMesh2_Class, ONLY: GmshEarthenDamMesh2_
+USE String_Class, ONLY: String
 USE Test_Method, ONLY: OK
+USE TxtFile_Class, ONLY: TxtFile_
 IMPLICIT NONE
 
 CHARACTER(*), PARAMETER :: filename = "./GmshEarthenDamMesh2.toml"
+CHARACTER(*), PARAMETER :: fname = "./Deallocate_test_1_out.txt"
 TYPE(GmshEarthenDamMesh2_) :: obj
 
 CALL e%SetQuietMode(math%yes)
@@ -26,22 +29,27 @@ CALL obj%ImportFromToml(tomlName="dam", filename=filename)
 
 ! Test 1: default state after Deallocate
 BLOCK
-  INTEGER(I4B) :: unitno, ios
-  CHARACTER(512) :: line, iomsg
+  TYPE(TxtFile_) :: afile
+  TYPE(String), ALLOCATABLE :: lines(:)
   CHARACTER(:), ALLOCATABLE :: txt
+  INTEGER(I4B) :: ii
 
   CALL obj%DEALLOCATE()
 
-  OPEN (newunit=unitno, status="SCRATCH", action="READWRITE")
-  CALL obj%Display(msg="dam:", unitno=unitno)
-  REWIND (unitno)
+  CALL afile%Initiate(filename=fname, status="REPLACE", action="WRITE")
+  CALL afile%OPEN()
+  CALL obj%Display(msg="dam:", unitno=afile%GetUnitNo())
+  CALL afile%DEALLOCATE()
+
+  CALL afile%Initiate(filename=fname, status="OLD", action="READ")
+  CALL afile%OPEN()
+  CALL afile%READ(val=lines)
+  CALL afile%DEALLOCATE(Delete=math%yes)
+
   txt = ""
-  readloop: DO
-    READ (unitno, "(A)", iostat=ios, iomsg=iomsg) line
-    IF (ios .NE. 0) EXIT readloop
-    txt = txt//" "//TRIM(ADJUSTL(line))
-  END DO readloop
-  CLOSE (unitno)
+  DO ii = 1, SIZE(lines)
+    txt = txt//" "//TRIM(ADJUSTL(lines(ii)%chars()))
+  END DO
 
   CALL OK(INDEX(txt, "recombineAll: FALSE") .GT. 0, &
           "recombineAll is false")

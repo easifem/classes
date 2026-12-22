@@ -100,6 +100,8 @@ CONTAINS
   !@Methods
   PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => obj_Deallocate
   !! Resets the object
+  FINAL :: obj_Final
+  !! Frees the geometry when the object goes out of scope
   PROCEDURE, PUBLIC, PASS(obj) :: Generate => obj_Generate
   !! Generate the model and the mesh
   PROCEDURE, PUBLIC, PASS(obj) :: Display => obj_Display
@@ -139,14 +141,15 @@ END TYPE GmshEarthenDamMesh2Pointer_
 ! date:  2023-11-04
 ! summary:  Resets the mesh object
 !
-! This routine sets `recombineAll` to `.TRUE.` and clears `filename`.
-! It does not free the arrays of points, lines, surfaces and physical
-! groups.
+! This routine brings the object back to the state of a new object.
+! It sets `recombineAll` to `.FALSE.` and clears `filename`.
+! It frees every point, line, plane surface and physical group, then
+! deallocates their arrays. The object can then be imported again.
 !
-! @note
-! After this call `recombineAll` is `.TRUE.`, which differs from the
-! default `.FALSE.` of a new object.
-! @endnote
+! Changes:
+!   - 2026-12-22: frees the geometry and sets `recombineAll` to
+!     `.FALSE.`. Before, it kept the arrays and their targets and set
+!     `recombineAll` to `.TRUE.`, so a second import failed (#1017).
 !
 ! Examples
 !
@@ -156,8 +159,25 @@ INTERFACE
   MODULE SUBROUTINE obj_Deallocate(obj)
     CLASS(GmshEarthenDamMesh2_), INTENT(INOUT) :: obj
     !! the mesh object
-    INTEGER(I4B) :: ii
   END SUBROUTINE obj_Deallocate
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                               Final@Methods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-12-22
+! summary: Finalizer of `GmshEarthenDamMesh2_`
+!
+! Calls [[obj_Deallocate]], so the geometry is freed when the object
+! goes out of scope (#1017).
+
+INTERFACE
+  MODULE SUBROUTINE obj_Final(obj)
+    TYPE(GmshEarthenDamMesh2_), INTENT(INOUT) :: obj
+    !! the mesh object
+  END SUBROUTINE obj_Final
 END INTERFACE
 
 !----------------------------------------------------------------------------
