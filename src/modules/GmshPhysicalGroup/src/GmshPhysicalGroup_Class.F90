@@ -354,15 +354,22 @@ END INTERFACE
 !
 ! The table can hold these keys.
 !
-! - `dim`: dimension of the group. The default is 0.
-! - `id`: physical id of the group. The default is 0.
+! - `dim`: dimension of the group. Required: a debug build stops with
+!   an error if it is missing.
+! - `id`: physical id of the group. The default is 0, so that
+!   [[obj_CreateGmshModel]] lets Gmsh pick the tag.
 ! - `name`: name of the group. The default is
 !   `physicalEntities_dim_<dim>_indx_<id>`.
-! - `tags`: array of entity ids in the group.
+! - `tags`: array of entity ids in the group. Required, as `dim`.
+!
+! Changes:
+!   - 2026-12-22: a missing `id` gives 0. Before, a debug build stopped
+!     with "id not found.", so an automatic tag needed `id = 0` (#1014).
 !
 ! Examples
 !
 ! - [test 2](|classes|GmshPhysicalGroup/examples/ImportFromToml_test_2.F90)
+! - [test 3](|classes|GmshPhysicalGroup/examples/ImportFromToml_test_3.F90)
 !
 ! See also: [[obj_ImportFromToml2]]
 

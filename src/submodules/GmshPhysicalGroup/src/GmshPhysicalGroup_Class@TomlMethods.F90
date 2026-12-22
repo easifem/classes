@@ -131,13 +131,10 @@ SUBROUTINE ImportIndxFromToml(table, ans)
                     'Reading id from toml...')
 #endif
 
+  ! A missing id gives 0: CreateGmshModel then lets Gmsh pick the tag
   CALL GetValue(table=table, key="id", VALUE=ans, &
                 origin=origin, stat=stat, isfound=isok, &
                 default_value=default_value)
-
-#ifdef DEBUG_VER
-  CALL AssertError1(isok, myName, "id not found.")
-#endif
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &

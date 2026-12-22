@@ -12,6 +12,12 @@ dim = 1
 id = 4
 tags = [5]
 
+# A physical group without id: the id gets the default 0, so that
+# CreateGmshModel lets Gmsh pick the tag
+[noid]
+dim = 1
+tags = [6]
+
 # A list of physical groups
 [[groups]]
 dim = 1
