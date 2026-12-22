@@ -2468,21 +2468,33 @@ END INTERFACE
 ! The routine does these steps.
 !
 ! 1. Evaluates `func` at the vertices.
-! 2. Projects `func` on the bubble DOFs of each facet in turn.
-! 3. Projects the remaining difference on the DOFs inside the cell.
+! 2. For a 3D cell, projects `func` on the DOFs inside each edge in turn
+!    (`GetEdgeDOFValue`).
+! 3. Projects `func` on the bubble DOFs of each facet in turn.
+! 4. Projects the remaining difference on the DOFs inside the cell.
 !
 ! The coefficients in `ans` follow this order. First come the vertices.
-! Then come the DOFs of facet 1, facet 2, and so on. The DOFs inside the
-! cell come last.
+! In 3D the DOFs of edge 1, edge 2, and so on come next. Then come the
+! DOFs of facet 1, facet 2, and so on. The DOFs inside the cell come
+! last. This is the order of the cell DOFs.
 !
 ! @note
-! The facet step calls `GetFacetDOFValue`. The base class does not
-! implement it. The child class must provide it for the chosen basis.
+! The edge and facet steps call `GetEdgeDOFValue` and `GetFacetDOFValue`.
+! The base class does not implement them. The child class must provide
+! them for the chosen basis.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-22: Step 2. Before, a 3D cell got no edge values, and the
+!     face values went to the places of the edge DOFs. `SetByFunction`
+!     was wrong for 3D cells with face DOFs (hexahedron from order 2,
+!     tetrahedron from order 3).
 !
 ! Examples
 !
 ! - [test 2](|classes|AbstractFE/examples/GetDOFValue_test_2.F90)
+! - [test 3](|classes|ScalarField/examples/SetByFunction_test_3.F90)
+!   3D Lagrange fields of orders 1 to 4
 !
 ! See also: [[obj_GetVertexDOFValueFromSTFunc]],
 ! [[obj_GetFacetDOFValueFromSTFunc]], [[obj_GetInCellDOFValueFromSTFunc]]

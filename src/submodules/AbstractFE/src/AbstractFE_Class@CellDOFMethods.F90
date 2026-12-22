@@ -23,6 +23,8 @@ USE InputUtility, ONLY: Input
 USE Lapack_Method, ONLY: GetLU
 USE Lapack_Method, ONLY: LUSolve
 USE MassMatrix_Method, ONLY: MassMatrix_
+USE ReferenceElement_Method, ONLY: GetTotalEdges
+USE ReferenceElement_Method, ONLY: XiDimension
 IMPLICIT NONE
 
 CHARACTER(*), PARAMETER :: modName = "AbstractFE_Class@CellDOFMethods.F90"
@@ -38,7 +40,8 @@ MODULE PROCEDURE obj_GetDOFValueFromSTFunc
 CHARACTER(*), PARAMETER :: myName = "obj_GetDOFValueFromSTFunc()"
 #endif
 
-INTEGER(I4B) :: tVertex, nsd, tFace, tFaceDOF, iface, tCellDOF
+INTEGER(I4B) :: tVertex, nsd, tFace, tFaceDOF, iface, tCellDOF, &
+                topoType, tEdge, tEdgeDOF, iedge
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -53,6 +56,21 @@ CALL obj%GetVertexDOFValue(ans=ans, tsize=tVertex, func=func, xij=xij, &
                            times=times, icompo=icompo)
 
 tsize = tsize + tVertex
+
+! A 3D cell lists the DOFs of its edges after the vertices and before
+! the faces. In 2D the facets are the edges.
+CALL obj%opt%GetParam(topoType=topoType)
+IF (XiDimension(topoType) .EQ. 3_I4B) THEN
+  tEdge = GetTotalEdges(topoType)
+  DO iedge = 1, tEdge
+    CALL obj%GetEdgeDOFValue( &
+      xij=xij, times=times, localEdgeNumber=iedge, func=func, ans=temp, &
+      tsize=tEdgeDOF, massMat=massMat, ipiv=ipiv, funcValue=funcValue, &
+      icompo=icompo)
+    ans(tsize + 1:tsize + tEdgeDOF) = temp(1:tEdgeDOF)
+    tsize = tsize + tEdgeDOF
+  END DO
+END IF
 
 tFace = obj%opt%GetTotalFace()
 
