@@ -132,6 +132,10 @@ IF (ASSOCIATED(envNode)) THEN
                         '[CONFIG ERROR] :: [catalyst.env] '//keys(ii)%key// &
                         ' should be a string, e.g., '//keys(ii)%key// &
                         ' = "value"')
+#ifdef DEBUG_VER
+      CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                              '[END] ')
+#endif
       RETURN
     END IF
     obj%envNames(ii) = keys(ii)%key
@@ -166,7 +170,9 @@ END PROCEDURE obj_ImportFromToml
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Initiate
+#if defined(DEBUG_VER) || defined(USE_CATALYST)
 CHARACTER(*), PARAMETER :: myName = "obj_Initiate()"
+#endif
 #ifdef USE_CATALYST
 TYPE(C_PTR) :: cnode
 INTEGER(KIND(catalyst_status)) :: err
@@ -178,7 +184,13 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-IF (.NOT. obj%isActive) RETURN
+IF (.NOT. obj%isActive) THEN
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] catalyst is not active.')
+#endif
+  RETURN
+END IF
 
 #ifdef USE_CATALYST
 
@@ -222,6 +234,10 @@ IF (err .NE. catalyst_status_ok) THEN
                     '[CATALYST ERROR] :: catalyst_initialize failed '// &
                     'with code '//ToString(INT(err, I4B))// &
                     '. Check implementation and searchPath.')
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
   RETURN
 END IF
 
@@ -240,12 +256,26 @@ END PROCEDURE obj_Initiate
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetField1
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_SetField1()"
+#endif
 #ifdef USE_CATALYST
 INTEGER(I4B) :: jj, indx, nrow, ncol, tdof
 REAL(DFP), ALLOCATABLE :: VALUE(:, :)
 #endif
 
-IF (.NOT. obj%isInit) RETURN
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+IF (.NOT. obj%isInit) THEN
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] catalyst is not initiated.')
+#endif
+  RETURN
+END IF
 
 #ifdef USE_CATALYST
 
@@ -264,6 +294,11 @@ END DO
 DEALLOCATE (VALUE)
 
 #endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_SetField1
 
 !----------------------------------------------------------------------------
@@ -271,12 +306,26 @@ END PROCEDURE obj_SetField1
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_SetField2
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_SetField2()"
+#endif
 #ifdef USE_CATALYST
 INTEGER(I4B) :: indx, tsize, tdof
 REAL(DFP), ALLOCATABLE :: VALUE(:)
 #endif
 
-IF (.NOT. obj%isInit) RETURN
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+IF (.NOT. obj%isInit) THEN
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] catalyst is not initiated.')
+#endif
+  RETURN
+END IF
 
 #ifdef USE_CATALYST
 
@@ -291,6 +340,11 @@ obj%fieldValue(1:obj%nPoints, 2:3, indx) = math%zero
 
 DEALLOCATE (VALUE)
 
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
 #endif
 END PROCEDURE obj_SetField2
 
@@ -397,13 +451,26 @@ END PROCEDURE obj_Execute
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Finalize
-#ifdef USE_CATALYST
+#if defined(DEBUG_VER) || defined(USE_CATALYST)
 CHARACTER(*), PARAMETER :: myName = "obj_Finalize()"
+#endif
+#ifdef USE_CATALYST
 TYPE(C_PTR) :: cnode
 INTEGER(KIND(catalyst_status)) :: err
 #endif
 
-IF (.NOT. obj%isInit) RETURN
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+IF (.NOT. obj%isInit) THEN
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] catalyst is not initiated.')
+#endif
+  RETURN
+END IF
 
 #ifdef USE_CATALYST
 cnode = catalyst_conduit_node_create()
@@ -418,6 +485,11 @@ END IF
 #endif
 
 obj%isInit = math%no
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_Finalize
 
 !----------------------------------------------------------------------------
@@ -425,6 +497,15 @@ END PROCEDURE obj_Finalize
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Deallocate
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Deallocate()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 CALL obj%Finalize()
 obj%isActive = math%no
 obj%frequency = math%one_i
@@ -446,6 +527,11 @@ IF (ALLOCATED(obj%y)) DEALLOCATE (obj%y)
 IF (ALLOCATED(obj%z)) DEALLOCATE (obj%z)
 IF (ALLOCATED(obj%conn)) DEALLOCATE (obj%conn)
 IF (ALLOCATED(obj%fieldValue)) DEALLOCATE (obj%fieldValue)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_Deallocate
 
 !----------------------------------------------------------------------------
@@ -453,12 +539,26 @@ END PROCEDURE obj_Deallocate
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Display
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Display()"
+#endif
 INTEGER(I4B) :: ii
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
 
 CALL Display(msg, unitno=unitno)
 CALL Display(obj%isActive, "isActive: ", unitno=unitno)
 CALL Display(obj%isInit, "isInit: ", unitno=unitno)
-IF (.NOT. obj%isActive) RETURN
+IF (.NOT. obj%isActive) THEN
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+  RETURN
+END IF
 
 CALL Display(obj%frequency, "frequency: ", unitno=unitno)
 CALL Display(obj%implementation%chars(), "implementation: ", unitno=unitno)
@@ -489,6 +589,11 @@ IF (obj%isInit) THEN
                  "field("//ToString(ii)//"): ", unitno=unitno)
   END DO
 END IF
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE obj_Display
 
 !----------------------------------------------------------------------------
@@ -524,6 +629,11 @@ FUNCTION GetFieldIndex(obj, name, ncomp) RESULT(ans)
   TYPE(String), ALLOCATABLE :: tempNames(:)
   INTEGER(I4B), ALLOCATABLE :: tempNComp(:)
 
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
   DO ii = 1, obj%nFields
     IF (obj%fieldNames(ii) == name) THEN
 #ifdef DEBUG_VER
@@ -534,6 +644,8 @@ FUNCTION GetFieldIndex(obj, name, ncomp) RESULT(ans)
                           ' components, not '//ToString(ncomp)// &
                           '. Use another name.')
       END IF
+      CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                              '[END] ')
 #endif
       ans = ii
       RETURN
@@ -555,6 +667,11 @@ FUNCTION GetFieldIndex(obj, name, ncomp) RESULT(ans)
   CALL MOVE_ALLOC(tempNames, obj%fieldNames)
   CALL MOVE_ALLOC(tempNComp, obj%fieldNComp)
   ans = obj%nFields
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
 END FUNCTION GetFieldIndex
 
 !----------------------------------------------------------------------------
@@ -574,6 +691,11 @@ SUBROUTINE SetMeshData(obj, mesh)
   INTEGER(I4B), ALLOCATABLE :: cellcon(:), localcon(:), vtkindx(:)
   INTEGER(I4B) :: ii, jj, nrow, ncol, maxnne, nne, tsize, icell, elemtype
   INTEGER(INT8) :: vtktype, vtktype0
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
 
   obj%nPoints = mesh%GetTotalNodes()
   obj%nCells = mesh%GetTotalElements()
@@ -612,6 +734,10 @@ SUBROUTINE SetMeshData(obj, mesh)
       CALL e%RaiseError(modName//'::'//myName//' - '// &
                         '[NOT IMPLEMENTED] :: Catalyst adaptor supports '// &
                         'only meshes with a single cell type.')
+#ifdef DEBUG_VER
+      CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                              '[END] ')
+#endif
       RETURN
     END IF
 
@@ -648,6 +774,11 @@ SUBROUTINE SetMeshData(obj, mesh)
   END SELECT
 
   DEALLOCATE (xij, cellcon, localcon, vtkindx)
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
 END SUBROUTINE SetMeshData
 
 !----------------------------------------------------------------------------
