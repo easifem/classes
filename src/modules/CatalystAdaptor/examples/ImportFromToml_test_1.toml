@@ -22,7 +22,14 @@ frequency = 0
 [case3]
 foo = 1
 
-# case4: catalyst is requested (isActive is true by default), but
-# scripts is missing; ImportFromToml_test_2.F90
+# case4: catalyst is requested, but scripts is missing;
+# ImportFromToml_test_2.F90
 [case4.catalyst]
+isActive = true
 frequency = 1
+
+# case5: isActive is missing, so catalyst is not requested;
+# ImportFromToml_test_3.F90
+[case5.catalyst]
+scripts = ["./a.py"]
+frequency = 2

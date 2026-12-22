@@ -2,8 +2,8 @@
 ! date: 2026-12-22
 ! summary: Catalyst is not started when the config has no scripts
 !
-! case4 of ImportFromToml_test_1.toml requests catalyst (isActive is
-! true by default) but gives no scripts. ImportFromToml raises a config
+! case4 of ImportFromToml_test_1.toml requests catalyst
+! (isActive = true) but gives no scripts. ImportFromToml raises a config
 ! error and sets isActive to false. Initiate then returns at once: it
 ! does not read the mesh or the scripts. The empty FEMesh_ shows this.
 

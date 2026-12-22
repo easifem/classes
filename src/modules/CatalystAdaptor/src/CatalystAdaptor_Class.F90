@@ -150,7 +150,7 @@ END TYPE CatalystAdaptor_
 !
 ! The subtable can hold these keys.
 !
-! - `isActive`: default is true.
+! - `isActive`: default is false. Set it to true to start Catalyst.
 ! - `scripts`: array of Python script paths. It is a required key when
 !   `isActive` is true. If it is missing, the routine raises an error
 !   and sets `isActive` to false, so `Initiate` does not start Catalyst.
@@ -183,11 +183,14 @@ END TYPE CatalystAdaptor_
 ! Changes:
 !   - 2026-12-22: sets `isActive` to false when `scripts` is missing.
 !     `Initiate` read the scripts before and crashed (#1190).
+!   - 2026-12-22: `isActive` is false by default, as in the type. It was
+!     true before (#1930).
 !
 ! Examples
 !
 ! - [test 1](|classes|CatalystAdaptor/examples/ImportFromToml_test_1.F90)
 ! - [test 2](|classes|CatalystAdaptor/examples/ImportFromToml_test_2.F90)
+! - [test 3](|classes|CatalystAdaptor/examples/ImportFromToml_test_3.F90)
 !
 ! See also: [[CatalystAdaptor_:Initiate]]
 
@@ -218,15 +221,24 @@ END INTERFACE
 ! If Catalyst fails to start, the routine raises an error and
 ! `obj%isInit` stays false.
 !
+! `obj%isActive` is public. If a program sets it to true without
+! `scripts`, a debug build raises an error and the routine returns.
+! Use `ImportFromToml` to set the options.
+!
 ! @note
 ! The mesh must have a single cell type. That type must be a linear
 ! triangle, quadrilateral, tetrahedron or hexahedron. Otherwise the
 ! routine raises an error.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-22: a debug error when `isActive` is true and `scripts` is
+!     not allocated. The routine crashed before (#1930).
+!
 ! Examples
 !
 ! - [test 1](|classes|CatalystAdaptor/examples/Initiate_test_1.F90)
+! - [test 2](|classes|CatalystAdaptor/examples/Initiate_test_2.F90)
 !
 ! See also: [[CatalystAdaptor_:ImportFromToml]],
 ! [[CatalystAdaptor_:Execute]]
