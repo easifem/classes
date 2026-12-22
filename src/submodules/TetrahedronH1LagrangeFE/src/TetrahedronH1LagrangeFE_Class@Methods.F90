@@ -410,14 +410,9 @@ SUBROUTINE FacetValue(obj, facetElemsd, xij, localFaceNumber, ans, tsize, &
   TYPE(UserFunction_), OPTIONAL, INTENT(INOUT) :: func
   !! User function; if absent, the constant one
 
-#ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "FacetValue()"
-  LOGICAL(LGT) :: isok
-#endif
 
   INTEGER(I4B) :: order, nsd, nips, nedge, tVertices, ii, jj, ip, &
-                  faceCon(3, 4)
-  INTEGER(I4B), ALLOCATABLE :: perm(:)
+                  faceCon(3, 4), orient(3), ev(2)
   REAL(DFP) :: xf(3, 3), vertexVal(3)
   REAL(DFP), ALLOCATABLE :: edgeVal(:)
 
@@ -454,12 +449,17 @@ SUBROUTINE FacetValue(obj, facetElemsd, xij, localFaceNumber, ans, tsize, &
   END DO
 
   ! The edges of the face are (1,2), (2,3) and (3,1). Their interior
-  ! functions run from the first to the second vertex.
+  ! functions follow the global direction of the edge, as the face
+  ! shape data do (see TetrahedronH1LagFE_GetGlobalFacetElemShapeData).
+  CALL obj%opt%TetrahedronH1LagFE_GetFacetEdgeOrient( &
+    localFaceNumber=localFaceNumber, ans=orient, tsize=jj)
   nedge = order - 1
   ALLOCATE (edgeVal(3 * nedge))
   DO ii = 1, 3
+    ev = [ii, MOD(ii, 3) + 1]
+    IF (orient(ii) .EQ. -1_I4B) ev = ev([2, 1])
     CALL EdgeValue( &
-      obj=obj, xe=xf(:, [ii, MOD(ii, 3) + 1]), &
+      obj=obj, xe=xf(:, ev), &
       ans=edgeVal((ii - 1) * nedge + 1:), tsize=jj, massMat=massMat, &
       ipiv=ipiv, funcValue=funcValue, times=times, icompo=icompo, func=func)
   END DO
@@ -476,21 +476,10 @@ SUBROUTINE FacetValue(obj, facetElemsd, xij, localFaceNumber, ans, tsize, &
     elemsd=facetElemsd, func=funcValue, ans=ans, tsize=tsize, &
     massMat=massMat, ipiv=ipiv, skipVertices=math%yes, tVertices=tVertices)
 
-  ! The values follow the local face nodes; put them in global order
-  ALLOCATE (perm(tsize))
-  CALL obj%opt%TetrahedronH1LagFE_GetFacePermutation( &
-    localFaceNumber=localFaceNumber, ans=perm, tsize=jj)
+  ! The face shape data follow the global DOFs of the face, so the values
+  ! are in global order
 
-#ifdef DEBUG_VER
-  isok = jj .EQ. tsize
-  CALL AssertError1(isok, myName, &
-                    "The face has "//ToString(jj)//" interior nodes, "// &
-                    "but the projection gives "//ToString(tsize))
-#endif
-
-  ans(1:tsize) = ans(perm(1:tsize))
-
-  DEALLOCATE (edgeVal, perm)
+  DEALLOCATE (edgeVal)
 END SUBROUTINE FacetValue
 
 !----------------------------------------------------------------------------

@@ -42,6 +42,14 @@ CHARACTER(*), PARAMETER :: modName = &
                            "BasisOpt_Class@TetrahedronH1LagrangeFEMethods.F90"
 #endif
 
+! Cell edge of each facet edge, for each face of
+! FacetConnectivity_Tetrahedron. Facet edge ii runs from facet vertex ii
+! to ii + 1. The sign is negative when it runs against the cell edge.
+! The cell edges are 1-2, 1-3, 1-4, 2-3, 2-4 and 3-4.
+INTEGER(I4B), PARAMETER :: faceEdge(3, 4) = RESHAPE( &
+                           [2, -4, -1, 1, 5, -3, 3, -6, -2, 4, 6, -5], &
+                           [3, 4])
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -314,8 +322,12 @@ CHARACTER(*), PARAMETER :: myName = &
 LOGICAL(LGT) :: isok
 #endif
 
-INTEGER(I4B) :: faceCon(3, 4), nns, nips, nsd, xidim
+INTEGER(I4B) :: faceCon(3, 4), nns, nips, nsd, xidim, order, ii, jj, &
+                n1, n2, nIn
+INTEGER(I4B), ALLOCATABLE :: perm(:)
 REAL(DFP) :: face_xij(3, 3)
+INTEGER(I4B) :: orient(3)
+LOGICAL(LGT) :: isOrient
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -348,6 +360,48 @@ CALL Elemsd_Set(obj=facetElemsd, val=face_xij(1:nsd, 1:nns), &
                 dNdXi=geoFacetElemsd%dNdXi(1:nns, 1:xidim, 1:nips))
 
 CALL Elemsd_SetNormal(obj=facetElemsd)
+
+! The facet functions follow the global DOFs of the facet, as the cell
+! functions do (see TetrahedronH1LagFE_GetGlobalElemShapeData). Edges
+! and faces have more than one interior function only above order 2.
+order = MERGE(obj%anisoOrder(1), obj%order, obj%isAnisotropicOrder)
+isOrient = (nns .NE. facetElemsd%nns) .AND. (order .GT. 2_I4B)
+
+! Edge ii of the facet runs from facet vertex ii to ii + 1. Reverse its
+! order-1 functions when it runs against the global direction.
+IF (isOrient .AND. obj%isEdgeOrient) THEN
+  CALL obj%TetrahedronH1LagFE_GetFacetEdgeOrient( &
+    localFaceNumber=localFaceNumber, ans=orient, tsize=jj)
+  n2 = 3
+  DO ii = 1, 3
+    n1 = n2 + 1
+    n2 = n2 + order - 1
+    IF (orient(ii) .EQ. -1_I4B) THEN
+      CALL Reverse(ans=facetElemsd%N, r1=n1, r2=n2, c1=1, &
+                   c2=facetElemsd%nips, dim=1)
+      CALL Reverse(ans=facetElemsd%dNdXi, r1=n1, r2=n2, c1=1, &
+                   c2=facetElemsd%xidim, d1=1, d2=facetElemsd%nips, dim=1)
+      CALL Reverse(ans=facetElemsd%dNdXt, r1=n1, r2=n2, c1=1, &
+                   c2=facetElemsd%nsd, d1=1, d2=facetElemsd%nips, dim=1)
+    END IF
+  END DO
+END IF
+
+! The interior functions of the face follow its global DOFs
+IF (isOrient .AND. obj%isFaceOrient .AND. (order .GT. 3_I4B)) THEN
+  ALLOCATE (perm((order - 1) * (order - 2) / 2))
+  CALL obj%TetrahedronH1LagFE_GetFacePermutation( &
+    localFaceNumber=localFaceNumber, ans=perm, tsize=nIn)
+  n1 = 3 + 3 * (order - 1)
+  n2 = n1 + nIn
+  ii = facetElemsd%nips
+  facetElemsd%N(n1 + 1:n2, 1:ii) = facetElemsd%N(n1 + perm(1:nIn), 1:ii)
+  facetElemsd%dNdXi(n1 + 1:n2, :, 1:ii) = &
+    facetElemsd%dNdXi(n1 + perm(1:nIn), :, 1:ii)
+  facetElemsd%dNdXt(n1 + 1:n2, :, 1:ii) = &
+    facetElemsd%dNdXt(n1 + perm(1:nIn), :, 1:ii)
+  DEALLOCATE (perm)
+END IF
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -442,6 +496,50 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE TetrahedronH1LagFE_GetEdgeElemShapeData
+
+!----------------------------------------------------------------------------
+!                                      TetrahedronH1LagFE_GetFacetEdgeOrient
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE TetrahedronH1LagFE_GetFacetEdgeOrient
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "TetrahedronH1LagFE_GetFacetEdgeOrient()"
+LOGICAL(LGT) :: isok
+#endif
+
+INTEGER(I4B) :: ii, jj
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+tsize = 3
+
+#ifdef DEBUG_VER
+isok = (localFaceNumber .GE. 1) .AND. (localFaceNumber .LE. 4)
+CALL AssertError1(isok, myName, &
+                  "localFaceNumber should be from 1 to 4, but it is "// &
+                  ToString(localFaceNumber))
+isok = SIZE(ans) .GE. tsize
+CALL AssertError1(isok, myName, &
+                  "The size of ans is "//ToString(SIZE(ans))// &
+                  ", but it should be at least "//ToString(tsize))
+#endif
+
+ans(1:tsize) = 1
+IF (obj%isEdgeOrient) THEN
+  DO ii = 1, tsize
+    jj = faceEdge(ii, localFaceNumber)
+    ans(ii) = SIGN(1_I4B, jj) * obj%edgeOrient(ABS(jj))
+  END DO
+END IF
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE TetrahedronH1LagFE_GetFacetEdgeOrient
 
 !----------------------------------------------------------------------------
 !                                      TetrahedronH1LagFE_GetFacePermutation

@@ -492,6 +492,16 @@ END INTERFACE
 !
 ! The face geometry is bilinear. It uses the four vertices of the face.
 !
+! The face functions follow the facet DOFs of `GetFacetConnectivity`:
+! face function `k` belongs to facet DOF `k`. For order 3 and above the
+! routine reorders them for the edge and face orientation, as it does
+! for the cell functions.
+! See [[BasisOpt_:HexahedronH1LagFE_GetGlobalFacetElemShapeData]].
+!
+! Changes:
+!   - 2026-12-22: The face functions follow the facet DOFs for order 3
+!     and above.
+!
 ! Examples
 !
 ! - [test 1](|classes|HexahedronH1LagrangeFE/examples/HexahedronH1LagrangeFE_GetGlobalElemShapeData_test_1.F90)
@@ -545,13 +555,16 @@ END INTERFACE
 !    edge values as [[obj_GetEdgeDOFValueFromSTFunc]].
 ! 3. It projects the function minus its vertex and edge parts on the
 !    interior functions of the face.
-! 4. It puts the face DOFs in global order. See
-!    [[BasisOpt_:HexahedronH1LagFE_GetFacePermutation]].
+! 4. The face shape data already follow the global DOFs of the face, so
+!    the values are in global order. The edge values of step 2 follow
+!    the global direction of each edge.
 !
 ! For a vector function, `icompo` selects the component.
 !
 ! Changes:
 !   - 2026-12-19: The face DOFs follow the face orientation.
+!   - 2026-12-22: The face shape data are in global order, so the routine
+!     no longer permutes the face DOFs.
 !
 ! Examples
 !

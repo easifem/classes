@@ -447,6 +447,8 @@ CONTAINS
   !! Evaluate line shapes on one edge for Tetrahedron H1 Lagrange.
   PROCEDURE, PUBLIC, PASS(obj) :: TetrahedronH1LagFE_GetFacePermutation
   !! Order of the interior nodes of a tetrahedron face.
+  PROCEDURE, PUBLIC, PASS(obj) :: TetrahedronH1LagFE_GetFacetEdgeOrient
+  !! Global orientation of the edges of a tetrahedron face.
 
   !@ HexahedronH1LagrangeFEMethods
   PROCEDURE, PUBLIC, PASS(obj) :: HexahedronH1LagFE_GetLocalElemShapeData
@@ -463,6 +465,8 @@ CONTAINS
   !! Evaluate line shapes on one edge for Hexahedron H1 Lagrange.
   PROCEDURE, PUBLIC, PASS(obj) :: HexahedronH1LagFE_GetFacePermutation
   !! Order of the interior nodes of a hexahedron face.
+  PROCEDURE, PUBLIC, PASS(obj) :: HexahedronH1LagFE_GetFacetEdgeOrient
+  !! Global orientation of the edges of a hexahedron face.
 
   !@ TetrahedronH1HierarchicalFEMethods
   PROCEDURE, PUBLIC, PASS(obj) :: TetrahedronH1HieFE_GetLocalElemShapeData
@@ -4532,17 +4536,30 @@ END INTERFACE
 ! 3. It sets the physical coordinates, the Jacobian and the physical
 !    derivatives of `facetElemsd` from `geoFacetElemsd`.
 ! 4. It computes the normal vectors of `facetElemsd`.
+! 5. It reorders the functions of `facetElemsd`, as step 1 does for the
+!    cell, so that face function `k` belongs to facet DOF `k` of
+!    `GetFacetConnectivity`. It reverses the functions of a face edge
+!    that runs against its global direction
+!    ([[TetrahedronH1LagFE_GetFacetEdgeOrient]]), and permutes the interior
+!    functions of the face ([[TetrahedronH1LagFE_GetFacePermutation]]).
+!    Nothing changes below order 3, or if `geoFacetElemsd` has as many
+!    functions as `facetElemsd`.
 !
 ! @note
 ! The geometry face must be linear, so `geoFacetElemsd` must hold three
 ! functions. Debug builds check this.
-! The routine does not reorder the functions of `facetElemsd` for the
-! face orientation.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-22: Step 5. Before, the face functions kept the local order
+!     of the face, so for order 3 and above they did not match the facet
+!     DOFs.
 !
 ! Examples
 !
 ! - [test 1](|classes|BasisOpt/examples/Tetrahedron/TetrahedronH1LagFE_GetGlobalElemShapeData_test_1.F90)
+! - [test 4](|classes|FEDOF/examples/GetFacetConnectivity_test_4.F90)
+!   face function `k` belongs to facet DOF `k`, up to order 4
 !
 ! See also: [[TetrahedronH1LagFE_GetGlobalElemShapeData]],
 ! [[TetrahedronH1LagFE_GetLocalFacetElemShapeData]]
@@ -4686,6 +4703,47 @@ INTERFACE
     INTEGER(I4B), INTENT(OUT) :: tsize
     !! Number of interior nodes of the face.
   END SUBROUTINE TetrahedronH1LagFE_GetFacePermutation
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                            TetrahedronH1LagFE_GetFacetEdgeOrient@...
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-22
+! summary: Global orientation of the edges of a tetrahedron face
+!
+! Returns, for each edge of face `localFaceNumber`, 1 if the edge runs
+! in its global direction and -1 if it runs against it. Edge `ii` of
+! the face runs from face vertex `ii` to `ii + 1` (the last one back to
+! vertex 1). The face vertices follow the mesh listing of the face,
+! see `FacetConnectivity_Tetrahedron`.
+!
+! The routine combines the direction of the face edge along the cell
+! edge with `obj%edgeOrient` of that cell edge. All entries are 1 if the
+! edge orientation is not active.
+!
+! Examples
+!
+! - [test 4](|classes|FEDOF/examples/GetFacetConnectivity_test_4.F90)
+!   uses it through the facet shape data
+!
+! See also: [[TetrahedronH1LagFE_GetFacePermutation]],
+! [[TetrahedronH1LagFE_GetGlobalFacetElemShapeData]]
+
+INTERFACE
+  MODULE SUBROUTINE TetrahedronH1LagFE_GetFacetEdgeOrient( &
+    obj, localFaceNumber, ans, tsize)
+    CLASS(BasisOpt_), INTENT(IN) :: obj
+    !! Basis options object of the solution.
+    INTEGER(I4B), INTENT(IN) :: localFaceNumber
+    !! One-based local number of the face, from 1 to 4.
+    INTEGER(I4B), INTENT(INOUT) :: ans(:)
+    !! Orientation of each face edge, 1 or -1.
+    !! Needs `SIZE(ans) >= 3`.
+    INTEGER(I4B), INTENT(OUT) :: tsize
+    !! Number of edges of the face, 3.
+  END SUBROUTINE TetrahedronH1LagFE_GetFacetEdgeOrient
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -4886,17 +4944,30 @@ END INTERFACE
 ! 3. It sets the physical coordinates, the Jacobian and the physical
 !    derivatives of `facetElemsd` from `geoFacetElemsd`.
 ! 4. It computes the normal vectors of `facetElemsd`.
+! 5. It reorders the functions of `facetElemsd`, as step 1 does for the
+!    cell, so that face function `k` belongs to facet DOF `k` of
+!    `GetFacetConnectivity`. It reverses the functions of a face edge
+!    that runs against its global direction
+!    ([[HexahedronH1LagFE_GetFacetEdgeOrient]]), and permutes the interior
+!    functions of the face ([[HexahedronH1LagFE_GetFacePermutation]]).
+!    Nothing changes below order 3, or if `geoFacetElemsd` has as many
+!    functions as `facetElemsd`.
 !
 ! @note
 ! The geometry face must be bilinear, so `geoFacetElemsd` must hold four
 ! functions. Debug builds check this.
-! The routine does not reorder the functions of `facetElemsd` for the
-! face orientation.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-22: Step 5. Before, the face functions kept the local order
+!     of the face, so for order 3 and above they did not match the facet
+!     DOFs.
 !
 ! Examples
 !
 ! - [test 1](|classes|BasisOpt/examples/Hexahedron/HexahedronH1LagFE_GetGlobalElemShapeData_test_1.F90)
+! - [test 4](|classes|FEDOF/examples/GetFacetConnectivity_test_4.F90)
+!   face function `k` belongs to facet DOF `k`, up to order 4
 !
 ! See also: [[HexahedronH1LagFE_GetGlobalElemShapeData]],
 ! [[HexahedronH1LagFE_GetLocalFacetElemShapeData]]
@@ -5044,6 +5115,47 @@ INTERFACE
     INTEGER(I4B), INTENT(OUT) :: tsize
     !! Number of interior nodes of the face.
   END SUBROUTINE HexahedronH1LagFE_GetFacePermutation
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                            HexahedronH1LagFE_GetFacetEdgeOrient@...
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-22
+! summary: Global orientation of the edges of a hexahedron face
+!
+! Returns, for each edge of face `localFaceNumber`, 1 if the edge runs
+! in its global direction and -1 if it runs against it. Edge `ii` of
+! the face runs from face vertex `ii` to `ii + 1` (the last one back to
+! vertex 1). The face vertices follow the mesh listing of the face,
+! see `FacetConnectivity_Hexahedron`.
+!
+! The routine combines the direction of the face edge along the cell
+! edge with `obj%edgeOrient` of that cell edge. All entries are 1 if the
+! edge orientation is not active.
+!
+! Examples
+!
+! - [test 4](|classes|FEDOF/examples/GetFacetConnectivity_test_4.F90)
+!   uses it through the facet shape data
+!
+! See also: [[HexahedronH1LagFE_GetFacePermutation]],
+! [[HexahedronH1LagFE_GetGlobalFacetElemShapeData]]
+
+INTERFACE
+  MODULE SUBROUTINE HexahedronH1LagFE_GetFacetEdgeOrient( &
+    obj, localFaceNumber, ans, tsize)
+    CLASS(BasisOpt_), INTENT(IN) :: obj
+    !! Basis options object of the solution.
+    INTEGER(I4B), INTENT(IN) :: localFaceNumber
+    !! One-based local number of the face, from 1 to 6.
+    INTEGER(I4B), INTENT(INOUT) :: ans(:)
+    !! Orientation of each face edge, 1 or -1.
+    !! Needs `SIZE(ans) >= 4`.
+    INTEGER(I4B), INTENT(OUT) :: tsize
+    !! Number of edges of the face, 4.
+  END SUBROUTINE HexahedronH1LagFE_GetFacetEdgeOrient
 END INTERFACE
 
 !----------------------------------------------------------------------------
