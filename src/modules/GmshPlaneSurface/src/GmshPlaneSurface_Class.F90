@@ -48,17 +48,23 @@ INTEGER(I4B), PARAMETER :: innerloopExpandSize = math%two_i
 ! an array of pointers, `innerloops`. The first `innerloopsSize`
 ! entries of this array are in use; the others are spare capacity.
 !
-! The id `indx` is the tag of the surface in Gmsh.
+! The id `indx` is the tag of the surface in Gmsh. It defaults to 0,
+! so Gmsh picks the tag in `CreateGmshModel`, as for a surface read
+! from toml without `id`.
+!
+! Changes:
+!   - 2026-12-22: `indx` defaults to 0. Before, it was 1 (#980).
 !
 ! Examples
 !
 ! - [test 1](|classes|GmshPlaneSurface/examples/Initiate_test_1.F90)
 ! - [test 2](|classes|GmshPlaneSurface/examples/Initiate_test_2.F90)
+! - [test 3](|classes|GmshPlaneSurface/examples/CreateGmshModel_test_2.F90)
 
 TYPE :: GmshPlaneSurface_
   PRIVATE
-  INTEGER(I4B) :: indx = math%one_i
-  !! id of the surface; the default is 1
+  INTEGER(I4B) :: indx = math%zero_i
+  !! id of the surface; the default 0 lets Gmsh pick the tag
   LOGICAL(LGT) :: isInnerLoop = math%no
   !! true if the surface has inner loops
   INTEGER(I4B) :: innerloopsSize = math%zero_i
@@ -657,15 +663,21 @@ END INTERFACE GmshPlaneSurfaceImportFromToml
 !
 ! 1. It adds the outer loop to the model.
 ! 2. It adds each inner loop to the model. It skips null pointers.
-! 3. It adds the surface, bounded by the outer loop and the inner loops.
+! 3. It adds the surface, bounded by the outer loop and the inner loops
+!    that exist.
 !
 ! If the id of the surface is not zero, it becomes the Gmsh tag of the
 ! surface. If the id is zero, Gmsh picks a tag. The routine then stores
 ! that tag as the new id of the surface.
 !
+! Changes:
+!   - 2026-12-22: an inner loop entry without a loop is skipped. Before,
+!     its tag 0 went to Gmsh (#980).
+!
 ! Examples
 !
 ! - [test 1](|classes|GmshPlaneSurface/examples/CreateGmshModel_test_1.F90)
+! - [test 2](|classes|GmshPlaneSurface/examples/CreateGmshModel_test_2.F90)
 !
 ! See also: [[GmshPlaneSurface_:GetIndx]]
 

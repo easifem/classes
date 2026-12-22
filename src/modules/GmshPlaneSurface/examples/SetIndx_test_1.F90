@@ -3,7 +3,7 @@
 ! summary: Set and get the tag of a plane surface
 !
 ! SetIndx sets the tag of the surface in the Gmsh model, and GetIndx
-! returns it. A new surface has the tag 1. The tag 0 asks Gmsh to
+! returns it. A new surface has the tag 0, which asks Gmsh to
 ! choose a tag in CreateGmshModel.
 
 PROGRAM main
@@ -19,7 +19,7 @@ TYPE(GmshPlaneSurface_) :: obj
 CALL e%SetQuietMode(math%yes)
 
 ! Test 1: default tag
-CALL OK(obj%GetIndx() .EQ. 1, "default tag is 1")
+CALL OK(obj%GetIndx() .EQ. 0, "default tag is 0")
 
 ! Test 2: set a tag
 CALL obj%SetIndx(7_I4B)
