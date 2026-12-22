@@ -46,7 +46,7 @@ BLOCK
   CALL obj2%Copy(empty)
   curveId = obj2%GetCurveId()
   CALL OK(SIZE(curveId) .EQ. 0, "Copy of new object: no curve ids")
-  CALL OK(obj2%GetIndx() .EQ. 1, "Copy of new object: indx 1")
+  CALL OK(obj2%GetIndx() .EQ. 0, "Copy of new object: indx 0")
 END BLOCK
 
 END PROGRAM main

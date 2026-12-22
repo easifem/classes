@@ -45,7 +45,9 @@ PUBLIC :: GmshCurveLoopImportFromToml
 !
 ! The type has three components.
 !
-! - `indx` is the id of the loop in the Gmsh model. It defaults to 1.
+! - `indx` is the id of the loop in the Gmsh model. It defaults to 0,
+!   so Gmsh picks the tag in `CreateGmshModel`, as for a loop read from
+!   toml without `id`.
 ! - `reorient` tells whether the loop is reoriented. It defaults to
 !   `.FALSE.`.
 ! - `curveId` holds the ids of the curve entities of the loop. It is
@@ -54,12 +56,21 @@ PUBLIC :: GmshCurveLoopImportFromToml
 ! All components are private. Use the type-bound procedures to read and
 ! change them.
 !
+! Changes:
+!   - 2026-12-22: `indx` defaults to 0. Before, it was 1, so two new
+!     loops both claimed tag 1 in Gmsh (#960).
+!
+! Examples
+!
+! - [test 1](|classes|GmshCurveLoop/examples/CreateGmshModel_test_2.F90)
+!
 ! See also: [[GmshCurveLoopPointer_]]
 
 TYPE :: GmshCurveLoop_
   PRIVATE
-  INTEGER(I4B) :: indx = math%one_i
-  !! id of the curve loop in the Gmsh model, default 1
+  INTEGER(I4B) :: indx = math%zero_i
+  !! id of the curve loop in the Gmsh model; the default 0 lets Gmsh
+  !! pick the tag
   LOGICAL(LGT) :: reorient = math%no
   !! if `.TRUE.`, the loop is reoriented, default `.FALSE.`
   INTEGER(I4B), ALLOCATABLE :: curveId(:)
@@ -562,6 +573,8 @@ END INTERFACE GmshCurveLoopImportFromToml
 ! Examples
 !
 ! - [test 1](|classes|GmshCurveLoop/examples/CreateGmshModel_test_1.F90)
+!   needs a build with `USE_GMSH_SDK`
+! - [test 2](|classes|GmshCurveLoop/examples/CreateGmshModel_test_2.F90)
 !   needs a build with `USE_GMSH_SDK`
 !
 ! See also: [[GmshCurveLoop_:Initiate]]

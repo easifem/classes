@@ -42,7 +42,7 @@ BLOCK
   CALL obj2%SetCurveId(curveId=[3, 4])
   curveId = obj2%GetCurveId()
   CALL OK(ALL(curveId .EQ. [3, 4]), "SetCurveId on new object")
-  CALL OK(obj2%GetIndx() .EQ. 1, "SetCurveId on new object: indx 1")
+  CALL OK(obj2%GetIndx() .EQ. 0, "SetCurveId on new object: indx 0")
 END BLOCK
 
 END PROGRAM main
