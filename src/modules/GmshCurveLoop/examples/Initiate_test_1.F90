@@ -12,11 +12,11 @@ IMPLICIT NONE
 
 CALL e%SetQuietMode(math%yes)
 
-! Test 1: a new object has tag 1 and no curves
+! Test 1: a new object has tag 0 and no curves
 BLOCK
   TYPE(GmshCurveLoop_) :: obj
   INTEGER(I4B), ALLOCATABLE :: curveId(:)
-  CALL OK(obj%GetIndx() .EQ. 1, "new object: indx is 1")
+  CALL OK(obj%GetIndx() .EQ. 0, "new object: indx is 0")
   curveId = obj%GetCurveId()
   CALL OK(SIZE(curveId) .EQ. 0, "new object: no curve ids")
 END BLOCK

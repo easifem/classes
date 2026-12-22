@@ -38,7 +38,7 @@ CHARACTER(*), PARAMETER :: myName = "obj_CreateGmshModel()"
 #endif
 
 LOGICAL(LGT) :: isok
-INTEGER(I4B) :: ierr
+INTEGER(I4B) :: tag
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -63,8 +63,9 @@ END IF
 isok = obj%indx .NE. math%zero_i
 IF (isok) THEN
 
-  ierr = gmsh%model%geo%AddCurveLoop( &
-         curveTags=obj%curveId, tag=obj%indx, reorient=obj%reorient)
+  ! Gmsh returns the tag, which is obj%indx
+  tag = gmsh%model%geo%AddCurveLoop( &
+        curveTags=obj%curveId, tag=obj%indx, reorient=obj%reorient)
 
 ELSE
 
