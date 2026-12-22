@@ -1,14 +1,14 @@
 !> author: Vikas Sharma, Ph. D.
 ! date: 2026-12-13
-! summary: GetParam of a linear solver whose residual history is empty
+! summary: GetParam of a linear solver that has not solved anything
 !
 ! AbstractLinSolver_ is abstract, so the test uses LinSolver_. Right
-! after AbstractLinSolverInitiate the residual history res is not
-! allocated. GetParam(res=r) must then return an unallocated r, and the
-! other values are the initial ones.
+! after AbstractLinSolverInitiate all values are the initial ones, and
+! the solver has no matrix.
 
 PROGRAM main
 USE AbstractLinSolver_Class, ONLY: AbstractLinSolverInitiate
+USE AbstractMatrixField_Class, ONLY: AbstractMatrixField_
 USE BaseType, ONLY: math => TypeMathOpt
 USE ExceptionHandler_Class, ONLY: e
 USE GlobalData, ONLY: DFP
@@ -34,12 +34,18 @@ BLOCK
   CALL OK(iter .EQ. 0, "iter = 0")
 END BLOCK
 
-! Test 2: res is not allocated in the solver
+! Test 2: errors, verbosity and matrix
 BLOCK
-  REAL(DFP), ALLOCATABLE :: res(:)
+  CLASS(AbstractMatrixField_), POINTER :: amat
+  REAL(DFP) :: normRes, error0, err
+  INTEGER(I4B) :: verbosity
 
-  CALL obj%GetParam(res=res)
-  CALL OK(.NOT. ALLOCATED(res), "res is not allocated")
+  amat => NULL()
+  CALL obj%GetParam(normRes=normRes, error0=error0, ERROR=err, &
+                    verbosity=verbosity, amat=amat)
+  CALL OK(ALL([normRes, error0, err] .EQ. 0.0_DFP), "errors = 0")
+  CALL OK(verbosity .EQ. 0, "verbosity = 0")
+  CALL OK(.NOT. ASSOCIATED(amat), "amat is null")
 END BLOCK
 
 CALL obj%DEALLOCATE()

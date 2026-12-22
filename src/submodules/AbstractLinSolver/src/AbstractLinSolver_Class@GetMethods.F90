@@ -16,7 +16,14 @@
 !
 
 SUBMODULE(AbstractLinSolver_Class) GetMethods
+USE ExceptionHandler_Class, ONLY: e
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = &
+                           "AbstractLinSolver_Class@GetMethods.F90"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -52,12 +59,12 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 IF (PRESENT(isInitiated)) isInitiated = obj%isInit
 IF (PRESENT(ierr)) ierr = obj%ierr
 IF (PRESENT(iter)) iter = obj%iter
+IF (PRESENT(verbosity)) verbosity = obj%verbosity
 IF (PRESENT(tol)) tol = obj%tol
 IF (PRESENT(normRes)) normRes = obj%normRes
 IF (PRESENT(error0)) error0 = obj%error0
 IF (PRESENT(error)) error = obj%error
 IF (PRESENT(amat)) amat => obj%amat
-IF (PRESENT(res)) res = obj%res
 
 CALL obj%opt%GetParam( &
   engine=engine, solverName=solverName, &
@@ -83,11 +90,5 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_GetParam
-
-!----------------------------------------------------------------------------
-!                                                               Include error
-!----------------------------------------------------------------------------
-
-#include "../../include/errors.F90"
 
 END SUBMODULE GetMethods

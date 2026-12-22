@@ -17,7 +17,14 @@
 
 SUBMODULE(AbstractLinSolver_Class) IOMethods
 USE Display_Method, ONLY: Display
+USE ExceptionHandler_Class, ONLY: e
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = &
+                           "AbstractLinSolver_Class@IOMethods.F90"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -41,11 +48,13 @@ CALL Display(msg, unitNo=unitno)
 isok = obj%isInit
 IF (.NOT. isok) THEN
   CALL Display(obj%isInit, "isInitiated: ", unitNo=unitno)
-  RETURN
+
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                           '[END] ')
 #endif
+
+  RETURN
 END IF
 
 CALL obj%opt%Display("AbstractLinSolver options:", unitno=unitno)
@@ -56,9 +65,6 @@ CALL Display(obj%tol, "tol: ", unitNo=unitno)
 CALL Display(obj%normRes, "normRes: ", unitNo=unitno)
 CALL Display(obj%error0, "error0: ", unitNo=unitno)
 CALL Display(obj%error, "error: ", unitNo=unitno)
-
-isok = ALLOCATED(obj%res)
-CALL Display("obj%res is ALLOCATED:", unitNo=unitno)
 
 isok = ASSOCIATED(obj%amat)
 CALL Display(isok, "amat is ASSOCIATED: ", unitNo=unitno)
@@ -72,11 +78,5 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_Display
-
-!----------------------------------------------------------------------------
-!                                                              Include error
-!----------------------------------------------------------------------------
-
-#include "../../include/errors.F90"
 
 END SUBMODULE IOMethods

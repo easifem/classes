@@ -16,7 +16,15 @@
 !
 
 SUBMODULE(AbstractLinSolver_Class) ConstructorMethods
+USE BaseType, ONLY: math => TypeMathOpt
+USE ExceptionHandler_Class, ONLY: e
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = &
+                           "AbstractLinSolver_Class@ConstructorMethods.F90"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -38,11 +46,10 @@ obj%isInit = .FALSE.
 obj%verbosity = 0
 obj%ierr = 0
 obj%iter = 0
-obj%tol = 0.0
-obj%normRes = 0.0
-obj%error0 = 0.0
-obj%error = 0.0
-IF (ALLOCATED(obj%res)) DEALLOCATE (obj%res)
+obj%tol = math%zero
+obj%normRes = math%zero
+obj%error0 = math%zero
+obj%error = math%zero
 NULLIFY (obj%amat)
 
 #ifdef DEBUG_VER
@@ -57,7 +64,7 @@ END PROCEDURE obj_Deallocate
 
 MODULE PROCEDURE obj_Initiate
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_Initiate2()"
+CHARACTER(*), PARAMETER :: myName = "obj_Initiate()"
 #endif
 
 #ifdef DEBUG_VER
@@ -68,11 +75,10 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 obj%isInit = .TRUE.
 obj%ierr = 0
 obj%iter = 0
-obj%tol = 0.0
-obj%normRes = 0.0
-obj%error0 = 0.0
-obj%error = 0.0
-IF (ALLOCATED(obj%res)) DEALLOCATE (obj%res)
+obj%tol = math%zero
+obj%normRes = math%zero
+obj%error0 = math%zero
+obj%error = math%zero
 NULLIFY (obj%amat)
 
 #ifdef DEBUG_VER
@@ -80,11 +86,5 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_Initiate
-
-!----------------------------------------------------------------------------
-!                                                              Include error
-!----------------------------------------------------------------------------
-
-#include "../../include/errors.F90"
 
 END SUBMODULE ConstructorMethods

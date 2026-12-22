@@ -28,12 +28,11 @@
 MODULE AbstractLinSolver_Class
 USE AbstractMatrixField_Class, ONLY: AbstractMatrixField_
 USE AbstractNodeField_Class, ONLY: AbstractNodeField_
-USE BaseType, ONLY: math => TypeMathOpt
-USE ExceptionHandler_Class, ONLY: e
-USE GlobalData, ONLY: DFP, I4B, LGT
+USE GlobalData, ONLY: DFP
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
 USE HDF5File_Class, ONLY: HDF5File_
-USE LinSolverOpt_Class, ONLY: LinSolverOpt_, TypeLinSolverOpt
-USE String_Class, ONLY: String
+USE LinSolverOpt_Class, ONLY: LinSolverOpt_
 USE tomlf, ONLY: toml_table
 USE TxtFile_Class, ONLY: TxtFile_
 
@@ -49,8 +48,6 @@ PUBLIC :: AbstractLinSolverExport
 PUBLIC :: AbstractLinSolverDeallocate
 PUBLIC :: AbstractLinSolverInitiate
 PUBLIC :: AbstractLinSolverImportFromToml
-
-CHARACTER(*), PARAMETER :: modName = "AbstractLinSolver_Class"
 
 !----------------------------------------------------------------------------
 !                                                        AbstractLinSolver_
@@ -76,7 +73,8 @@ TYPE, ABSTRACT :: AbstractLinSolver_
   INTEGER(I4B) :: ierr = 0
   !! error code returned by the solver
   INTEGER(I4B) :: iter = 0
-  !! current iteration number
+  !! number of iterations of the last solve. The Sparsekit solvers of
+  !! `LinSolver_` count matrix-vector products.
   INTEGER(I4B) :: verbosity = 0
   !! verbosity level for monitoring the solver
   REAL(DFP) :: tol = 0.0_DFP
@@ -89,8 +87,6 @@ TYPE, ABSTRACT :: AbstractLinSolver_
   !! final error in the residual or the solution
   TYPE(LinSolverOpt_) :: opt
   !! options of the linear solver
-  REAL(DFP), ALLOCATABLE :: res(:)
-  !! residual at each iteration
   CLASS(AbstractMatrixField_), POINTER :: amat => NULL()
   !! pointer to the matrix, a child of [[AbstractMatrixField_]]
 
@@ -151,7 +147,7 @@ END TYPE AbstractLinSolver_
 TYPE :: AbstractLinSolverPointer_
   CLASS(AbstractLinSolver_), POINTER :: ptr => NULL()
   !! pointer to the linear solver
-END TYPE
+END TYPE AbstractLinSolverPointer_
 
 !----------------------------------------------------------------------------
 !                                                 Initiate@ConstructorMethods
@@ -163,7 +159,7 @@ END TYPE
 !
 ! Marks `obj` as initiated.
 ! It sets `ierr`, `iter`, `tol`, `normRes`, `error0` and `ERROR` to zero.
-! It deallocates `res` and nullifies `amat`.
+! It nullifies `amat`.
 ! It leaves `verbosity` and the options `opt` unchanged.
 !
 ! Examples
@@ -273,9 +269,21 @@ END INTERFACE AbstractLinSolverDisplay
 ! date: 2021-08-25
 ! summary: Imports the linear solver from an HDF5 file
 !
-! This routine is not implemented yet.
-! In a debug build, it raises a work-in-progress error.
-! In other builds, it does nothing.
+! Reads the options and the verbosity that [[AbstractLinSolver_:Export]]
+! has written to `group`. It first deallocates `obj`, so earlier settings
+! disappear. Then it initiates `obj` with the values read.
+!
+! An option that is missing in the file keeps its default value.
+! Call `Set` afterwards to give the solver its matrix.
+!
+! Changes:
+!   - 2026-12-21: Implemented
+!
+! Examples
+!
+! - [test 1](|classes|AbstractLinSolver/examples/Export_test_1.F90)
+!
+! See also: [[LinSolverOpt_:Import]]
 
 INTERFACE AbstractLinSolverImport
   MODULE SUBROUTINE obj_Import(obj, hdf5, group)
@@ -337,9 +345,8 @@ END INTERFACE AbstractLinSolverImportFromToml
 !
 ! Give the file as `afile` or as `filename`.
 !
-! @note
-! `printToml` is not used.
-! @endnote
+! Changes:
+!   - 2026-12-21: `printToml` prints the table
 !
 ! Examples
 !
@@ -360,7 +367,7 @@ INTERFACE
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
     !! the name of the TOML file
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! not used
+    !! if true, print the table; default false
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 
@@ -376,9 +383,20 @@ END INTERFACE AbstractLinSolverImportFromToml
 ! date: 2021-08-25
 ! summary: Exports the linear solver to an HDF5 file
 !
-! This routine is not implemented yet.
-! In a debug build, it raises a work-in-progress error.
-! In other builds, it does nothing.
+! Writes the options of the solver to `group/LinSolverOptR0/opt` and the
+! verbosity to `group/IntR0/verbosity`.
+!
+! The matrix, the preconditioner and the results of the last solve are
+! not written.
+!
+! Changes:
+!   - 2026-12-21: Implemented
+!
+! Examples
+!
+! - [test 1](|classes|AbstractLinSolver/examples/Export_test_1.F90)
+!
+! See also: [[LinSolverOpt_:Export]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Export(obj, hdf5, group)
@@ -404,7 +422,7 @@ END INTERFACE AbstractLinSolverExport
 ! summary: Deallocates the linear solver
 !
 ! Resets the options and all the counters, tolerances and errors of `obj`.
-! It deallocates `obj%res` and nullifies `obj%amat`.
+! It nullifies `obj%amat`.
 ! The matrix itself is not deallocated.
 ! After the call, `obj` is not initiated.
 !
@@ -437,7 +455,7 @@ END INTERFACE AbstractLinSolverDeallocate
 ! Other parameters keep their values.
 !
 ! The run data are `isInitiated`, `ierr`, `iter`, `tol`, `normRes`,
-! `error0`, `ERROR`, `res` and `amat`.
+! `error0`, `ERROR`, `verbosity` and `amat`.
 ! The solver stores them itself.
 ! `amat` is a pointer to the matrix, so the matrix must have the
 ! `TARGET` attribute.
@@ -445,6 +463,9 @@ END INTERFACE AbstractLinSolverDeallocate
 ! All other arguments are options.
 ! The routine hands them to the option object `obj%opt`, of type
 ! [[LinSolverOpt_]].
+!
+! Changes:
+!   - 2026-12-21: Removed `res`, no solver used it. Added `verbosity`
 !
 ! Examples
 !
@@ -463,7 +484,7 @@ INTERFACE
     p_hybrid_maxiter, p_hybrid_tol, p_hybrid_omega, p_hybrid_ell, &
     p_hybrid_restart, p_is_alpha, p_is_m, p_sainv_drop, p_saamg_unsym, &
     p_saamg_theta, p_iluc_drop, p_iluc_rate, p_adds, p_adds_iter, &
-    res, amat)
+    verbosity, amat)
     CLASS(AbstractLinSolver_), INTENT(INOUT) :: obj
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isInitiated
     !! is object initiated?
@@ -570,8 +591,8 @@ INTERFACE
     !! If true, the initial guess of the solution is zero.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: p_adds
     !! ilut Additive Schwarz, default is true
-    REAL(DFP), OPTIONAL, INTENT(IN) :: res(:)
-    !! Residual in each iteration
+    INTEGER(I4B), OPTIONAL, INTENT(IN) :: verbosity
+    !! Verbosity level, 0 means no output
     CLASS(AbstractMatrixField_), OPTIONAL, TARGET, INTENT(IN) :: amat
     !! Pointer to child of [[AbstractMatrixField_]]
   END SUBROUTINE obj_SetParam
@@ -639,11 +660,20 @@ END INTERFACE
 ! This routine returns the arguments you give.
 !
 ! The run data are `isInitiated`, `ierr`, `iter`, `tol`, `normRes`,
-! `error0`, `ERROR`, `res` and `amat`.
+! `error0`, `ERROR`, `verbosity` and `amat`.
 ! The option arguments come from `obj%opt`, of type [[LinSolverOpt_]].
 !
-! `res` is an allocatable array. It receives the residual history.
 ! `amat` returns a pointer to the matrix of the solver.
+!
+! @note
+! `iter` is the number of iterations of the last solve. For the
+! Sparsekit solvers of `LinSolver_` it is the number of matrix-vector
+! products, and `maxIter` limits the same number. Some methods, such as
+! BiCG, need two products in each iteration.
+! @endnote
+!
+! Changes:
+!   - 2026-12-21: Removed `res`, no solver filled it. Added `verbosity`
 !
 ! Examples
 !
@@ -662,7 +692,7 @@ INTERFACE
     p_hybrid_maxiter, p_hybrid_tol, p_hybrid_omega, p_hybrid_ell, &
     p_hybrid_restart, p_is_alpha, p_is_m, p_sainv_drop, p_saamg_unsym, &
     p_saamg_theta, p_iluc_drop, p_iluc_rate, p_adds, p_adds_iter, &
-    res, amat)
+    verbosity, amat)
     CLASS(AbstractLinSolver_), INTENT(INOUT) :: obj
     LOGICAL(LGT), OPTIONAL, INTENT(INOUT) :: isInitiated
     !! is object initiated?
@@ -769,8 +799,8 @@ INTERFACE
     !! If true, the initial guess of the solution is zero.
     LOGICAL(LGT), OPTIONAL, INTENT(INOUT) :: p_adds
     !! ilut Additive Schwarz, default is true
-    REAL(DFP), ALLOCATABLE, OPTIONAL, INTENT(INOUT) :: res(:)
-    !! Residual in each iteration
+    INTEGER(I4B), OPTIONAL, INTENT(INOUT) :: verbosity
+    !! Verbosity level, 0 means no output
     CLASS(AbstractMatrixField_), OPTIONAL, POINTER, INTENT(INOUT) :: amat
     !! Pointer to child of [[AbstractMatrixField_]]
   END SUBROUTINE obj_GetParam
