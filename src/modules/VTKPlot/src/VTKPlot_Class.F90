@@ -648,6 +648,8 @@ END INTERFACE
 ! This routine writes the points `(x, y, z)` to a VTK PolyData file.
 ! The file is in ASCII format. It also stores one point data array with
 ! the name `label`. The array is the vector `(0, 0, z)` at each point.
+! Each point is also a vertex cell, so a viewer such as ParaView
+! draws the points.
 !
 ! The routine creates the file and closes it again.
 ! It is a specific form of the generic `Scatter3D`.
@@ -656,9 +658,15 @@ END INTERFACE
 ! `x`, `y` and `z` must have the same size.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-22: writes one vertex cell per point. Before, the file had
+!     no cells, so ParaView drew nothing in its default view (#1185).
+!
 ! Examples
 !
 ! - [test 1](|classes|VTKPlot/examples/Scatter3D_test_1.F90)
+! - [test 3](|classes|VTKPlot/examples/Scatter3D_test_3.F90)
+!   the vertex cells
 !
 ! See also: [[VTKPlot_:plot_scatter3D_2]], [[VTKPlot_:plot_scatter3D_3]],
 ! [[VTKPlot_:plot_scatter3D_4]]
@@ -694,6 +702,8 @@ END INTERFACE
 !
 ! Each column of `z` is also a point data set. The data set `j` gets
 ! the name `label` followed by the number `j`, for example `u1`, `u2`.
+! Each point is also a vertex cell, so a viewer such as ParaView
+! draws the points.
 !
 ! The routine creates the file and closes it again.
 ! It is a specific form of the generic `Scatter3D`.
@@ -702,9 +712,15 @@ END INTERFACE
 ! `SIZE(x)`, `SIZE(y)` and `SIZE(z, 1)` must be equal.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-22: writes one vertex cell per point. Before, the file had
+!     no cells, so ParaView drew nothing in its default view (#1185).
+!
 ! Examples
 !
 ! - [test 2](|classes|VTKPlot/examples/Scatter3D_test_2.F90)
+! - [test 3](|classes|VTKPlot/examples/Scatter3D_test_3.F90)
+!   the vertex cells
 !
 ! See also: [[VTKPlot_:plot_scatter3D_1]], [[VTKPlot_:plot_scatter3D_4]]
 
@@ -736,6 +752,8 @@ END INTERFACE
 ! This routine plots the points `(x, y, 0)`. It calls the form of
 ! `Scatter3D` that takes `x`, `y` and `z`, with `z` equal to zero.
 ! The file holds one point data array named `label`. Its values are zero.
+! Each point is also a vertex cell, so a viewer such as ParaView
+! draws the points.
 !
 ! The routine creates the file and closes it again.
 ! It is a specific form of the generic `Scatter3D`.
@@ -744,9 +762,15 @@ END INTERFACE
 ! `x` and `y` must have the same size.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-22: writes one vertex cell per point. Before, the file had
+!     no cells, so ParaView drew nothing in its default view (#1185).
+!
 ! Examples
 !
 ! - [test 1](|classes|VTKPlot/examples/Scatter3D_test_1.F90)
+! - [test 3](|classes|VTKPlot/examples/Scatter3D_test_3.F90)
+!   the vertex cells
 !
 ! See also: [[VTKPlot_:plot_scatter3D_1]]
 
@@ -777,6 +801,8 @@ END INTERFACE
 ! binary format. Each column of `w` is a point data set. The data set
 ! `j` gets the name `label` followed by the number `j`, for example
 ! `w1`, `w2`.
+! Each point is also a vertex cell, so a viewer such as ParaView
+! draws the points.
 !
 ! The routine creates the file and closes it again.
 ! It is a specific form of the generic `Scatter3D`.
@@ -786,9 +812,15 @@ END INTERFACE
 ! equal that size. Otherwise the routine raises an error.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-22: writes one vertex cell per point. Before, the file had
+!     no cells, so ParaView drew nothing in its default view (#1185).
+!
 ! Examples
 !
 ! - [test 2](|classes|VTKPlot/examples/Scatter3D_test_2.F90)
+! - [test 3](|classes|VTKPlot/examples/Scatter3D_test_3.F90)
+!   the vertex cells
 !
 ! See also: [[VTKPlot_:plot_scatter3D_1]], [[VTKPlot_:plot_scatter3D_2]]
 
