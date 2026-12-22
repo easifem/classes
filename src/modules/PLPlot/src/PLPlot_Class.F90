@@ -20,7 +20,6 @@ MODULE PLPlot_Class
 USE GlobalData, ONLY: DFP, LGT, I4B
 USE String_Class, ONLY: String
 USE ExceptionHandler_Class, ONLY: e
-USE ParameterList, ONLY: ParameterList_
 USE AbstractPlot_Class, ONLY: AbstractPlot_
 USE EasyPlplot, ONLY: binData
 
@@ -205,7 +204,9 @@ PUBLIC :: PLPlotPointer_
 ! summary: Initiates the plot object.
 !
 ! This routine sets the plot engine to PLplot.
-! It does not read `param`.
+!
+! Changes:
+!   - 2026-12-22: no `param` argument; it was not used (#1151).
 !
 ! Examples
 !
@@ -214,11 +215,9 @@ PUBLIC :: PLPlotPointer_
 ! See also: [[PLPlot_:Deallocate]]
 
 INTERFACE
-  MODULE SUBROUTINE Plot_Initiate(obj, param)
+  MODULE SUBROUTINE Plot_Initiate(obj)
     CLASS(PLPlot_), INTENT(INOUT) :: obj
     !! plot object
-    TYPE(ParameterList_), OPTIONAL, INTENT(IN) :: param
-    !! parameters; not used
   END SUBROUTINE Plot_Initiate
 END INTERFACE
 

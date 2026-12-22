@@ -11,7 +11,6 @@ USE AbstractPlot_Class, ONLY: AbstractPlot_
 USE AbstractPlot_Class, ONLY: PLOT_ENGINE_GMSH
 USE Display_Method, ONLY: Display
 USE GlobalData, ONLY: I4B
-USE ParameterList, ONLY: ParameterList_
 IMPLICIT NONE
 PRIVATE
 
@@ -25,9 +24,8 @@ END TYPE MyPlot_
 
 CONTAINS
 
-SUBROUTINE my_Initiate(obj, param)
+SUBROUTINE my_Initiate(obj)
   CLASS(MyPlot_), INTENT(INOUT) :: obj
-  TYPE(ParameterList_), OPTIONAL, INTENT(IN) :: param
   obj%plotEngine = PLOT_ENGINE_GMSH
 END SUBROUTINE my_Initiate
 

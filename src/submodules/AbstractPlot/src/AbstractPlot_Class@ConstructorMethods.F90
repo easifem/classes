@@ -16,8 +16,12 @@
 !
 
 SUBMODULE(AbstractPlot_Class) ConstructorMethods
-USE BaseMethod
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "AbstractPlot_Class"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------

@@ -20,7 +20,6 @@ USE GlobalData, ONLY: DFP, I4B
 USE BaseType, ONLY: iface_SpaceFunction
 USE String_Class, ONLY: String
 USE ExceptionHandler_Class, ONLY: e
-USE ParameterList, ONLY: ParameterList_
 USE AbstractPlot_Class, ONLY: AbstractPlot_
 IMPLICIT NONE
 PRIVATE
@@ -134,20 +133,17 @@ END TYPE VTKPlotPointer_
 !
 ! This routine sets the plot engine of `obj` to `PLOT_ENGINE_VTK`.
 !
-! @note
-! `param` is not used. You can leave it out.
-! @endnote
+! Changes:
+!   - 2026-12-22: no `param` argument; it was not used (#1151).
 !
 ! Examples
 !
 ! - [test 1](|classes|VTKPlot/examples/Initiate_test_1.F90)
 
 INTERFACE
-  MODULE SUBROUTINE Plot_Initiate(obj, param)
+  MODULE SUBROUTINE Plot_Initiate(obj)
     CLASS(VTKPlot_), INTENT(INOUT) :: obj
     !! the plot object
-    TYPE(ParameterList_), OPTIONAL, INTENT(IN) :: param
-    !! parameters, not used
   END SUBROUTINE Plot_Initiate
 END INTERFACE
 
