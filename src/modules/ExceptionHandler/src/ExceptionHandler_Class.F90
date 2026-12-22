@@ -1210,10 +1210,16 @@ END INTERFACE
 ! The routine does not change the quiet flag for information. When the
 ! log file is off again, information goes to standard error again.
 !
+! Changes:
+!   - 2026-12-22: Several OpenMP threads can call it at the same time,
+!     easifem/classes#1801
+!
 ! Examples
 !
 ! - [test 1](|classes|ExceptionHandler/examples/RaiseInformation_test_1.F90)
 ! - [test 2](|classes|ExceptionHandler/examples/RaiseInformation_test_2.F90)
+! - [test 3](|classes|ExceptionHandler/examples/RaiseInformation_test_3.F90)
+!   with OpenMP threads
 !
 ! See also: [[raiseWarning]], [[exceptionMessage]]
 
@@ -1245,9 +1251,15 @@ END INTERFACE
 !
 ! If `obj` has a surrogate, the routine updates the surrogate instead.
 !
+! Changes:
+!   - 2026-12-22: Several OpenMP threads can call it at the same time,
+!     easifem/classes#1801
+!
 ! Examples
 !
 ! - [test 1](|classes|ExceptionHandler/examples/RaiseWarning_test_1.F90)
+! - [test 2](|classes|ExceptionHandler/examples/RaiseInformation_test_3.F90)
+!   with OpenMP threads
 !
 ! See also: [[raiseInformation]], [[raiseError]], [[exceptionMessage]]
 
@@ -1280,9 +1292,15 @@ END INTERFACE
 !
 ! If `obj` has a surrogate, the routine updates the surrogate instead.
 !
+! Changes:
+!   - 2026-12-22: Several OpenMP threads can call it at the same time,
+!     easifem/classes#1801
+!
 ! Examples
 !
 ! - [test 1](|classes|ExceptionHandler/examples/RaiseDebug_test_1.F90)
+! - [test 2](|classes|ExceptionHandler/examples/RaiseInformation_test_3.F90)
+!   with OpenMP threads
 !
 ! See also: [[raiseInformation]], [[exceptionMessage]]
 
@@ -1322,9 +1340,15 @@ END INTERFACE
 ! error.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-22: Several OpenMP threads can call it at the same time,
+!     easifem/classes#1801
+!
 ! Examples
 !
 ! - [test 1](|classes|ExceptionHandler/examples/RaiseError_test_1.F90)
+! - [test 2](|classes|ExceptionHandler/examples/RaiseInformation_test_3.F90)
+!   with OpenMP threads
 !
 ! See also: [[raiseFatalError]], [[setStopOnError]], [[exceptionStop]]
 
@@ -1357,6 +1381,10 @@ END INTERFACE
 ! 5. It stops the program, whatever the stop-on-error flag says.
 !
 ! If `obj` has a surrogate, the routine updates the surrogate instead.
+!
+! Changes:
+!   - 2026-12-22: Several OpenMP threads can call it at the same time,
+!     easifem/classes#1801
 !
 ! See also: [[raiseError]], [[exceptionStop]]
 

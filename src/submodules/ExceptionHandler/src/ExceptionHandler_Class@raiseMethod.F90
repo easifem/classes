@@ -17,6 +17,12 @@
 
 SUBMODULE(ExceptionHandler_Class) raiseMethod
 IMPLICIT NONE
+
+! Each thread has its own `e`, but gfortran keeps the lengths of the string
+! temporaries of exceptionMessage in static memory. So all raise routines
+! share one critical section. No raise routine may call another one inside
+! it.
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -25,6 +31,7 @@ CONTAINS
 
 MODULE PROCEDURE raiseInformation
 LOGICAL(LGT) :: toLog
+!$OMP CRITICAL (easifemExceptionHandler)
 IF (ASSOCIATED(obj%surrogate)) THEN
   obj%surrogate%nInfo = obj%surrogate%nInfo + 1
   obj%surrogate%lastMesg = mesg
@@ -47,6 +54,7 @@ ELSE
     & logUnit=obj%logFileUnit, &
     & mesg=obj%lastMesg)
 END IF
+!$OMP END CRITICAL (easifemExceptionHandler)
 END PROCEDURE raiseInformation
 
 !----------------------------------------------------------------------------
@@ -55,6 +63,7 @@ END PROCEDURE raiseInformation
 
 MODULE PROCEDURE raiseWarning
 LOGICAL(LGT) :: toLog
+!$OMP CRITICAL (easifemExceptionHandler)
 IF (ASSOCIATED(obj%surrogate)) THEN
   obj%surrogate%nWarn = obj%surrogate%nWarn + 1
   obj%surrogate%lastMesg = mesg
@@ -77,6 +86,7 @@ ELSE
     & logUnit=obj%logFileUnit, &
     & mesg=obj%lastMesg)
 END IF
+!$OMP END CRITICAL (easifemExceptionHandler)
 END PROCEDURE raiseWarning
 
 !----------------------------------------------------------------------------
@@ -85,6 +95,7 @@ END PROCEDURE raiseWarning
 
 MODULE PROCEDURE raiseDebug
 LOGICAL(LGT) :: toLog
+!$OMP CRITICAL (easifemExceptionHandler)
 IF (ASSOCIATED(obj%surrogate)) THEN
   obj%surrogate%nDebug = obj%surrogate%nDebug + 1
   obj%surrogate%lastMesg = mesg
@@ -107,6 +118,7 @@ ELSE
     & logUnit=obj%logFileUnit, &
     & mesg=obj%lastMesg)
 END IF
+!$OMP END CRITICAL (easifemExceptionHandler)
 END PROCEDURE raiseDebug
 
 !----------------------------------------------------------------------------
@@ -115,6 +127,7 @@ END PROCEDURE raiseDebug
 
 MODULE PROCEDURE raiseError
 LOGICAL(LGT) :: toLog
+!$OMP CRITICAL (easifemExceptionHandler)
 IF (ASSOCIATED(obj%surrogate)) THEN
   obj%surrogate%nError = obj%surrogate%nError + 1
   obj%surrogate%lastMesg = mesg
@@ -139,6 +152,7 @@ ELSE
     & mesg=obj%lastMesg)
   CALL exceptionStop(obj%stopOnError)
 END IF
+!$OMP END CRITICAL (easifemExceptionHandler)
 END PROCEDURE raiseError
 
 !----------------------------------------------------------------------------
@@ -149,6 +163,7 @@ MODULE PROCEDURE raiseFatalError
 LOGICAL(LGT) :: tmpQuiet
 tmpQuiet = .FALSE.
 
+!$OMP CRITICAL (easifemExceptionHandler)
 IF (ASSOCIATED(obj%surrogate)) THEN
   obj%surrogate%nFatal = obj%surrogate%nFatal + 1
   obj%surrogate%lastMesg = mesg
@@ -169,6 +184,7 @@ ELSE
     & mesg=obj%lastMesg)
 END IF
 CALL exceptionStop(.TRUE.)
+!$OMP END CRITICAL (easifemExceptionHandler)
 END PROCEDURE raiseFatalError
 
 END SUBMODULE raiseMethod
