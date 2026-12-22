@@ -210,14 +210,19 @@ END INTERFACE
 !
 ! Returns the tag of the line.
 ! A line that was never initiated has the tag 1.
+! The tag can be passed to a Gmsh function that takes tags.
 !
-! @note
-! The result has type `REAL(DFP)`, although the tag is an integer.
-! @endnote
+! Changes:
+!   - 2026-12-22: returns INTEGER(I4B). Before, it returned REAL(DFP),
+!     which an integer tag argument does not accept (#966).
+!
+! Returns:
+!   ans : INTEGER(I4B) - tag of the line
 !
 ! Examples
 !
 ! - [test 1](|classes|GmshLine/examples/Initiate_test_1.F90)
+! - [test 2](|classes|GmshLine/examples/GetIndx_test_1.F90)
 !
 ! See also: [[GmshLine_:SetIndx]]
 
@@ -225,7 +230,7 @@ INTERFACE
   MODULE FUNCTION obj_GetIndx(obj) RESULT(ans)
     CLASS(GmshLine_), INTENT(IN) :: obj
     !! the line
-    REAL(DFP) :: ans
+    INTEGER(I4B) :: ans
     !! tag of the line
   END FUNCTION obj_GetIndx
 END INTERFACE
