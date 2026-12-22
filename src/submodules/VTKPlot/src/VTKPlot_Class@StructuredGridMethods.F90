@@ -16,8 +16,9 @@
 !
 
 SUBMODULE(VTKPlot_Class) StructuredGridMethods
-USE VTKFile_Class, ONLY: VTKFile_, VTK_BINARY, VTK_StructuredGrid
+USE GlobalData, ONLY: LGT
 USE GridPointUtility, ONLY: MeshGrid
+USE VTKFile_Class, ONLY: VTKFile_, VTK_BINARY, VTK_StructuredGrid
 
 IMPLICIT NONE
 CONTAINS
@@ -27,12 +28,26 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE vts_plot_x1y1
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "vts_plot_x1y1()"
+#endif
 REAL(DFP) :: z(1)
 REAL(DFP), ALLOCATABLE :: xx(:, :, :), yy(:, :, :), zz(:, :, :)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 z = 0.0_DFP
 CALL MeshGrid(x=xx, y=yy, z=zz, xgv=x, ygv=y, zgv=z)
 CALL obj%plot(x=xx, y=yy, z=zz, filename=filename)
 DEALLOCATE (xx, yy, zz)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE vts_plot_x1y1
 
 !----------------------------------------------------------------------------
@@ -40,10 +55,24 @@ END PROCEDURE vts_plot_x1y1
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE vts_plot_x1y1z1
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "vts_plot_x1y1z1()"
+#endif
 REAL(DFP), ALLOCATABLE :: xx(:, :, :), yy(:, :, :), zz(:, :, :)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 CALL MeshGrid(x=xx, y=yy, z=zz, xgv=x, ygv=y, zgv=z)
 CALL obj%plot(x=xx, y=yy, z=zz, filename=filename)
 DEALLOCATE (xx, yy, zz)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE vts_plot_x1y1z1
 
 !----------------------------------------------------------------------------
@@ -51,19 +80,31 @@ END PROCEDURE vts_plot_x1y1z1
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE vts_plot_x1y1z1w1
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "vts_plot_x1y1z1w1()"
+LOGICAL(LGT) :: isok
+#endif
 INTEGER(I4B) :: nx1, nx2, ny1, ny2, nz1, nz2
 TYPE(VTKFile_) :: aVTKfile
 REAL(DFP), ALLOCATABLE :: xx(:, :, :), yy(:, :, :), zz(:, :, :)
-CHARACTER(*), PARAMETER :: myName = "vts_plot_x1y1z1w1"
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
 
 CALL MeshGrid(x=xx, y=yy, z=zz, xgv=x, ygv=y, zgv=z)
 
-IF (ANY(SHAPE(xx) .NE. SHAPE(yy)) .OR. &
-    ANY(SHAPE(yy) .NE. SHAPE(zz)) .OR. &
-    ANY(SHAPE(zz) .NE. SHAPE(xx))) THEN
-  CALL e%raiseError(modName//'::'//myName//' - '// &
-                    'Shape of xx, yy, and zz should be the same.')
+#ifdef DEBUG_VER
+isok = ALL(SHAPE(xx) .EQ. SHAPE(yy)) .AND. ALL(SHAPE(yy) .EQ. SHAPE(zz))
+CALL AssertError1(isok, myName, &
+                  'Shape of xx, yy, and zz should be the same.')
+IF (.NOT. isok) THEN
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+  RETURN
 END IF
+#endif
 
 nx1 = 0; nx2 = SIZE(xx, 1) - 1
 ny1 = 0; ny2 = SIZE(xx, 2) - 1
@@ -95,6 +136,11 @@ CALL aVTKfile%WritePiece()
 CALL aVTKfile%DEALLOCATE()
 
 DEALLOCATE (xx, yy, zz)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE vts_plot_x1y1z1w1
 
 !----------------------------------------------------------------------------
@@ -102,23 +148,37 @@ END PROCEDURE vts_plot_x1y1z1w1
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE vts_plot_x3y3z3w2
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "vts_plot_x3y3z3w2()"
+LOGICAL(LGT) :: isok
+#endif
 INTEGER(I4B) :: nx1, nx2, ny1, ny2, nz1, nz2, ii
 TYPE(VTKFile_) :: aVTKfile
-CHARACTER(*), PARAMETER :: myName = "vts_plot_x3y3z3w2"
 
-IF (ANY(SHAPE(x) .NE. SHAPE(y)) .OR. &
-    ANY(SHAPE(y) .NE. SHAPE(z)) .OR. &
-    ANY(SHAPE(z) .NE. SHAPE(x))) THEN
-  CALL e%raiseError(modName//'::'//myName//' - '// &
-                    'Shape of x, y, and z should be the same.')
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+isok = ALL(SHAPE(x) .EQ. SHAPE(y)) .AND. ALL(SHAPE(y) .EQ. SHAPE(z))
+CALL AssertError1(isok, myName, &
+                  'Shape of x, y, and z should be the same.')
+IF (.NOT. isok) THEN
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
   RETURN
 END IF
 
-IF (SIZE(label) .NE. SIZE(w, 2)) THEN
-  CALL e%raiseError(modName//'::'//myName//' - '// &
-                    'Size of label should be same as size(w,2).')
+isok = SIZE(label) .EQ. SIZE(w, 2)
+CALL AssertError1(isok, myName, &
+                  'Size of label should be same as size(w,2).')
+IF (.NOT. isok) THEN
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
   RETURN
 END IF
+#endif
 
 nx1 = 0; nx2 = SIZE(x, 1) - 1
 ny1 = 0; ny2 = SIZE(x, 2) - 1
@@ -151,6 +211,10 @@ CALL aVTKfile%WriteDataArray( &
 CALL aVTKfile%WritePiece()
 CALL aVTKfile%DEALLOCATE()
 
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE vts_plot_x3y3z3w2
 
 !----------------------------------------------------------------------------
@@ -158,11 +222,25 @@ END PROCEDURE vts_plot_x3y3z3w2
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE vts_plot_x2y2
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "vts_plot_x2y2()"
+#endif
 REAL(DFP), DIMENSION(SIZE(x, 1), SIZE(x, 2), 1) :: xx, yy, zz
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 xx(:, :, 1) = x
 yy(:, :, 1) = y
 zz = 0.0_DFP
 CALL obj%plot(x=xx, y=yy, z=zz, filename=filename)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE vts_plot_x2y2
 
 !----------------------------------------------------------------------------
@@ -170,12 +248,26 @@ END PROCEDURE vts_plot_x2y2
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE vts_plot_x2y2w2
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "vts_plot_x2y2w2()"
+#endif
 REAL(DFP), DIMENSION(SIZE(x, 1), SIZE(x, 2), 1) :: xx, yy, zz, ww
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 xx(:, :, 1) = x
 yy(:, :, 1) = y
 ww(:, :, 1) = w
 zz = 0.0_DFP
 CALL obj%plot(x=xx, y=yy, z=zz, w=ww, label=label, filename=filename)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE vts_plot_x2y2w2
 
 !----------------------------------------------------------------------------
@@ -183,11 +275,25 @@ END PROCEDURE vts_plot_x2y2w2
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE vts_plot_x2y2w2b
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "vts_plot_x2y2w2b()"
+#endif
 REAL(DFP), DIMENSION(SIZE(x, 1), SIZE(x, 2), 1) :: xx, yy, zz
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 xx(:, :, 1) = x
 yy(:, :, 1) = y
 zz = 0.0_DFP
 CALL obj%plot(x=xx, y=yy, z=zz, w=w, label=label, filename=filename)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE vts_plot_x2y2w2b
 
 !----------------------------------------------------------------------------
@@ -195,13 +301,27 @@ END PROCEDURE vts_plot_x2y2w2b
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE vts_plot_x2y2w3
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "vts_plot_x2y2w3()"
+#endif
 REAL(DFP), DIMENSION(SIZE(x, 1), SIZE(x, 2), 1) :: xx, yy, zz
 REAL(DFP), DIMENSION(SIZE(w, 1), SIZE(w, 2), 1, SIZE(w, 3)) :: ww
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 xx(:, :, 1) = x
 yy(:, :, 1) = y
 ww(:, :, 1, :) = w
 zz = 0.0_DFP
 CALL obj%plot(x=xx, y=yy, z=zz, w=ww, label=label, filename=filename)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE vts_plot_x2y2w3
 
 !----------------------------------------------------------------------------
@@ -209,15 +329,29 @@ END PROCEDURE vts_plot_x2y2w3
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE vts_plot_x3y3z3
-CHARACTER(*), PARAMETER :: myName = "vts_plot_x3y3z3"
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "vts_plot_x3y3z3()"
+LOGICAL(LGT) :: isok
+#endif
 INTEGER(I4B) :: nx1, nx2, ny1, ny2, nz1, nz2
 TYPE(VTKFile_) :: aVTKfile
-IF (ANY(SHAPE(x) .NE. SHAPE(y)) .OR. &
-  & ANY(SHAPE(y) .NE. SHAPE(z)) .OR. &
-  & ANY(SHAPE(z) .NE. SHAPE(x))) THEN
-  CALL e%raiseError(modName//'::'//myName//' - '// &
-    & 'Shape of x, y, and z should be the same.')
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+isok = ALL(SHAPE(x) .EQ. SHAPE(y)) .AND. ALL(SHAPE(y) .EQ. SHAPE(z))
+CALL AssertError1(isok, myName, &
+                  'Shape of x, y, and z should be the same.')
+IF (.NOT. isok) THEN
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+  RETURN
 END IF
+#endif
+
 nx1 = 0; nx2 = SIZE(x, 1) - 1
 ny1 = 0; ny2 = SIZE(x, 2) - 1
 nz1 = 0; nz2 = SIZE(x, 3) - 1
@@ -231,6 +365,11 @@ CALL aVTKfile%WritePiece(extent=[nx1, nx2, ny1, ny2, nz1, nz2])
 CALL aVTKfile%WritePoints(x=x, y=y, z=z)
 CALL aVTKfile%WritePiece()
 CALL aVTKfile%DEALLOCATE()
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE vts_plot_x3y3z3
 
 !----------------------------------------------------------------------------
@@ -238,17 +377,30 @@ END PROCEDURE vts_plot_x3y3z3
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE vts_plot_x3y3z3w3
-CHARACTER(*), PARAMETER :: myName = "vts_plot_x3y3z3w3"
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "vts_plot_x3y3z3w3()"
+LOGICAL(LGT) :: isok
+#endif
 INTEGER(I4B) :: nx1, nx2, ny1, ny2, nz1, nz2
 TYPE(VTKFile_) :: aVTKfile
 REAL(DFP), ALLOCATABLE :: temp(:)
 
-IF (ANY(SHAPE(x) .NE. SHAPE(y)) .OR. &
-    ANY(SHAPE(y) .NE. SHAPE(z)) .OR. &
-    ANY(SHAPE(z) .NE. SHAPE(x))) THEN
-  CALL e%raiseError(modName//'::'//myName//' - '// &
-    & 'Shape of x, y, and z should be the same.')
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+isok = ALL(SHAPE(x) .EQ. SHAPE(y)) .AND. ALL(SHAPE(y) .EQ. SHAPE(z))
+CALL AssertError1(isok, myName, &
+                  'Shape of x, y, and z should be the same.')
+IF (.NOT. isok) THEN
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+  RETURN
 END IF
+#endif
+
 nx1 = 0; nx2 = SIZE(x, 1) - 1
 ny1 = 0; ny2 = SIZE(x, 2) - 1
 nz1 = 0; nz2 = SIZE(x, 3) - 1
@@ -277,6 +429,11 @@ CALL aVTKfile%WriteDataArray( &
 
 CALL aVTKfile%WritePiece()
 CALL aVTKfile%DEALLOCATE()
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE vts_plot_x3y3z3w3
 
 !----------------------------------------------------------------------------
@@ -284,24 +441,38 @@ END PROCEDURE vts_plot_x3y3z3w3
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE vts_plot_x3y3z3w4
-CHARACTER(*), PARAMETER :: myName = "vts_plot_x3y3z3w4"
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "vts_plot_x3y3z3w4()"
+LOGICAL(LGT) :: isok
+#endif
 INTEGER(I4B) :: nx1, nx2, ny1, ny2, nz1, nz2, ii
 TYPE(VTKFile_) :: aVTKfile
 REAL(DFP), ALLOCATABLE :: temp(:)
 
-IF (ANY(SHAPE(x) .NE. SHAPE(y)) .OR. &
-    ANY(SHAPE(y) .NE. SHAPE(z)) .OR. &
-    ANY(SHAPE(z) .NE. SHAPE(x))) THEN
-  CALL e%raiseError(modName//'::'//myName//' - '// &
-                    'Shape of x, y, and z should be the same.')
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+isok = ALL(SHAPE(x) .EQ. SHAPE(y)) .AND. ALL(SHAPE(y) .EQ. SHAPE(z))
+CALL AssertError1(isok, myName, &
+                  'Shape of x, y, and z should be the same.')
+IF (.NOT. isok) THEN
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
   RETURN
 END IF
 
-IF (SIZE(label) .NE. SIZE(w, 4)) THEN
-  CALL e%raiseError(modName//'::'//myName//' - '// &
-                    'The size of label should be same as size(w, 4)')
+isok = SIZE(label) .EQ. SIZE(w, 4)
+CALL AssertError1(isok, myName, &
+                  'The size of label should be same as size(w, 4)')
+IF (.NOT. isok) THEN
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
   RETURN
 END IF
+#endif
 
 nx1 = 0; nx2 = SIZE(x, 1) - 1
 ny1 = 0; ny2 = SIZE(x, 2) - 1
@@ -336,6 +507,11 @@ CALL aVTKfile%WriteDataArray( &
 
 CALL aVTKfile%WritePiece()
 CALL aVTKfile%DEALLOCATE()
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE vts_plot_x3y3z3w4
 
 !----------------------------------------------------------------------------
@@ -343,11 +519,24 @@ END PROCEDURE vts_plot_x3y3z3w4
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE vts_plot_x1y1f
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "vts_plot_x1y1f()"
+#endif
 REAL(DFP), ALLOCATABLE :: xx(:, :, :), yy(:, :, :), zz(:, :, :)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
 
 CALL MeshGrid(x=xx, y=yy, z=zz, xgv=x, ygv=y, zgv=[0.0_DFP])
 CALL obj%plot(x=xx, y=yy, z=zz, f=f, filename=filename)
 DEALLOCATE (xx, yy, zz)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE vts_plot_x1y1f
 
 !----------------------------------------------------------------------------
@@ -355,11 +544,25 @@ END PROCEDURE vts_plot_x1y1f
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE vts_plot_x2y2f
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "vts_plot_x2y2f()"
+#endif
 REAL(DFP), DIMENSION(SIZE(x, 1), SIZE(x, 2), 1) :: xx, yy, zz
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 xx(:, :, 1) = x
 yy(:, :, 1) = y
 zz = 0.0_DFP
 CALL obj%plot(x=xx, y=yy, z=zz, f=f, filename=filename)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE vts_plot_x2y2f
 
 !----------------------------------------------------------------------------
@@ -367,29 +570,45 @@ END PROCEDURE vts_plot_x2y2f
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE vts_plot_x3y3z3f
-CHARACTER(*), PARAMETER :: myName = "vts_plot_x3y3z3f"
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "vts_plot_x3y3z3f()"
+LOGICAL(LGT) :: isok
+#endif
 REAL(DFP) :: arg(3)
 REAL(DFP), DIMENSION(SIZE(x, 1), SIZE(x, 2), SIZE(x, 3)) :: func
 INTEGER(I4B) :: nx1, nx2, ny1, ny2, nz1, nz2, ii, jj, kk
 TYPE(VTKFile_) :: aVTKfile
 PROCEDURE(iface_SpaceFunction), POINTER :: f0
 
-IF (.NOT. ASSOCIATED(f)) THEN
-  CALL e%raiseError(modName//'::'//myName//' - '// &
-                    'function is not associated')
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+isok = ASSOCIATED(f)
+CALL AssertError1(isok, myName, &
+                  'function is not associated')
+IF (.NOT. isok) THEN
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+  RETURN
 END IF
+
+isok = ALL(SHAPE(x) .EQ. SHAPE(y)) .AND. ALL(SHAPE(y) .EQ. SHAPE(z))
+CALL AssertError1(isok, myName, &
+                  'Shape of x, y, and z should be the same.')
+IF (.NOT. isok) THEN
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+  RETURN
+END IF
+#endif
 
 ! gfortran loses the interface of the dummy procedure f in a MODULE
 ! PROCEDURE body and calls it without the array descriptor of arg.
 ! A local pointer with the explicit interface avoids this (#1188).
 f0 => f
-
-IF (ANY(SHAPE(x) .NE. SHAPE(y)) .OR. &
-    ANY(SHAPE(y) .NE. SHAPE(z)) .OR. &
-    ANY(SHAPE(z) .NE. SHAPE(x))) THEN
-  CALL e%raiseError(modName//'::'//myName//' - '// &
-                    'Shape of x, y, and z should be the same.')
-END IF
 
 nx1 = 0; nx2 = SIZE(x, 1) - 1
 ny1 = 0; ny2 = SIZE(x, 2) - 1
@@ -432,6 +651,11 @@ CALL aVTKfile%WriteDataArray( &
 CALL aVTKfile%WritePiece()
 CALL aVTKfile%DEALLOCATE()
 f0 => NULL()
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE vts_plot_x3y3z3f
 
 !----------------------------------------------------------------------------
@@ -439,10 +663,18 @@ END PROCEDURE vts_plot_x3y3z3f
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE vts_surface_x1y1f
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "vts_surface_x1y1f()"
+#endif
 REAL(DFP), ALLOCATABLE :: xx(:, :, :), yy(:, :, :), zz(:, :, :)
 REAL(DFP) :: arg(3)
 INTEGER(I4B) :: ii, jj, kk
 PROCEDURE(iface_SpaceFunction), POINTER :: f0
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
 
 ! gfortran loses the interface of the dummy procedure f in a MODULE
 ! PROCEDURE body and calls it without the array descriptor of arg.
@@ -466,6 +698,10 @@ CALL obj%plot(x=xx, y=yy, z=zz, filename=filename)
 DEALLOCATE (xx, yy, zz)
 f0 => NULL()
 
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE vts_surface_x1y1f
 
 !----------------------------------------------------------------------------
@@ -473,10 +709,18 @@ END PROCEDURE vts_surface_x1y1f
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE vts_surface_x2y2f
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "vts_surface_x2y2f()"
+#endif
 REAL(DFP), DIMENSION(SIZE(x, 1), SIZE(x, 2), 1) :: xx, yy, zz
 REAL(DFP) :: arg(3)
 INTEGER(I4B) :: ii, jj, kk
 PROCEDURE(iface_SpaceFunction), POINTER :: f0
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
 
 ! gfortran loses the interface of the dummy procedure f in a MODULE
 ! PROCEDURE body and calls it without the array descriptor of arg.
@@ -499,6 +743,17 @@ DO kk = 1, SIZE(xx, 3)
 END DO
 CALL obj%plot(x=xx, y=yy, z=zz, filename=filename)
 f0 => NULL()
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE vts_surface_x2y2f
+
+!----------------------------------------------------------------------------
+!                                                              Include error
+!----------------------------------------------------------------------------
+
+#include "../../include/errors.F90"
 
 END SUBMODULE StructuredGridMethods

@@ -16,8 +16,9 @@
 !
 
 SUBMODULE(VTKPlot_Class) ConstructorMethods
-USE Display_Method, ONLY: Display
 USE AbstractPlot_Class, ONLY: PLOT_ENGINE_VTK
+USE Display_Method, ONLY: Display
+USE GlobalData, ONLY: LGT
 IMPLICIT NONE
 CONTAINS
 
@@ -26,7 +27,21 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE plot_Initiate
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "plot_Initiate()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 obj%plotEngine = PLOT_ENGINE_VTK
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE plot_Initiate
 
 !----------------------------------------------------------------------------
@@ -34,7 +49,21 @@ END PROCEDURE plot_Initiate
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE plot_Deallocate
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "plot_Deallocate()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 obj%plotEngine = PLOT_ENGINE_VTK
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE plot_Deallocate
 
 !----------------------------------------------------------------------------
@@ -42,8 +71,28 @@ END PROCEDURE plot_Deallocate
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE plot_Display
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "plot_Display()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 CALL Display("# PLOT ENGINE : VTK", msg, unitno)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE plot_Display
+
+!----------------------------------------------------------------------------
+!                                                              Include error
+!----------------------------------------------------------------------------
+
+#include "../../include/errors.F90"
 
 END SUBMODULE ConstructorMethods
 

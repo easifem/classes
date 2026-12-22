@@ -16,8 +16,10 @@
 !
 
 SUBMODULE(VTKPlot_Class) ScatterMethods
-USE BaseMethod
+USE Display_Method, ONLY: ToString
+USE GlobalData, ONLY: LGT
 USE VTKFile_Class, ONLY: VTKFile_, VTK_BINARY, VTK_Polydata, VTK_ASCII
+USE ZerosUtility, ONLY: Zeros
 IMPLICIT NONE
 CONTAINS
 
@@ -165,9 +167,23 @@ END PROCEDURE plot_scatter3D_2
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE plot_scatter3D_3
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "plot_scatter3D_3()"
+#endif
 REAL(DFP) :: z(SIZE(x))
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 z = Zeros(SIZE(x), 1.0_DFP)
 CALL obj%Scatter3D(x=x, y=y, z=z, label=label, filename=filename)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE plot_scatter3D_3
 
 !----------------------------------------------------------------------------
@@ -175,24 +191,38 @@ END PROCEDURE plot_scatter3D_3
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE plot_scatter3D_4
-CHARACTER(*), PARAMETER :: myName = "plot_scatter3D_4"
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "plot_scatter3D_4()"
+LOGICAL(LGT) :: isok
+#endif
 INTEGER(I4B) :: nPoints, ii, ndata
 TYPE(VTKFile_) :: aVTKfile
 TYPE(String) :: labelstr
 
-! check
-IF ((SIZE(x) .NE. SIZE(y)) .OR. &
-  & (SIZE(y) .NE. SIZE(z)) .OR. &
-  & (SIZE(z) .NE. SIZE(x))) THEN
-  CALL e%raiseError(modName//'::'//myName//' - '// &
-    & 'Size of x, y, and z should be the same.')
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+isok = (SIZE(x) .EQ. SIZE(y)) .AND. (SIZE(y) .EQ. SIZE(z))
+CALL AssertError1(isok, myName, &
+                  'Size of x, y, and z should be the same.')
+IF (.NOT. isok) THEN
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+  RETURN
 END IF
 
-! check
-IF (SIZE(w, 1) .NE. SIZE(x)) THEN
-  CALL e%raiseError(modName//'::'//myName//' - '// &
-    & 'Size of x, y, z, and size(w,1) should be the same.')
+isok = SIZE(w, 1) .EQ. SIZE(x)
+CALL AssertError1(isok, myName, &
+                  'Size of x, y, z, and size(w,1) should be the same.')
+IF (.NOT. isok) THEN
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+  RETURN
 END IF
+#endif
 
 nPoints = SIZE(x)
 ndata = SIZE(w, 2)
@@ -228,6 +258,11 @@ CALL WritePointVerts(vtk=aVTKfile, nPoints=nPoints)
 
 CALL aVTKfile%WritePiece()
 CALL aVTKfile%DEALLOCATE()
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 END PROCEDURE plot_scatter3D_4
 
 !----------------------------------------------------------------------------
@@ -241,8 +276,16 @@ SUBROUTINE WritePointVerts(vtk, nPoints)
   TYPE(VTKFile_), INTENT(INOUT) :: vtk
   INTEGER(I4B), INTENT(IN) :: nPoints
 
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "WritePointVerts()"
+#endif
   INTEGER(I4B), ALLOCATABLE :: offsets(:)
   INTEGER(I4B) :: ii
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
 
   ALLOCATE (offsets(nPoints))
   DO ii = 1, nPoints
@@ -252,6 +295,11 @@ SUBROUTINE WritePointVerts(vtk, nPoints)
   CALL vtk%WriteVerts(connectivity=offsets - 1, offsets=offsets)
 
   DEALLOCATE (offsets)
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
 END SUBROUTINE WritePointVerts
 
 !----------------------------------------------------------------------------
