@@ -61,6 +61,8 @@ obj%topoType = ElementTopology(elemType)
 
 IF (PRESENT(feType)) obj%feType = feType
 IF (PRESENT(isBrokenSpace)) obj%isBrokenSpace = isBrokenSpace
+IF (PRESENT(dofType)) obj%dofType = dofType
+IF (PRESENT(transformType)) obj%transformType = transformType
 
 obj%xidim = XiDimension(obj%topoType)
 
