@@ -434,24 +434,28 @@ END INTERFACE
 ! date: 2026-03-24
 ! summary: Get indx from GmshPlaneSurface
 !
-! Returns the id of the surface.
+! Returns the id (tag) of the surface. The tag can be passed to a Gmsh
+! function that takes tags.
 !
-! The type keeps the id as an integer. The function returns it as a
-! real number of kind `DFP`.
+! Changes:
+!   - 2026-12-22: returns INTEGER(I4B). Before, it returned REAL(DFP),
+!     which an integer tag argument does not accept (#978).
 !
 ! Returns:
-!   ans : REAL(DFP) - id of the surface
+!   ans : INTEGER(I4B) - id of the surface
 !
 ! Examples
 !
 ! - [test 1](|classes|GmshPlaneSurface/examples/SetIndx_test_1.F90)
+! - [test 2](|classes|GmshPlaneSurface/examples/GetIndx_test_1.F90)
 !
 ! See also: [[GmshPlaneSurface_:SetIndx]]
 
 INTERFACE
   MODULE FUNCTION obj_GetIndx(obj) RESULT(ans)
     CLASS(GmshPlaneSurface_), INTENT(IN) :: obj
-    REAL(DFP) :: ans
+    !! the plane surface
+    INTEGER(I4B) :: ans
     !! id of the surface
   END FUNCTION obj_GetIndx
 END INTERFACE
