@@ -42,21 +42,30 @@ PUBLIC :: GmshLineImportFromToml
 ! It holds the tags of the two end points and the tag of the line.
 ! The method `CreateGmshModel` adds the line to a Gmsh model.
 !
-! The tag of the line starts at 1.
-! The end points have no default, so call `Initiate` before use.
+! A new line has the end points 0 (not set) and the tag 0, so Gmsh
+! picks its tag in `CreateGmshModel`. Set the end points with
+! `Initiate` or `SetPointId` before `CreateGmshModel`.
+!
+! Changes:
+!   - 2026-12-22: the end points have the default 0 and the tag has the
+!     default 0, as in the toml import. Before, the end points had no
+!     default and the tag was 1, so two new lines both claimed tag 1 in
+!     Gmsh (#967).
 !
 ! Examples
 !
 ! - [test 1](|classes|GmshLine/examples/Initiate_test_1.F90)
+! - [test 2](|classes|GmshLine/examples/CreateGmshModel_test_2.F90)
 !
 ! See also: [[GmshLine_:Initiate]], [[GmshLine_:CreateGmshModel]]
 
 TYPE :: GmshLine_
   PRIVATE
-  INTEGER(I4B) :: pointId(2)
-  !! tags of the start point and the end point of the line
-  INTEGER(I4B) :: indx = math%one_i
-  !! tag of the line; the default is 1, and 0 lets Gmsh pick the tag
+  INTEGER(I4B) :: pointId(2) = math%zero_i
+  !! tags of the start point and the end point of the line;
+  !! the default 0 means not set
+  INTEGER(I4B) :: indx = math%zero_i
+  !! tag of the line; the default 0 lets Gmsh pick the tag
 
 CONTAINS
 
@@ -415,10 +424,15 @@ END INTERFACE GmshLineImportFromToml
 !
 ! If the tag of the line is not 0, the line gets this tag.
 ! If the tag is 0, Gmsh picks a tag, and `obj` stores it.
+! A debug build reports an error if an end point tag is not positive.
+!
+! Changes:
+!   - 2026-12-22: debug check that the end points are set (#967).
 !
 ! Examples
 !
 ! - [test 1](|classes|GmshLine/examples/CreateGmshModel_test_1.F90)
+! - [test 2](|classes|GmshLine/examples/CreateGmshModel_test_2.F90)
 !
 ! See also: [[GmshLine_:Initiate]]
 

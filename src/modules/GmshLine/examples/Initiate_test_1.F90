@@ -3,7 +3,7 @@
 ! summary: Initiate a Gmsh line and read it back with the getters
 !
 ! A line joins two Gmsh points given by their tags (pointId). indx is
-! the tag of the line; a new line has indx = 1.
+! the tag of the line; a new line has pointId = [0, 0] and indx = 0.
 
 PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
@@ -17,9 +17,10 @@ TYPE(GmshLine_) :: obj
 
 CALL e%SetQuietMode(math%yes)
 
-! Test 1: default tag of a new line
+! Test 1: defaults of a new line
 BLOCK
-  CALL OK(obj%GetIndx() .EQ. 1, "default indx")
+  CALL OK(ALL(obj%GetPointId() .EQ. [0, 0]), "default pointId")
+  CALL OK(obj%GetIndx() .EQ. 0, "default indx")
 END BLOCK
 
 CALL obj%Initiate(pointId=[3, 8], indx=5)

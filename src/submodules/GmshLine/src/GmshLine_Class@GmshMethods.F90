@@ -45,6 +45,12 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+#ifdef DEBUG_VER
+isok = ALL(obj%pointId .GT. math%zero_i)
+CALL AssertError1(isok, myName, &
+                  "the end points of the line are not set (tag <= 0)")
+#endif
+
 isok = obj%indx .NE. math%zero_i
 IF (isok) THEN
   ierr = gmsh%model%geo%AddLine( &
