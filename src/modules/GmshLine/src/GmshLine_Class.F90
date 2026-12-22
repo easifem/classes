@@ -269,9 +269,17 @@ END INTERFACE
 !   The key must be present.
 ! - `id` is an integer, the tag of the line. The default is 0.
 !
+! If `point` does not hold two tags, a debug build reports an error.
+! The line then gets the first two tags, and a missing tag is 0.
+!
+! Changes:
+!   - 2026-12-22: a `point` with more than two tags no longer writes
+!     past the two point tags of the line (#965).
+!
 ! Examples
 !
 ! - [test 1](|classes|GmshLine/examples/ImportFromToml_test_1.F90)
+! - [test 2](|classes|GmshLine/examples/ImportFromToml_test_2.F90)
 !
 ! See also: [[GmshLine_:Initiate]]
 
