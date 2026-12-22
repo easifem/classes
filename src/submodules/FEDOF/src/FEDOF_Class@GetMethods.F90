@@ -976,6 +976,51 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_GetMaxTotalConnectivity
 
 !----------------------------------------------------------------------------
+!                                                    GetTotalQuadraturePoints
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetTotalQuadraturePoints
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = 'obj_GetTotalQuadraturePoints()'
+LOGICAL(LGT) :: isok
+#endif
+
+INTEGER(I4B) :: ii, iel, cellOrder(3), tsize
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+iel = obj%mesh%GetLocalElemNumber(globalElement=globalElement, &
+                                  islocal=islocal)
+ii = obj%mesh%GetElemTopologyIndx(globalElement=iel, islocal=math%yes)
+
+#ifdef DEBUG_VER
+isok = ii .NE. 0
+CALL AssertError1(isok, myName, &
+                  'Element topology index is not found')
+
+isok = ASSOCIATED(obj%fe(ii)%ptr)
+CALL AssertError1(isok, myName, &
+                  'obj%fe('//ToString(ii)//')%ptr is not associated')
+#endif
+
+! Same quadrature order as in obj_SetFE
+CALL obj%GetCellOrder(ans=cellOrder, tsize=tsize, globalElement=iel, &
+                      islocal=math%yes)
+cellOrder = cellOrder(1) * obj%scaleForQuadOrder
+
+CALL obj%fe(ii)%ptr%SetQuadratureOrder(order=cellOrder)
+ans = obj%fe(ii)%ptr%GetTotalQuadraturePoints()
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_GetTotalQuadraturePoints
+
+!----------------------------------------------------------------------------
 !                                                 GetMaxTotalQuadraturePoints
 !----------------------------------------------------------------------------
 
