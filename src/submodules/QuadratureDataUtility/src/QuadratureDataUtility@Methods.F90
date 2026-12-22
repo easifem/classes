@@ -22,7 +22,10 @@ USE Display_Method, ONLY: ToString
 USE ExceptionHandler_Class, ONLY: e
 USE GlobalData, ONLY: LGT
 #endif
+USE GlobalData, ONLY: INT8
 IMPLICIT NONE
+
+INTEGER(INT8), PARAMETER :: VTK_VERTEX = 1_INT8
 
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: modName = "QuadratureDataUtility@Methods.F90"
@@ -100,6 +103,146 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE GetQuadratureCellValue_
+
+!----------------------------------------------------------------------------
+!                                                   WriteQuadraturePointGrid
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE WriteQuadraturePointGrid
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "WriteQuadraturePointGrid()"
+#endif
+
+REAL(DFP), ALLOCATABLE :: points(:, :)
+INTEGER(I4B) :: tpoints, ii
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+tpoints = SUM(nips)
+ALLOCATE (points(3, tpoints))
+CALL PackQuadratureData(ans=points, val=coord, nips=nips)
+
+! Cell ii has the single point ii - 1
+CALL file%WriteUnstructuredGrid( &
+  points=points, connectivity=[(ii, ii=0, tpoints - 1)], &
+  offsets=[(ii, ii=0, tpoints)], types=[(VTK_VERTEX, ii=1, tpoints)])
+
+DEALLOCATE (points)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE WriteQuadraturePointGrid
+
+!----------------------------------------------------------------------------
+!                                                   WriteQuadraturePointData
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE WriteQuadraturePointData
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "WriteQuadraturePointData()"
+#endif
+
+REAL(DFP), ALLOCATABLE :: VALUE(:, :)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+ALLOCATE (VALUE(SIZE(val, 1), SUM(nips)))
+CALL PackQuadratureData(ans=VALUE, val=val, nips=nips)
+
+CALL file%WritePointData(name=name, VALUE=VALUE)
+
+DEALLOCATE (VALUE)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE WriteQuadraturePointData
+
+!----------------------------------------------------------------------------
+!                                                    WriteQuadratureCellData
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE WriteQuadratureCellData
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "WriteQuadratureCellData()"
+#endif
+
+REAL(DFP), ALLOCATABLE :: vals(:, :)
+INTEGER(I4B) :: iel, tcells
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+ALLOCATE (vals(SIZE(val, 1), SIZE(nips)))
+CALL GetQuadratureCellValue_(ans=vals, val=val, nips=nips, weight=weight)
+
+! The grid has no cell for an element without points
+tcells = 0
+DO iel = 1, SIZE(nips)
+  IF (nips(iel) .GT. 0) THEN
+    tcells = tcells + 1
+    vals(:, tcells) = vals(:, iel)
+  END IF
+END DO
+
+CALL file%WriteCellData(name=name, vals=vals(:, 1:tcells))
+
+DEALLOCATE (vals)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE WriteQuadratureCellData
+
+!----------------------------------------------------------------------------
+!                                                         PackQuadratureData
+!----------------------------------------------------------------------------
+
+! Copy the columns of the quadrature points into ans, element by element.
+! The columns ips > nips(iel) of val are not copied.
+SUBROUTINE PackQuadratureData(ans, val, nips)
+  REAL(DFP), INTENT(INOUT) :: ans(:, :)
+  !! packed data, (ncomp, SUM(nips))
+  REAL(DFP), INTENT(IN) :: val(:, :, :)
+  !! data at the quadrature points, (ncomp, maxNips, nelem)
+  INTEGER(I4B), INTENT(IN) :: nips(:)
+  !! number of points of each element
+
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "PackQuadratureData()"
+  LOGICAL(LGT) :: isok
+#endif
+  INTEGER(I4B) :: ncomp, iel, ips, tpoints
+
+  ncomp = SIZE(ans, 1)
+
+#ifdef DEBUG_VER
+  isok = SIZE(val, 1) .GE. ncomp .AND. SIZE(val, 3) .GE. SIZE(nips) .AND. &
+         ALL(nips .LE. SIZE(val, 2))
+  CALL AssertError1(isok, myName, &
+                    'the quadrature data is too small for nips')
+#endif
+
+  tpoints = 0
+  DO iel = 1, SIZE(nips)
+    DO ips = 1, nips(iel)
+      tpoints = tpoints + 1
+      ans(1:ncomp, tpoints) = val(1:ncomp, ips, iel)
+    END DO
+  END DO
+END SUBROUTINE PackQuadratureData
 
 !----------------------------------------------------------------------------
 !                                                              Include Error

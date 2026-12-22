@@ -100,7 +100,8 @@ plugin (skill `easifem-conventions`) for the coding rules.
   space-time `AbstractStfemAlgorithm2` → `UStfemAlgorithm2`,
   `VStfemAlgorithm2`, created by name in `StfemAlgorithm2Factory`.
 - `VTKMeshUtility`, `VTKPlot`, `GnuPlot`, `PLPlot`: output and plotting.
-- `QuadratureDataUtility`: cell values of data at quadrature points.
+- `QuadratureDataUtility`: cell values and VTKHDF output of data at
+  quadrature points.
 
 ## Dependency direction
 
