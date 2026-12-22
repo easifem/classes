@@ -169,8 +169,9 @@ CALL AssertError3(loopId, obj%innerloopsSize, myName, &
                   "a=loopId, b=obj%innerloopsSize,")
 #endif
 
+! an entry without a loop gets a new one
 isok = ASSOCIATED(obj%innerloops(loopId)%ptr)
-IF (.NOT. isok) ALLOCATE (obj%innerloops(loopId))
+IF (.NOT. isok) ALLOCATE (GmshCurveLoop_ :: obj%innerloops(loopId)%ptr)
 CALL obj%innerloops(loopId)%ptr%Copy(innerloop)
 
 #ifdef DEBUG_VER
