@@ -135,7 +135,7 @@ astr = UpperCase(astr)
 SELECT CASE (astr)
 CASE ("NONE")
   ! do nothing
-CASE ("ILU")
+CASE ("ILU", "ILUT", "ILUTP", "ILUD", "ILUDP", "ILU0", "ILUK")
   CALL ilu_import_from_toml(obj=obj, table=child, origin=origin, STAT=STAT)
 
 CASE ("HYBRID")
