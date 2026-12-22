@@ -17,8 +17,6 @@
 
 SUBMODULE(GmshPlaneSurface_Class) GmshMethods
 USE ExceptionHandler_Class, ONLY: e
-USE Display_Method, ONLY: Display
-USE Display_Method, ONLY: ToString
 USE ReallocateUtility, ONLY: Reallocate
 IMPLICIT NONE
 
@@ -79,11 +77,5 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_CreateGmshModel
-
-!----------------------------------------------------------------------------
-!                                                             Include Errors
-!----------------------------------------------------------------------------
-
-#include "../../include/errors.F90"
 
 END SUBMODULE GmshMethods

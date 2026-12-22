@@ -629,6 +629,8 @@ END INTERFACE
 ! If a mesh type key is absent, `Initiate` uses its default.
 !
 ! Changes:
+!   - 2026-12-22: a missing `filename` gives the default. Before, a
+!     debug build stopped with "filename not found." (#1020).
 !   - 2026-12-22: the full mesh type name counts, and an unknown name
 !     is an error in a debug build. Before, a name that started with
 !     `P` meant `Progression` and any other name meant `Bump` (#1021).
@@ -637,6 +639,8 @@ END INTERFACE
 !
 ! - [test 1](|classes|GmshStructuredMesh2/examples/ImportFromToml_test_1.F90)
 !   reads the table `mesh` of `GmshStructuredMesh2.toml`
+! - [test 3](|classes|GmshStructuredMesh2/examples/ImportFromToml_test_3.F90)
+!   reads a table without `filename`
 ! - [test 4](|classes|GmshStructuredMesh2/examples/ImportFromToml_test_4.F90)
 !   reads known and unknown mesh type names
 !

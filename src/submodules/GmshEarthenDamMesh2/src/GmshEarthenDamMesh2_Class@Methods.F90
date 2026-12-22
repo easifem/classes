@@ -35,13 +35,47 @@ MODULE PROCEDURE obj_Deallocate
 CHARACTER(*), PARAMETER :: myName = "obj_Deallocate()"
 #endif
 
+INTEGER(I4B) :: ii
+
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-obj%recombineAll = math%yes
+obj%recombineAll = math%no
 obj%filename = ""
+
+IF (ALLOCATED(obj%points)) THEN
+  DO ii = 1, SIZE(obj%points)
+    IF (ASSOCIATED(obj%points(ii)%ptr)) DEALLOCATE (obj%points(ii)%ptr)
+  END DO
+  DEALLOCATE (obj%points)
+END IF
+
+IF (ALLOCATED(obj%lines)) THEN
+  DO ii = 1, SIZE(obj%lines)
+    IF (ASSOCIATED(obj%lines(ii)%ptr)) DEALLOCATE (obj%lines(ii)%ptr)
+  END DO
+  DEALLOCATE (obj%lines)
+END IF
+
+IF (ALLOCATED(obj%surfaces)) THEN
+  DO ii = 1, SIZE(obj%surfaces)
+    IF (ASSOCIATED(obj%surfaces(ii)%ptr)) THEN
+      DEALLOCATE (obj%surfaces(ii)%ptr)
+    END IF
+  END DO
+  DEALLOCATE (obj%surfaces)
+END IF
+
+IF (ALLOCATED(obj%physicalGroups)) THEN
+  DO ii = 1, SIZE(obj%physicalGroups)
+    IF (ASSOCIATED(obj%physicalGroups(ii)%ptr)) THEN
+      DEALLOCATE (obj%physicalGroups(ii)%ptr)
+    END IF
+  END DO
+  DEALLOCATE (obj%physicalGroups)
+END IF
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -49,6 +83,14 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 END PROCEDURE obj_Deallocate
+
+!----------------------------------------------------------------------------
+!                                                                      Final
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_Final
+CALL obj%DEALLOCATE()
+END PROCEDURE obj_Final
 
 !----------------------------------------------------------------------------
 !                                                                  Display
@@ -67,6 +109,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+CALL Display(msg, unitno=unitno)
 CALL Display(obj%recombineAll, "recombineAll: ", unitno=unitno)
 CALL obj%filename%Display("filename: ", unitno=unitno)
 
@@ -231,6 +274,16 @@ CALL e%RaiseDebug(modName//'::'//myName//' - '// &
 #endif
 
 ierr = gmsh%option%SetNumber(name="Mesh.SaveAll", VALUE=math%one_i)
+
+! Set the option in both cases, so that an earlier call with
+! recombineAll = .TRUE. does not leave it on
+IF (obj%recombineAll) THEN
+  ierr = gmsh%option%SetNumber(name="Mesh.RecombineAll", &
+                               VALUE=math%one_i)
+ELSE
+  ierr = gmsh%option%SetNumber(name="Mesh.RecombineAll", &
+                               VALUE=math%zero_i)
+END IF
 
 #ifdef DEBUG_VER
 CALL e%RaiseDebug(modName//'::'//myName//' - '// &

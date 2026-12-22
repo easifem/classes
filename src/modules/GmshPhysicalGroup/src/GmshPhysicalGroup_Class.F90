@@ -16,14 +16,13 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 MODULE GmshPhysicalGroup_Class
-USE GlobalData, ONLY: I4B
-USE GlobalData, ONLY: DFP
-USE GlobalData, ONLY: LGT
 USE BaseType, ONLY: math => TypeMathOpt
+USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
+USE Gmsh_Class, ONLY: Gmsh_
+USE String_Class, ONLY: String
 USE tomlf, ONLY: toml_table
 USE TxtFile_Class, ONLY: TxtFile_
-USE String_Class, ONLY: String
-USE Gmsh_Class, ONLY: Gmsh_
 IMPLICIT NONE
 
 PRIVATE
@@ -71,7 +70,7 @@ CONTAINS
 END TYPE GmshPhysicalGroup_
 
 !----------------------------------------------------------------------------
-!                                                      GmshPhysicalGroupPointer_
+!                                                   GmshPhysicalGroupPointer_
 !----------------------------------------------------------------------------
 
 TYPE :: GmshPhysicalGroupPointer_
@@ -402,10 +401,17 @@ END INTERFACE
 ! The group is the table named `tomlName` in the file.
 ! Pass the file as `afile` or by its name in `filename`.
 ! The table has the same keys as in [[obj_ImportFromToml1]].
+! If `printToml` is true, the routine prints the table to the screen
+! before it reads the group.
+!
+! Changes:
+!   - 2026-12-22: `printToml` prints the table. Before, the routine
+!     ignored it (#1015).
 !
 ! Examples
 !
 ! - [test 1](|classes|GmshPhysicalGroup/examples/ImportFromToml_test_1.F90)
+! - [test 4](|classes|GmshPhysicalGroup/examples/ImportFromToml_test_4.F90)
 !
 ! See also: [[obj_ImportFromToml1]]
 
@@ -422,7 +428,8 @@ INTERFACE
     !! name of the toml file; the routine opens it,
     !! reads the toml config and closes it
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! not used
+    !! If true, print the table to the screen.
+    !! Default: false
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 
@@ -488,10 +495,18 @@ END INTERFACE GmshPhysicalGroupImportFromToml
 ! Each item of the array holds one group in the format described in
 ! [[GmshPhysicalGroup_:ImportFromToml]].
 ! See [[obj_ImportFromToml3]] for the rules on `obj`.
+! If `printToml` is true and the array is in the file, the routine
+! prints each table of the array to the screen before it reads the
+! groups.
+!
+! Changes:
+!   - 2026-12-22: `printToml` prints the array. Before, the routine
+!     ignored it (#964, #1015).
 !
 ! Examples
 !
 ! - [test 1](|classes|GmshPhysicalGroup/examples/GmshPhysicalGroupImportFromToml_test_1.F90)
+! - [test 2](|classes|GmshPhysicalGroup/examples/GmshPhysicalGroupImportFromToml_test_2.F90)
 !
 ! See also: [[obj_ImportFromToml3]]
 
@@ -508,7 +523,8 @@ INTERFACE GmshPhysicalGroupImportFromToml
     !! name of the toml file; the routine opens it,
     !! reads the toml config and closes it
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! not used
+    !! If true, print each table of the array to the screen.
+    !! Default: false
   END SUBROUTINE obj_ImportFromToml4
 END INTERFACE GmshPhysicalGroupImportFromToml
 

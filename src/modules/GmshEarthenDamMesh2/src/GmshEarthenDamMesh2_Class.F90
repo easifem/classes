@@ -20,10 +20,6 @@ USE GlobalData, ONLY: I4B, DFP, LGT
 USE BaseType, ONLY: math => TypeMathOpt
 USE String_Class, ONLY: String
 USE ExceptionHandler_Class, ONLY: e
-USE FPL, ONLY: ParameterList_
-USE BaseType, ONLY: RealMatrix_
-USE BaseType, ONLY: IntVector_
-USE BaseType, ONLY: RealVector_
 USE Tomlf, ONLY: toml_table
 USE TxtFile_Class, ONLY: TxtFile_
 USE Gmsh_Class, ONLY: Gmsh_
@@ -100,6 +96,8 @@ CONTAINS
   !@Methods
   PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => obj_Deallocate
   !! Resets the object
+  FINAL :: obj_Final
+  !! Frees the geometry when the object goes out of scope
   PROCEDURE, PUBLIC, PASS(obj) :: Generate => obj_Generate
   !! Generate the model and the mesh
   PROCEDURE, PUBLIC, PASS(obj) :: Display => obj_Display
@@ -139,14 +137,15 @@ END TYPE GmshEarthenDamMesh2Pointer_
 ! date:  2023-11-04
 ! summary:  Resets the mesh object
 !
-! This routine sets `recombineAll` to `.TRUE.` and clears `filename`.
-! It does not free the arrays of points, lines, surfaces and physical
-! groups.
+! This routine brings the object back to the state of a new object.
+! It sets `recombineAll` to `.FALSE.` and clears `filename`.
+! It frees every point, line, plane surface and physical group, then
+! deallocates their arrays. The object can then be imported again.
 !
-! @note
-! After this call `recombineAll` is `.TRUE.`, which differs from the
-! default `.FALSE.` of a new object.
-! @endnote
+! Changes:
+!   - 2026-12-22: frees the geometry and sets `recombineAll` to
+!     `.FALSE.`. Before, it kept the arrays and their targets and set
+!     `recombineAll` to `.TRUE.`, so a second import failed (#1017).
 !
 ! Examples
 !
@@ -156,8 +155,25 @@ INTERFACE
   MODULE SUBROUTINE obj_Deallocate(obj)
     CLASS(GmshEarthenDamMesh2_), INTENT(INOUT) :: obj
     !! the mesh object
-    INTEGER(I4B) :: ii
   END SUBROUTINE obj_Deallocate
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                               Final@Methods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-12-22
+! summary: Finalizer of `GmshEarthenDamMesh2_`
+!
+! Calls [[obj_Deallocate]], so the geometry is freed when the object
+! goes out of scope (#1017).
+
+INTERFACE
+  MODULE SUBROUTINE obj_Final(obj)
+    TYPE(GmshEarthenDamMesh2_), INTENT(INOUT) :: obj
+    !! the mesh object
+  END SUBROUTINE obj_Final
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -175,10 +191,17 @@ END INTERFACE
 ! 3. It adds the physical groups.
 ! 4. It sets the Gmsh option `Mesh.SaveAll` to 1, so that Gmsh saves
 !    all elements, including those outside physical groups.
-! 5. It generates the mesh in two dimensions.
-! 6. It writes the mesh to the file named by `filename`.
+! 5. It sets the Gmsh option `Mesh.RecombineAll` to 1 if `recombineAll`
+!    is true, else to 0. With 1, Gmsh recombines the triangles of the
+!    surfaces into quadrangles.
+! 6. It generates the mesh in two dimensions.
+! 7. It writes the mesh to the file named by `filename`.
 !
 ! The routine skips unassociated pointers in the geometry arrays.
+!
+! Changes:
+!   - 2026-12-22: `recombineAll` sets `Mesh.RecombineAll`. Before, the
+!     routine ignored it and the mesh had only triangles (#1019).
 !
 ! @note
 ! Initialize `gmsh` before you call this routine.
@@ -187,6 +210,7 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|GmshEarthenDamMesh2/examples/Generate_test_1.F90)
+! - [test 2](|classes|GmshEarthenDamMesh2/examples/Generate_test_2.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Generate(obj, gmsh)
@@ -205,14 +229,14 @@ END INTERFACE
 ! date:  2023-11-04
 ! summary:  Displays the content of the object
 !
-! The routine shows `recombineAll`, `filename`, and each point, line,
-! surface and physical group. For each array it first shows whether the
-! array has memory allocated. For each entry it shows whether the pointer
-! has a target.
+! The routine shows `msg`, then `recombineAll`, `filename`, and each
+! point, line, surface and physical group. For each array it first
+! shows whether the array has memory allocated. For each entry it shows
+! whether the pointer has a target.
 !
-! @note
-! The routine ignores `msg`.
-! @endnote
+! Changes:
+!   - 2026-12-22: shows `msg` first, as the other Gmsh classes do.
+!     Before, the routine ignored it (#1018).
 !
 ! Examples
 !
@@ -223,7 +247,7 @@ INTERFACE
     CLASS(GmshEarthenDamMesh2_), INTENT(inout) :: obj
     !! the mesh object
     CHARACTER(*), INTENT(IN) :: msg
-    !! message to show before the content; not used at present
+    !! message to show before the content
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitNo
     !! unit number of the output file; the default is the screen
   END SUBROUTINE obj_Display
@@ -272,10 +296,17 @@ END INTERFACE
 ! This routine reads the toml file, finds the table `tomlName` and
 ! imports the object from it. The data comes from `afile` or from
 ! the file named `filename`.
+! If `printToml` is true, the routine prints the table to the screen
+! before it imports the object.
+!
+! Changes:
+!   - 2026-12-22: `printToml` prints the table. Before, the routine
+!     ignored it (#1019).
 !
 ! Examples
 !
 ! - [test 1](|classes|GmshEarthenDamMesh2/examples/ImportFromToml_test_1.F90)
+! - [test 3](|classes|GmshEarthenDamMesh2/examples/ImportFromToml_test_3.F90)
 !
 ! See also: [[GmshEarthenDamMesh2_:ImportFromToml1]]
 
@@ -291,7 +322,8 @@ INTERFACE
     !! name of the toml file. The routine opens it, reads it and
     !! closes it.
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! not used at present
+    !! If true, print the table to the screen.
+    !! Default: false
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 
