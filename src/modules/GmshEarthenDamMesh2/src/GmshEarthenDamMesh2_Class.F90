@@ -205,14 +205,14 @@ END INTERFACE
 ! date:  2023-11-04
 ! summary:  Displays the content of the object
 !
-! The routine shows `recombineAll`, `filename`, and each point, line,
-! surface and physical group. For each array it first shows whether the
-! array has memory allocated. For each entry it shows whether the pointer
-! has a target.
+! The routine shows `msg`, then `recombineAll`, `filename`, and each
+! point, line, surface and physical group. For each array it first
+! shows whether the array has memory allocated. For each entry it shows
+! whether the pointer has a target.
 !
-! @note
-! The routine ignores `msg`.
-! @endnote
+! Changes:
+!   - 2026-12-22: shows `msg` first, as the other Gmsh classes do.
+!     Before, the routine ignored it (#1018).
 !
 ! Examples
 !
@@ -223,7 +223,7 @@ INTERFACE
     CLASS(GmshEarthenDamMesh2_), INTENT(inout) :: obj
     !! the mesh object
     CHARACTER(*), INTENT(IN) :: msg
-    !! message to show before the content; not used at present
+    !! message to show before the content
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitNo
     !! unit number of the output file; the default is the screen
   END SUBROUTINE obj_Display
