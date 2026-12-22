@@ -47,7 +47,9 @@ PUBLIC :: ConstNeumannBCImportFromToml
 ! It holds a Neumann condition whose value is constant.
 ! Its toml input needs less data than the one of `NeumannBC_`.
 ! The type adds no components.
-! It overrides `ImportFromToml1` and has a finalizer.
+! It overrides `ImportFromToml1`.
+! The finalizer of `DirichletBC_` deallocates the object when it goes out
+! of scope.
 !
 ! There are two types of lists for several conditions.
 !
@@ -57,11 +59,13 @@ PUBLIC :: ConstNeumannBCImportFromToml
 ! - `ConstNeumannBCPointer_` holds only constant conditions. Use it for a
 !   list that you build yourself, with `ConstNeumannBCDeallocate`,
 !   `ConstNeumannBCDisplay` and `GetConstNeumannBCPointer`.
+!
+! Changes:
+!   - 2026-12-22: The finalizer `obj_Final` is removed. The one of
+!     `DirichletBC_` does the same work.
 
 TYPE, EXTENDS(NeumannBC_) :: ConstNeumannBC_
 CONTAINS
-  FINAL  :: obj_Final
-  !! Finalizer, calls `Deallocate`
   PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml1 => &
     obj_ImportConstBCFromToml
   !! Initiate ConstNeumannBC from toml table (overriding)
@@ -156,25 +160,6 @@ END INTERFACE
 INTERFACE ConstNeumannBCDeallocate
   MODULE PROCEDURE obj_Deallocate_Ptr_Vector
 END INTERFACE ConstNeumannBCDeallocate
-
-!----------------------------------------------------------------------------
-!                                                    Final@ConstructorMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2026-12-13
-! summary: Finalizer of `ConstNeumannBC_`
-!
-! The compiler calls this routine when an object of type
-! `ConstNeumannBC_` is destroyed.
-! It calls `Deallocate` on `obj`.
-
-INTERFACE
-  MODULE SUBROUTINE obj_Final(obj)
-    TYPE(ConstNeumannBC_), INTENT(INOUT) :: obj
-    !! Condition to finalize
-  END SUBROUTINE obj_Final
-END INTERFACE
 
 !----------------------------------------------------------------------------
 !                                                GetConstNeumannBC@GetMethods

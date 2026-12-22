@@ -45,19 +45,20 @@ PUBLIC :: NeumannBCImportFromToml
 ! `NeumannBC_` extends `DirichletBC_`. It adds no components and no
 ! bindings of its own, so it uses the data and methods of `DirichletBC_`.
 !
-! The type has a finalizer, `obj_Final`. It deallocates the object when
-! the object goes out of scope.
+! The finalizer of `DirichletBC_` deallocates the object when it goes out
+! of scope.
 !
 ! Use the generic procedures `NeumannBCDeallocate`, `NeumannBCDisplay`,
 ! `GetNeumannBCPointer` and `NeumannBCImportFromToml` to work with
 ! vectors of `NeumannBC_` and `NeumannBCPointer_`.
 !
+! Changes:
+!   - 2026-12-22: The finalizer `obj_Final` is removed. The one of
+!     `DirichletBC_` does the same work.
+!
 ! See also: [[DirichletBC_]], [[NeumannBCPointer_]]
 
 TYPE, EXTENDS(DirichletBC_) :: NeumannBC_
-CONTAINS
-  FINAL :: obj_Final
-  !! Finalizer, calls `DEALLOCATE`
 END TYPE NeumannBC_
 
 !----------------------------------------------------------------------------
@@ -147,26 +148,6 @@ END INTERFACE
 INTERFACE NeumannBCDeallocate
   MODULE PROCEDURE obj_Deallocate_Ptr_Vector
 END INTERFACE NeumannBCDeallocate
-
-!----------------------------------------------------------------------------
-!                                                    Final@ConstructorMethods
-!----------------------------------------------------------------------------
-
-!> author: Vikas Sharma, Ph. D.
-! date: 2026-12-13
-! summary: Finalizer of `NeumannBC_`
-!
-! The compiler calls this routine when a `NeumannBC_` object is
-! destroyed. It deallocates the data held by `obj`.
-!
-! See also: [[NeumannBC_]]
-
-INTERFACE
-  MODULE SUBROUTINE obj_Final(obj)
-    TYPE(NeumannBC_), INTENT(INOUT) :: obj
-    !! object to finalize
-  END SUBROUTINE obj_Final
-END INTERFACE
 
 !----------------------------------------------------------------------------
 !                                                 GetNeumannBC@GetMethods
