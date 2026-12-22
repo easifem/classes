@@ -113,6 +113,7 @@ USE AbstractInfinitesimalStrainModel_Class, ONLY: MaterialPointContext_
 USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: I4B
 USE GlobalData, ONLY: LGT
+USE HDF5File_Class, ONLY: HDF5File_
 USE tomlf, ONLY: toml_table
 
 IMPLICIT NONE
@@ -196,6 +197,12 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: ImportPlasticOptionFromToml => &
     obj_ImportPlasticOptionFromToml
   !! Import the yield function, the elastic law and the initial state
+  PROCEDURE, PUBLIC, PASS(obj) :: ExportPlasticOption => &
+    obj_ExportPlasticOption
+  !! Write the yield function, the elastic law and the initial state
+  PROCEDURE, PUBLIC, PASS(obj) :: ImportPlasticOption => &
+    obj_ImportPlasticOption
+  !! Read the yield function, the elastic law and the initial state
 
   ! @GetMethods
   PROCEDURE, PUBLIC, PASS(obj) :: ValidateModel => obj_ValidateModel
@@ -353,6 +360,64 @@ INTERFACE
     TYPE(toml_table), INTENT(INOUT) :: table
     !! table of the model
   END SUBROUTINE obj_ImportPlasticOptionFromToml
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                              ExportPlasticOption@SetMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-22
+! summary: Write the plastic options to an HDF5 file
+!
+! Writes the codes `yieldType` and `elasticityType` to
+! `group/IntR0`, and `pc0Given` to `group/BoolR0/pc0Given`.
+! [[AbstractAdditiveElastoPlasticModel_:Export]] calls this method.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractAdditiveElastoPlasticModel/examples/Export_test_1.F90)
+!
+! See also: [[AdditiveCamClayModel_:ImportPlasticOption]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_ExportPlasticOption(obj, hdf5, group)
+    CLASS(AdditiveCamClayModel_), INTENT(IN) :: obj
+    !! model
+    TYPE(HDF5File_), INTENT(INOUT) :: hdf5
+    !! open HDF5 file with write access
+    CHARACTER(*), INTENT(IN) :: group
+    !! path of the group of the model in the file
+  END SUBROUTINE obj_ExportPlasticOption
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                              ImportPlasticOption@SetMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-22
+! summary: Read the plastic options from an HDF5 file
+!
+! Reads `group/IntR0/yieldType`, `group/IntR0/elasticityType` and
+! `group/BoolR0/pc0Given`. They must exist.
+! [[AbstractAdditiveElastoPlasticModel_:Import]] calls this method.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractAdditiveElastoPlasticModel/examples/Export_test_1.F90)
+!
+! See also: [[AdditiveCamClayModel_:ExportPlasticOption]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_ImportPlasticOption(obj, hdf5, group)
+    CLASS(AdditiveCamClayModel_), INTENT(INOUT) :: obj
+    !! model
+    TYPE(HDF5File_), INTENT(INOUT) :: hdf5
+    !! open HDF5 file with read access
+    CHARACTER(*), INTENT(IN) :: group
+    !! path of the group of the model in the file
+  END SUBROUTINE obj_ImportPlasticOption
 END INTERFACE
 
 !----------------------------------------------------------------------------

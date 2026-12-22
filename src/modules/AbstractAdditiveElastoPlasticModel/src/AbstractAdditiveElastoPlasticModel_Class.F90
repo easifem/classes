@@ -55,6 +55,7 @@ USE AbstractInfinitesimalStrainModel_Class, ONLY: &
 USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: I4B
 USE GlobalData, ONLY: LGT
+USE HDF5File_Class, ONLY: HDF5File_
 USE tomlf, ONLY: toml_table
 
 IMPLICIT NONE
@@ -171,6 +172,18 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: ImportPlasticOptionFromToml => &
     obj_ImportPlasticOptionFromToml
   !! Import the plastic options
+
+  ! @HDFMethods
+  PROCEDURE, PUBLIC, PASS(obj) :: Export => obj_Export
+  !! Write the model to an HDF5 file
+  PROCEDURE, PUBLIC, PASS(obj) :: IMPORT => obj_Import
+  !! Read the model from an HDF5 file
+  PROCEDURE, PUBLIC, PASS(obj) :: ExportPlasticOption => &
+    obj_ExportPlasticOption
+  !! Write the plastic options to an HDF5 file
+  PROCEDURE, PUBLIC, PASS(obj) :: ImportPlasticOption => &
+    obj_ImportPlasticOption
+  !! Read the plastic options from an HDF5 file
 
   ! Deferred methods
   PROCEDURE(obj_GetTotalPlasticProps), DEFERRED, PUBLIC, PASS(obj) :: &
@@ -1103,6 +1116,146 @@ INTERFACE
     TYPE(toml_table), INTENT(INOUT) :: table
     !! toml table of the model
   END SUBROUTINE obj_ImportPlasticOptionFromToml
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                           Export@HDFMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-22
+! summary: Write the model to an HDF5 file
+!
+! Writes these datasets under `group`:
+!
+! - `StringR0/name`: the name of the model, if it has one,
+! - `StringR0/<input>Name`: the name of the property of the material for
+!   each input that has one, for example `StringR0/yieldStressName`,
+! - `BoolR0/isInitiated`, `BoolR0/isPlaneStress`, `BoolR0/isPlaneStrain`,
+! - `RealR1/defaultProps`: the default parameters, if they are set,
+! - `elastic`: the elastic model, written by its own `Export`, if the
+!   model has one.
+!
+! Then it calls [[obj_ExportPlasticOption]] for the plastic options.
+!
+! The elastic model must be a [[LinearElasticModel_]], because
+! [[obj_Import]] reads it as one. Debug builds check this.
+!
+! The four models `AdditiveVonMisesModel_`, `AdditiveDruckerPragerModel_`,
+! `AdditiveMohrCoulombModel_` and `AdditiveCamClayModel_` inherit this
+! method.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractAdditiveElastoPlasticModel/examples/Export_test_1.F90)
+!
+! See also: [[AbstractAdditiveElastoPlasticModel_:Import]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_Export(obj, hdf5, group)
+    CLASS(AbstractAdditiveElastoPlasticModel_), INTENT(IN) :: obj
+    !! model
+    TYPE(HDF5File_), INTENT(INOUT) :: hdf5
+    !! open HDF5 file with write access
+    CHARACTER(*), INTENT(IN) :: group
+    !! path of the group in the file
+  END SUBROUTINE obj_Export
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                           Import@HDFMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-22
+! summary: Read the model from an HDF5 file
+!
+! Reads the datasets that [[obj_Export]] wrote under `group`. It
+! deallocates `obj` first, so the old data are replaced.
+!
+! The order matters, because the options set the number of parameters
+! and inputs:
+!
+! 1. the name,
+! 2. the elastic model, as a [[LinearElasticModel_]], if `group/elastic`
+!    exists; [[obj_SetElasticModel]] sets it,
+! 3. the plastic options, with [[obj_ImportPlasticOption]],
+! 4. the names of the properties of the inputs,
+! 5. the default parameters and the flags.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractAdditiveElastoPlasticModel/examples/Export_test_1.F90)
+!
+! See also: [[AbstractAdditiveElastoPlasticModel_:Export]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_Import(obj, hdf5, group)
+    CLASS(AbstractAdditiveElastoPlasticModel_), INTENT(INOUT) :: obj
+    !! model
+    TYPE(HDF5File_), INTENT(INOUT) :: hdf5
+    !! open HDF5 file with read access
+    CHARACTER(*), INTENT(IN) :: group
+    !! path of the group in the file
+  END SUBROUTINE obj_Import
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                              ExportPlasticOption@HDFMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-22
+! summary: Write the plastic options to an HDF5 file
+!
+! [[obj_Export]] calls this method. By default, the model has no options
+! and the method writes nothing. A model with options overrides it, and
+! [[obj_ImportPlasticOption]] too.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractAdditiveElastoPlasticModel/examples/Export_test_1.F90)
+!
+! See also: [[obj_ImportPlasticOption]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_ExportPlasticOption(obj, hdf5, group)
+    CLASS(AbstractAdditiveElastoPlasticModel_), INTENT(IN) :: obj
+    !! model
+    TYPE(HDF5File_), INTENT(INOUT) :: hdf5
+    !! open HDF5 file with write access
+    CHARACTER(*), INTENT(IN) :: group
+    !! path of the group of the model in the file
+  END SUBROUTINE obj_ExportPlasticOption
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                              ImportPlasticOption@HDFMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-22
+! summary: Read the plastic options from an HDF5 file
+!
+! [[obj_Import]] calls this method after the elastic model and before
+! the inputs. By default, the model has no options and the method reads
+! nothing.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractAdditiveElastoPlasticModel/examples/Export_test_1.F90)
+!
+! See also: [[obj_ExportPlasticOption]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_ImportPlasticOption(obj, hdf5, group)
+    CLASS(AbstractAdditiveElastoPlasticModel_), INTENT(INOUT) :: obj
+    !! model
+    TYPE(HDF5File_), INTENT(INOUT) :: hdf5
+    !! open HDF5 file with read access
+    CHARACTER(*), INTENT(IN) :: group
+    !! path of the group of the model in the file
+  END SUBROUTINE obj_ImportPlasticOption
 END INTERFACE
 
 !----------------------------------------------------------------------------
