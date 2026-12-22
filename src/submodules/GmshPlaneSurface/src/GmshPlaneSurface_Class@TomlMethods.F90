@@ -16,19 +16,15 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(GmshPlaneSurface_Class) TomlMethods
-USE ExceptionHandler_Class, ONLY: e
 USE Display_Method, ONLY: Display
 USE Display_Method, ONLY: ToString
+USE ExceptionHandler_Class, ONLY: e
+USE GmshCurveLoop_Class, ONLY: GmshCurveLoopImportFromToml
 USE tomlf, ONLY: toml_array
 USE tomlf, ONLY: toml_get => get_value
 USE tomlf, ONLY: toml_len => len
 USE tomlf, ONLY: toml_serialize
 USE TomlUtility, ONLY: GetValue
-USE TomlUtility, ONLY: GetValue_
-USE BaseType, ONLY: math => TypeMathOpt
-USE ReallocateUtility, ONLY: Reallocate
-USE StringUtility, ONLY: Uppercase
-USE GmshCurveLoop_Class, ONLY: GmshCurveLoopImportFromToml
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -86,10 +82,10 @@ SUBROUTINE ImportOuterloopFromToml(table, ans)
 
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "ImportOuterloopFromToml()"
+  LOGICAL(LGT) :: isok
 #endif
   TYPE(toml_table), POINTER :: node
   INTEGER(I4B) :: origin, stat
-  LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -222,6 +218,11 @@ isok = ASSOCIATED(node)
 CALL AssertError1(isok, myName, &
                   "cannot find "//tomlName//" table in config.")
 #endif
+
+isok = PRESENT(printToml)
+IF (isok) isok = printToml
+IF (isok) CALL Display(toml_serialize(node), &
+                       "toml config = "//tomlName//NEW_LINE('a'))
 
 CALL obj%ImportFromToml(table=node)
 

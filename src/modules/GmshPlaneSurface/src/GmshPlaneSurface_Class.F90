@@ -16,15 +16,14 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 MODULE GmshPlaneSurface_Class
+USE BaseType, ONLY: math => TypeMathOpt
 USE GlobalData, ONLY: I4B
-USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: LGT
-USE tomlf, ONLY: toml_table
-USE TxtFile_Class, ONLY: TxtFile_
+USE Gmsh_Class, ONLY: Gmsh_
 USE GmshCurveLoop_Class, ONLY: GmshCurveLoop_
 USE GmshCurveLoop_Class, ONLY: GmshCurveLoopPointer_
-USE Gmsh_Class, ONLY: Gmsh_
-USE BaseType, ONLY: math => TypeMathOpt
+USE tomlf, ONLY: toml_table
+USE TxtFile_Class, ONLY: TxtFile_
 IMPLICIT NONE
 
 PRIVATE
@@ -65,8 +64,6 @@ TYPE :: GmshPlaneSurface_
   PRIVATE
   INTEGER(I4B) :: indx = math%zero_i
   !! id of the surface; the default 0 lets Gmsh pick the tag
-  LOGICAL(LGT) :: isInnerLoop = math%no
-  !! true if the surface has inner loops
   INTEGER(I4B) :: innerloopsSize = math%zero_i
   !! number of inner loops in use
   INTEGER(I4B) :: innerloopsCapacity = math%zero_i
@@ -465,7 +462,7 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                       GetInnerloop@Methods
+!                                                 GetInnerloopPointer@Methods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -546,13 +543,19 @@ END INTERFACE
 ! number and capacity of the inner loops. It then lists each inner loop.
 ! The routine skips null pointers.
 !
+! Changes:
+!   - 2026-12-22: the number and capacity of the inner loops go to
+!     `unitno`. Before, they went to the screen. `obj` is INTENT(IN)
+!     (#981).
+!
 ! Examples
 !
 ! - [test 1](|classes|GmshPlaneSurface/examples/Display_test_1.F90)
+! - [test 2](|classes|GmshPlaneSurface/examples/Display_test_2.F90)
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitno)
-    CLASS(GmshPlaneSurface_), INTENT(INOUT) :: obj
+    CLASS(GmshPlaneSurface_), INTENT(IN) :: obj
     CHARACTER(*), INTENT(IN) :: msg
     !! message printed first
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
@@ -610,10 +613,17 @@ END INTERFACE
 ! The toml source is either the open file `afile` or the file named
 ! `filename`. Give one of them. The routine then reads the table in the
 ! same way as the version that takes a toml table.
+! If `printToml` is true, the routine prints the table to the screen
+! before it reads the surface.
+!
+! Changes:
+!   - 2026-12-22: `printToml` prints the table. Before, the routine
+!     ignored it (#981).
 !
 ! Examples
 !
 ! - [test 1](|classes|GmshPlaneSurface/examples/ImportFromToml_test_1.F90)
+! - [test 3](|classes|GmshPlaneSurface/examples/ImportFromToml_test_3.F90)
 !
 ! See also: [[GmshPlaneSurface_:ImportFromToml1]]
 
@@ -629,7 +639,8 @@ INTERFACE
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
     !! name of the toml file; the routine opens, reads and closes it
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! not used; the routine ignores it
+    !! If true, print the table to the screen.
+    !! Default: false
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 
@@ -688,10 +699,18 @@ END INTERFACE GmshPlaneSurfaceImportFromToml
 ! The toml source is either the open file `afile` or the file named
 ! `filename`. Give one of them. The routine then calls the version of
 ! `GmshPlaneSurfaceImportFromToml` that takes a toml table.
+! If `printToml` is true and the array is in the file, the routine
+! prints each table of the array to the screen before it reads the
+! surfaces.
+!
+! Changes:
+!   - 2026-12-22: `printToml` prints the array. Before, the routine
+!     ignored it (#964, #981).
 !
 ! Examples
 !
 ! - [test 1](|classes|GmshPlaneSurface/examples/GmshPlaneSurfaceImportFromToml_test_1.F90)
+! - [test 2](|classes|GmshPlaneSurface/examples/GmshPlaneSurfaceImportFromToml_test_2.F90)
 !
 ! See also: [[GmshPlaneSurface_:ImportFromToml]]
 
@@ -707,7 +726,8 @@ INTERFACE GmshPlaneSurfaceImportFromToml
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
     !! name of the toml file; the routine opens, reads and closes it
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: printToml
-    !! not used; the routine ignores it
+    !! If true, print each table of the array to the screen.
+    !! Default: false
   END SUBROUTINE obj_ImportFromToml4
 END INTERFACE GmshPlaneSurfaceImportFromToml
 
