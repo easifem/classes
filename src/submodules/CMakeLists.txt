@@ -492,6 +492,9 @@ include(${CMAKE_CURRENT_LIST_DIR}/FieldFactory/CMakeLists.txt)
 # FieldUtility
 include(${CMAKE_CURRENT_LIST_DIR}/FieldUtility/CMakeLists.txt)
 
+# QuadratureDataUtility
+include(${CMAKE_CURRENT_LIST_DIR}/QuadratureDataUtility/CMakeLists.txt)
+
 # LinSolverOpt
 include(${CMAKE_CURRENT_LIST_DIR}/LinSolverOpt/CMakeLists.txt)
 
