@@ -12,8 +12,9 @@
 ! - every DOF of the list belongs to the cell.
 !
 ! The meshes are a box of Hexahedron8 cells and a cube of Tetrahedron4
-! cells. The hierarchical basis has the orders 1 to 4, and the Lagrange
-! basis the orders 1 and 2.
+! cells. Both the hierarchical and the Lagrange basis have the orders 1
+! to 4. From order 3 the edges and faces of the Lagrange basis have more
+! than one interior function, so their order matters.
 
 PROGRAM main
 USE AbstractFE_Class, ONLY: AbstractFE_
@@ -45,7 +46,7 @@ DO order = 1, 4
   CALL CheckMesh("h1_tet4_cube", 4_I4B, "Hierarchical", order)
 END DO
 
-DO order = 1, 2
+DO order = 1, 4
   CALL CheckMesh("h1_hex8_box", 6_I4B, "Lagrange", order)
   CALL CheckMesh("h1_tet4_cube", 4_I4B, "Lagrange", order)
 END DO
