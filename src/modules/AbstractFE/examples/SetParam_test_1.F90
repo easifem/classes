@@ -42,9 +42,11 @@ BLOCK
           "SetParam: ipType")
 END BLOCK
 
-! Test 3: SetParam changes the quadrature order in direction 1
+! Test 3: SetParam changes the quadrature order in direction 1. An order
+! by direction needs a quadrature that is not homogeneous.
 BLOCK
-  CALL obj%SetParam(quadratureOrder1=6_I4B)
+  CALL obj%SetParam(quadratureIsHomogeneous=.FALSE., &
+                    quadratureOrder1=6_I4B)
   CALL obj%GetParam(quadratureOrder=quadOrder)
   CALL OK(quadOrder(1) .EQ. 6_I4B, "SetParam: quadratureOrder1")
 END BLOCK
