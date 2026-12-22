@@ -109,6 +109,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+CALL Display(msg, unitno=unitno)
 CALL Display(obj%recombineAll, "recombineAll: ", unitno=unitno)
 CALL obj%filename%Display("filename: ", unitno=unitno)
 
