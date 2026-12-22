@@ -62,7 +62,7 @@ CALL vtk%InitiateVTKFile( &
   DataStructureType=VTK_POLYDATA)
 
 CALL vtk%WritePiece( &
-  nPoints=nPoints, nVerts=0_I4B, nLines=0_I4B, nStrips=0_I4B, &
+  nPoints=nPoints, nVerts=nPoints, nLines=0_I4B, nStrips=0_I4B, &
   nPolys=0_I4B)
 
 CALL vtk%WritePoints(x=x, y=y, z=z)
@@ -76,6 +76,8 @@ CALL vtk%WriteDataArray( &
 
 CALL vtk%WriteDataArray( &
   location=String("node"), action=String("close"))
+
+CALL WritePointVerts(vtk=vtk, nPoints=nPoints)
 
 CALL vtk%WritePiece()
 
@@ -134,7 +136,8 @@ CALL aVTKfile%InitiateVTKFile( &
   dataStructureType=VTK_POLYDATA)
 
 CALL aVTKfile%WritePiece( &
-  nPoints=nPoints, nVerts=0_I4B, nLines=0_I4B, nStrips=0_I4B, nPolys=0_I4B)
+  nPoints=nPoints, nVerts=nPoints, nLines=0_I4B, nStrips=0_I4B, &
+  nPolys=0_I4B)
 
 CALL aVTKfile%WritePoints(x=x, y=y, z=z(:, 1))
 
@@ -147,6 +150,8 @@ DO ii = 1, ndata
 END DO
 
 CALL aVTKfile%WriteDataArray(location=node_str, action=close_str)
+
+CALL WritePointVerts(vtk=aVTKfile, nPoints=nPoints)
 
 CALL aVTKfile%WritePiece()
 CALL aVTKfile%DEALLOCATE()
@@ -202,7 +207,7 @@ CALL aVTKfile%InitiateVTKFile( &
   & DataStructureType=VTK_PolyData)
 
 CALL aVTKfile%WritePiece(nPoints=nPoints, &
-  & nVerts=0_I4B, &
+  & nVerts=nPoints, &
   & nLines=0_I4B, &
   & nStrips=0_I4B, &
   & nPolys=0_I4B)
@@ -222,9 +227,35 @@ CALL aVTKfile%WriteDataArray(&
   & location=String("node"), &
   & action=String("close"))
 
+CALL WritePointVerts(vtk=aVTKfile, nPoints=nPoints)
+
 CALL aVTKfile%WritePiece()
 CALL aVTKfile%DEALLOCATE()
 END PROCEDURE plot_scatter3D_4
+
+!----------------------------------------------------------------------------
+!                                                            WritePointVerts
+!----------------------------------------------------------------------------
+
+!> Write the Verts element with one vertex cell for each point, so that
+! a viewer draws the points. Point `ii` is cell `ii`: connectivity is
+! `0, 1, ..., nPoints - 1` and offsets is `1, 2, ..., nPoints`.
+SUBROUTINE WritePointVerts(vtk, nPoints)
+  TYPE(VTKFile_), INTENT(INOUT) :: vtk
+  INTEGER(I4B), INTENT(IN) :: nPoints
+
+  INTEGER(I4B), ALLOCATABLE :: offsets(:)
+  INTEGER(I4B) :: ii
+
+  ALLOCATE (offsets(nPoints))
+  DO ii = 1, nPoints
+    offsets(ii) = ii
+  END DO
+
+  CALL vtk%WriteVerts(connectivity=offsets - 1, offsets=offsets)
+
+  DEALLOCATE (offsets)
+END SUBROUTINE WritePointVerts
 
 !----------------------------------------------------------------------------
 !                                                            Include errors
