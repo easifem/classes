@@ -252,13 +252,21 @@ END INTERFACE
 ! The next `Execute` sends them to Catalyst under the name `name`.
 !
 ! The first call with a new `name` adds a field to the adaptor.
-! Later calls with the same `name` overwrite its values.
+! Later calls with the same `name` overwrite its values. Do not use the
+! same `name` for a vector field and a scalar field: a debug build
+! raises an error, and the field keeps the number of components of its
+! first call.
 !
 ! If Catalyst has not started, the routine does nothing.
+!
+! Changes:
+!   - 2026-12-22: a debug error when `name` was used with another number
+!     of components (#1191).
 !
 ! Examples
 !
 ! - [test 1](|classes|CatalystAdaptor/examples/SetField_test_1.F90)
+! - [test 2](|classes|CatalystAdaptor/examples/SetField_test_2.F90)
 !
 ! See also: [[CatalystAdaptor_:Execute]]
 
@@ -286,13 +294,21 @@ END INTERFACE
 ! field with one component.
 !
 ! The first call with a new `name` adds a field to the adaptor.
-! Later calls with the same `name` overwrite its values.
+! Later calls with the same `name` overwrite its values. Do not use the
+! same `name` for a vector field and a scalar field: a debug build
+! raises an error, and the field keeps the number of components of its
+! first call.
 !
 ! If Catalyst has not started, the routine does nothing.
+!
+! Changes:
+!   - 2026-12-22: a debug error when `name` was used with another number
+!     of components (#1191).
 !
 ! Examples
 !
 ! - [test 1](|classes|CatalystAdaptor/examples/SetField_test_1.F90)
+! - [test 2](|classes|CatalystAdaptor/examples/SetField_test_2.F90)
 !
 ! See also: [[CatalystAdaptor_:Execute]]
 
