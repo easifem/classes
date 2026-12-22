@@ -259,7 +259,7 @@ END INTERFACE HDF5ReadVector
 !
 ! Reads the dataset `group/fieldname` of the file `hdf5` into `VALUE`.
 ! The type of `VALUE` selects what the routine reads. It can be
-! `INTEGER(I4B)`, `REAL(DFP)`, `String` or `CHARACTER`.
+! `INTEGER(I4B)`, `REAL(DFP)`, `LOGICAL(LGT)`, `String` or `CHARACTER`.
 !
 ! If the dataset does not exist, the routine leaves `VALUE` unchanged.
 ! It does the same for any other type of `VALUE`.
@@ -277,6 +277,7 @@ END INTERFACE HDF5ReadVector
 !
 ! Changes:
 !   - 2026-12-15: Raises an error for an unsupported type in DEBUG mode
+!   - 2026-12-21: Reads logical values
 !
 ! Examples
 !

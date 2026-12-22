@@ -256,6 +256,9 @@ MODULE PROCEDURE HDF5ReadScalar
     TYPE IS (REAL(DFP))
       CALL hdf5%READ(astr, VALUE)
 
+    TYPE IS (LOGICAL(LGT))
+      CALL hdf5%READ(astr, VALUE)
+
     TYPE IS (String)
       CALL hdf5%READ(astr, VALUE)
 
