@@ -532,7 +532,12 @@ END INTERFACE
 ! If `obj` is already allocated, its size must equal the number of items.
 ! The method creates a point for each entry that has no point yet.
 !
-! If the array is not in `table`, `obj` gets size 0.
+! If the array is not in `table`, an `obj` that is not allocated gets
+! size 0, and an allocated `obj` does not change.
+!
+! Changes:
+!   - 2026-12-20: a missing array leaves an allocated `obj` unchanged.
+!     Before, `obj` was allocated again, a runtime error (#959).
 !
 ! Examples
 !

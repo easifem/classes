@@ -465,8 +465,9 @@ END INTERFACE
 ! Imports an array of tables named `tomlName` from `table`. Each table
 ! describes one curve loop, as in [[GmshCurveLoop_:ImportFromToml1]].
 !
-! 1. If `tomlName` is not in `table`, the routine allocates `obj` with
-!    size zero.
+! 1. If `tomlName` is not in `table`, the routine allocates an `obj`
+!    that is not allocated with size zero. An allocated `obj` does not
+!    change.
 ! 2. If `obj` is not allocated, the routine allocates it with one
 !    entry per table.
 ! 3. For each entry whose `ptr` is not associated, the routine
@@ -478,9 +479,14 @@ END INTERFACE
 ! tables. The routine does not resize it.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-20: a missing array leaves an allocated `obj` unchanged.
+!     Before, `obj` was allocated again, a runtime error (#959).
+!
 ! Examples
 !
 ! - [test 1](|classes|GmshCurveLoop/examples/GmshCurveLoopImportFromToml_test_1.F90)
+! - [test 2](|classes|GmshCurveLoop/examples/GmshCurveLoopImportFromToml_test_2.F90)
 !
 ! See also: [[GmshCurveLoop_:ImportFromToml4]]
 
