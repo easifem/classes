@@ -1404,12 +1404,28 @@ END INTERFACE
 ! a Lagrange space of any order, these DOFs are the values of `func` at
 ! the interpolation points.
 !
-! If `times` is present, time component `a` uses `t = times(a)`.
-! Then `SIZE(times)` must equal `obj%timeCompo`.
-! Otherwise, `t = 0` and all time components get the same value.
+! The meaning of `times` depends on the time basis:
+!
+! - Lagrange, or a field without a `timefedof`: time component `a` is the
+!   value at `t = times(a)`. `SIZE(times)` must equal `obj%timeCompo`.
+! - Hierarchical: `times = [t1, t2]` holds the ends of the time element.
+!   Time components 1 and 2 are the values at `t1` and `t2`. The others are
+!   the L2 projection in time of `func` minus its linear interpolation
+!   between `t1` and `t2`.
+!
+! If `times` is absent, the field is `func` at `t = 0`, constant in time.
+! For Lagrange, all time components get the same value. For hierarchical,
+! time components 1 and 2 get this value and the others are 0.
+!
+! @note
+! Debug mode checks the size of `times` and that its values are distinct.
+! It raises an error for any other time basis.
+! @endnote
 !
 ! Changes:
 !
+! - 2026-12-23: support of the hierarchical time basis. Before, the routine
+!   set every time component to a value of `func`, for any time basis.
 ! - 2026-12-20: The routine sets all space DOFs, for any order. Before, it
 !   set only the DOFs at the mesh nodes. It skips inactive elements.
 !
@@ -1419,6 +1435,8 @@ END INTERFACE
 !   with and without `times`
 ! - [test 2](|classes|STScalarField/examples/SetByFunction_test_2.F90)
 !   order 2 in space
+! - [test 3](|classes|STScalarField/examples/SetByFunction_test_3.F90)
+!   hierarchical time basis
 ! - [test 5](|classes|STScalarField/examples/ApplyBodySource_test_5.F90)
 !   with an inactive element
 !
@@ -1432,7 +1450,8 @@ INTERFACE
     CLASS(UserFunction_), INTENT(INOUT) :: func
     !! User function, scalar with 4 arguments (x, y, z, t)
     REAL(DFP), OPTIONAL, INTENT(IN) :: times(:)
-    !! times of the time components, `SIZE(times) = obj%timeCompo`
+    !! Lagrange: time of each time component, size `obj%timeCompo`;
+    !! hierarchical: start and end of the time element
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: ivar
     !! ivar (not used)
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: idof

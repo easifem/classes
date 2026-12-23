@@ -1369,18 +1369,25 @@ END INTERFACE
 ! In each element, it interpolates each space component of `func` in
 ! the space of `fedof`. This sets all DOFs, for any order and basis.
 !
-! - If `times` is present, time component `a` gets the interpolation of
-!   `func` at time `times(a)`.
-! - If `times` is absent, every time component gets `func` at time 0.
+! The meaning of `times` depends on the time basis:
 !
-! The method treats the time DOFs as point values. The time basis must
-! be a Lagrange basis, and `times(a)` is the interpolation point of time
-! DOF `a`. For order 1 these points are the ends of the time slab.
+! - Lagrange: `times(a)` is the interpolation point of time DOF `a`. Time
+!   component `a` gets the interpolation of `func` at time `times(a)`.
+!   `SIZE(times)` must equal `obj%timeCompo`. For order 1 these points are
+!   the ends of the time slab.
+! - Hierarchical: `times = [t1, t2]` holds the ends of the time element.
+!   Time components 1 and 2 are the values at `t1` and `t2`. The others are
+!   the L2 projection in time of `func` minus its linear interpolation
+!   between `t1` and `t2`.
+!
+! If `times` is absent, the field is `func` at time 0, constant in time.
+! For Lagrange, all time components get the same value. For hierarchical,
+! time components 1 and 2 get this value and the others are 0.
 !
 ! @note
-! `SIZE(times)` must equal `obj%timeCompo`, and the values in `times`
-! must be distinct. Debug mode checks both, and checks that the time
-! basis is Lagrange and that `func` is a vector function.
+! Debug mode checks the size of `times`, that its values are distinct, and
+! that `func` is a vector function. It raises an error for any other time
+! basis.
 ! @endnote
 !
 ! @note
@@ -1388,6 +1395,7 @@ END INTERFACE
 ! @endnote
 !
 ! Changes:
+!   - 2026-12-23: support of the hierarchical time basis.
 !   - 2026-12-20: It skips inactive elements.
 !   - 2026-11-15: interpolate element by element. Before, the method
 !     set the mesh nodes (order 1 Lagrange) and nothing else. Debug
@@ -1399,6 +1407,8 @@ END INTERFACE
 !   order 1
 ! - [test 2](|classes|STVectorField/examples/SetByFunction_test_2.F90)
 !   order 2 in space
+! - [test 3](|classes|STVectorField/examples/SetByFunction_test_3.F90)
+!   hierarchical time basis
 
 INTERFACE
   MODULE SUBROUTINE obj_SetByFunction( &
@@ -1408,8 +1418,9 @@ INTERFACE
     CLASS(UserFunction_), INTENT(INOUT) :: func
     !! vector function with four arguments, returning `obj%spaceCompo` values
     REAL(DFP), OPTIONAL, INTENT(IN) :: times(:)
-    !! interpolation points of the Lagrange time DOFs,
-    !! `SIZE(times) = obj%timeCompo`; default is time 0 for all components
+    !! Lagrange: interpolation points of the time DOFs, size
+    !! `obj%timeCompo`; hierarchical: start and end of the time element;
+    !! default is time 0
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: ivar
     !! not used
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: idof
