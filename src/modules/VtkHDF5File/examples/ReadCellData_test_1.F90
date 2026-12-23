@@ -69,4 +69,5 @@ IF (isok) isok = ABS(vals(1, 1) - 10.0_DFP) .LT. tol
 CALL OK(isok, "ReadCellData: without step")
 
 CALL obj%DEALLOCATE()
+IF (ALLOCATED(vals)) DEALLOCATE (vals)
 END PROGRAM main

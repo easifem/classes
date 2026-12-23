@@ -106,6 +106,8 @@ CALL OK(isZero, "the other cell functions vanish on the face")
 
 CALL obj%DEALLOCATE()
 DEALLOCATE (obj)
+IF (ALLOCATED(points)) DEALLOCATE (points)
+IF (ALLOCATED(onFace)) DEALLOCATE (onFace)
 
 CONTAINS
 

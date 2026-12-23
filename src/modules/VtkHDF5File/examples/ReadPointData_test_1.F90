@@ -80,4 +80,5 @@ END DO
 CALL OK(isok, "ReadPointData: static v")
 
 CALL obj%DEALLOCATE()
+IF (ALLOCATED(vals)) DEALLOCATE (vals)
 END PROGRAM main

@@ -132,4 +132,5 @@ BLOCK
 END BLOCK
 
 node => NULL()
+DEALLOCATE (table)
 END PROGRAM main

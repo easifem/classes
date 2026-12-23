@@ -75,4 +75,5 @@ CALL OK(ALL(ABS(facetAns(1:tsize) - 2.0_DFP) .LT. 1.0E-9_DFP), &
 CALL func%DEALLOCATE()
 CALL obj%DEALLOCATE()
 CALL geometry%DEALLOCATE()
+IF (ALLOCATED(samples)) DEALLOCATE (samples)
 END PROGRAM main

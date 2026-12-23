@@ -44,4 +44,5 @@ CALL OK(tsize .EQ. 3_I4B, "All coefficients projected")
 CALL OK(ALL(ABS(ans - 2.0_DFP) .LT. 1.0E-10_DFP), "Constant reproduced")
 CALL obj%DEALLOCATE()
 CALL geometry%DEALLOCATE()
+IF (ALLOCATED(samples)) DEALLOCATE (samples)
 END PROGRAM main

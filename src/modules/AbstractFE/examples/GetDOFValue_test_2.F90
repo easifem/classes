@@ -105,4 +105,5 @@ CALL OK(ALL(ABS(ans(1:3) - 2.0_DFP) .LT. 1.0E-10_DFP), "Vertex values")
 CALL func%DEALLOCATE()
 CALL obj%DEALLOCATE()
 CALL geometry%DEALLOCATE()
+IF (ALLOCATED(samples)) DEALLOCATE (samples)
 END PROGRAM main

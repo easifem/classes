@@ -108,6 +108,7 @@ CALL OK(isok3, "orders 2, 3, 4: unit constant gives ones")
 CALL obj%DEALLOCATE()
 CALL geo%DEALLOCATE()
 CALL func%DEALLOCATE()
+IF (ALLOCATED(msg)) DEALLOCATE (msg)
 
 CONTAINS
 

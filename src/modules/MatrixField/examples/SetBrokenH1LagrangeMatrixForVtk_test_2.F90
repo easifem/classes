@@ -153,4 +153,8 @@ CALL geofedof%DEALLOCATE()
 CALL rowNodeFedof%DEALLOCATE()
 CALL colNodeFedof%DEALLOCATE()
 CALL dom%DEALLOCATE()
+IF (ALLOCATED(rowNodeValue)) DEALLOCATE (rowNodeValue)
+IF (ALLOCATED(colNodeValue)) DEALLOCATE (colNodeValue)
+IF (ALLOCATED(rowFecon)) DEALLOCATE (rowFecon)
+IF (ALLOCATED(colFecon)) DEALLOCATE (colFecon)
 END PROGRAM main

@@ -122,6 +122,10 @@ PROGRAM main
   CALL fedof%DEALLOCATE()
   CALL geofedof%DEALLOCATE()
   CALL dom%DEALLOCATE()
+  IF (ALLOCATED(connectivity)) DEALLOCATE (connectivity)
+  IF (ALLOCATED(offsets)) DEALLOCATE (offsets)
+  IF (ALLOCATED(types)) DEALLOCATE (types)
+  IF (ALLOCATED(points)) DEALLOCATE (points)
 END PROGRAM main
 ! ok 1 - points allocated:
 ! ok 2 - shape of points:
