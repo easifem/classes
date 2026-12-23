@@ -41,9 +41,9 @@ CONTAINS
 !                                                                 readLine
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE txt_Read_Line
+MODULE PROCEDURE obj_ReadLine
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "txt_Read_Line()"
+CHARACTER(*), PARAMETER :: myName = "obj_ReadLine()"
 #endif
 CHARACTER(maxStrLen) :: buffer, iomsg0
 INTEGER(I4B) :: buffer_size, eioerr, ioerr
@@ -123,15 +123,15 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 
-END PROCEDURE txt_Read_Line
+END PROCEDURE obj_ReadLine
 
 !----------------------------------------------------------------------------
 !                                                                 Read
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE txt_Read_Lines
+MODULE PROCEDURE obj_ReadLines
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "txt_Read_Lines()"
+CHARACTER(*), PARAMETER :: myName = "obj_ReadLines()"
 #endif
 INTEGER(I4B) :: nn, ioerr, jj
 TYPE(String) :: aline
@@ -191,15 +191,15 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 
-END PROCEDURE txt_Read_Lines
+END PROCEDURE obj_ReadLines
 
 !----------------------------------------------------------------------------
 !                                                                 Read
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE txt_Read_Char
+MODULE PROCEDURE obj_Read1
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "txt_Read_Char()"
+CHARACTER(*), PARAMETER :: myName = "obj_Read1()"
 #endif
 TYPE(String) :: aline
 
@@ -217,302 +217,302 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 
-END PROCEDURE txt_Read_Char
+END PROCEDURE obj_Read1
 
 !----------------------------------------------------------------------------
 !                                                                 Read
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE txt_Read_boolean
+MODULE PROCEDURE obj_Read2
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "txt_Read_boolean()"
+CHARACTER(*), PARAMETER :: myName = "obj_Read2()"
 #endif
 LOGICAL(LGT) :: val_kind
 #include "./include/Read_Scalar.F90"
 IF (PRESENT(iostat)) iostat = ioerr
-END PROCEDURE txt_Read_boolean
+END PROCEDURE obj_Read2
 
 !----------------------------------------------------------------------------
 !                                                                 Read
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE txt_Read_Int8
+MODULE PROCEDURE obj_Read3
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "txt_Read_Int8()"
+CHARACTER(*), PARAMETER :: myName = "obj_Read3()"
 #endif
 INTEGER(INT8) :: val_kind
 #include "./include/Read_Scalar.F90"
 IF (PRESENT(iostat)) iostat = ioerr
-END PROCEDURE txt_Read_Int8
+END PROCEDURE obj_Read3
 
 !----------------------------------------------------------------------------
 !                                                                 Read
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE txt_Read_Int16
+MODULE PROCEDURE obj_Read4
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "txt_Read_Int16()"
+CHARACTER(*), PARAMETER :: myName = "obj_Read4()"
 #endif
 INTEGER(INT16) :: val_kind
 #include "./include/Read_Scalar.F90"
 IF (PRESENT(iostat)) iostat = ioerr
-END PROCEDURE txt_Read_Int16
+END PROCEDURE obj_Read4
 
 !----------------------------------------------------------------------------
 !                                                                 Read
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE txt_Read_Int32
+MODULE PROCEDURE obj_Read5
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "txt_Read_Int32()"
+CHARACTER(*), PARAMETER :: myName = "obj_Read5()"
 #endif
 INTEGER(INT32) :: val_kind
 #include "./include/Read_Scalar.F90"
 iostat = ioerr
-END PROCEDURE txt_Read_Int32
+END PROCEDURE obj_Read5
 
 !----------------------------------------------------------------------------
 !                                                                 Read
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE txt_Read_Int64
+MODULE PROCEDURE obj_Read6
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "txt_Read_Int64()"
+CHARACTER(*), PARAMETER :: myName = "obj_Read6()"
 #endif
 INTEGER(INT64) :: val_kind
 #include "./include/Read_Scalar.F90"
 iostat = ioerr
-END PROCEDURE txt_Read_Int64
+END PROCEDURE obj_Read6
 
 !----------------------------------------------------------------------------
 !                                                                 Read
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE txt_Read_Real32
+MODULE PROCEDURE obj_Read7
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "txt_Read_Real32()"
+CHARACTER(*), PARAMETER :: myName = "obj_Read7()"
 #endif
 REAL(REAL32) :: val_kind
 #include "./include/Read_Scalar.F90"
 IF (PRESENT(iostat)) iostat = ioerr
-END PROCEDURE txt_Read_Real32
+END PROCEDURE obj_Read7
 
 !----------------------------------------------------------------------------
 !                                                                 Read
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE txt_Read_Real64
+MODULE PROCEDURE obj_Read8
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "txt_Read_Real64()"
+CHARACTER(*), PARAMETER :: myName = "obj_Read8()"
 #endif
 REAL(REAL64) :: val_kind
 #include "./include/Read_Scalar.F90"
 IF (PRESENT(iostat)) iostat = ioerr
-END PROCEDURE txt_Read_Real64
+END PROCEDURE obj_Read8
 
 !----------------------------------------------------------------------------
 !                                                                 Read
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE txt_Read_vec_boolean
+MODULE PROCEDURE obj_Read15
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "txt_Read_vec_boolean()"
+CHARACTER(*), PARAMETER :: myName = "obj_Read15()"
 #endif
 LOGICAL(LGT) :: val_kind
 #include "./include/Read_Vector.F90"
-END PROCEDURE txt_Read_vec_boolean
+END PROCEDURE obj_Read15
 
 !----------------------------------------------------------------------------
 !                                                                 Read
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE txt_Read_vec_Int8
+MODULE PROCEDURE obj_Read9
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "txt_Read_vec_Int8()"
+CHARACTER(*), PARAMETER :: myName = "obj_Read9()"
 #endif
 INTEGER(INT8) :: val_kind
 #include "./include/Read_Vector.F90"
-END PROCEDURE txt_Read_vec_Int8
+END PROCEDURE obj_Read9
 
 !----------------------------------------------------------------------------
 !                                                                 Read
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE txt_Read_vec_Int16
+MODULE PROCEDURE obj_Read10
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "txt_Read_vec_Int16()"
+CHARACTER(*), PARAMETER :: myName = "obj_Read10()"
 #endif
 INTEGER(INT16) :: val_kind
 #include "./include/Read_Vector.F90"
-END PROCEDURE txt_Read_vec_Int16
+END PROCEDURE obj_Read10
 
 !----------------------------------------------------------------------------
 !                                                                 Read
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE txt_Read_vec_Int32
+MODULE PROCEDURE obj_Read11
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "txt_Read_vec_Int32()"
+CHARACTER(*), PARAMETER :: myName = "obj_Read11()"
 #endif
 INTEGER(INT32) :: val_kind
 #include "./include/Read_Vector.F90"
-END PROCEDURE txt_Read_vec_Int32
+END PROCEDURE obj_Read11
 
 !----------------------------------------------------------------------------
 !                                                                 Read
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE txt_Read_vec_Int64
+MODULE PROCEDURE obj_Read12
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "txt_Read_vec_Int64()"
+CHARACTER(*), PARAMETER :: myName = "obj_Read12()"
 #endif
 INTEGER(INT64) :: val_kind
 #include "./include/Read_Vector.F90"
-END PROCEDURE txt_Read_vec_Int64
+END PROCEDURE obj_Read12
 
 !----------------------------------------------------------------------------
 !                                                                 Read
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE txt_Read_vec_Real32
+MODULE PROCEDURE obj_Read16
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "txt_Read_vec_Real32()"
+CHARACTER(*), PARAMETER :: myName = "obj_Read16()"
 #endif
 REAL(REAL32) :: val_kind
 #include "./include/Read_Vector.F90"
-END PROCEDURE txt_Read_vec_Real32
+END PROCEDURE obj_Read16
 
 !----------------------------------------------------------------------------
 !                                                                 Read
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE txt_Read_vec_Real64
+MODULE PROCEDURE obj_Read17
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "txt_Read_vec_Real64()"
+CHARACTER(*), PARAMETER :: myName = "obj_Read17()"
 #endif
 REAL(REAL64) :: val_kind
 #include "./include/Read_Vector.F90"
-END PROCEDURE txt_Read_vec_Real64
+END PROCEDURE obj_Read17
 
 !----------------------------------------------------------------------------
 !                                                                 Read
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE txt_Read_IntVector
+MODULE PROCEDURE obj_Read13
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "txt_Read_IntVector()"
+CHARACTER(*), PARAMETER :: myName = "obj_Read13()"
 #endif
 INTEGER(I4B) :: val_kind
 #include "./include/Read_IntRealVector.F90"
-END PROCEDURE txt_Read_IntVector
+END PROCEDURE obj_Read13
 
 !----------------------------------------------------------------------------
 !                                                                      Read
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE txt_Read_RealVector
+MODULE PROCEDURE obj_Read18
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "txt_Read_RealVector()"
+CHARACTER(*), PARAMETER :: myName = "obj_Read18()"
 #endif
 REAL(DFP) :: val_kind
 #include "./include/Read_IntRealVector.F90"
-END PROCEDURE txt_Read_RealVector
+END PROCEDURE obj_Read18
 
 !----------------------------------------------------------------------------
 !                                                                 Read
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE txt_Read_vec_IntVector
+MODULE PROCEDURE obj_Read14
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "txt_Read_vec_IntVector()"
+CHARACTER(*), PARAMETER :: myName = "obj_Read14()"
 #endif
 INTEGER(I4B) :: val_kind
 #include "./include/Read_Vector_IntRealVector.F90"
-END PROCEDURE txt_Read_vec_IntVector
+END PROCEDURE obj_Read14
 
 !----------------------------------------------------------------------------
 !                                                                 Read
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE txt_Read_vec_RealVector
+MODULE PROCEDURE obj_Read19
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "txt_Read_vec_RealVector()"
+CHARACTER(*), PARAMETER :: myName = "obj_Read19()"
 #endif
 REAL(DFP) :: val_kind
 #include "./include/Read_Vector_IntRealVector.F90"
-END PROCEDURE txt_Read_vec_RealVector
+END PROCEDURE obj_Read19
 
 !----------------------------------------------------------------------------
 !                                                                 Read
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE txt_Read_mat_Int8
+MODULE PROCEDURE obj_Read20
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "txt_Read_mat_Int8()"
+CHARACTER(*), PARAMETER :: myName = "obj_Read20()"
 #endif
 INTEGER(INT8) :: val_kind
 #include "./include/Read_Matrix.F90"
-END PROCEDURE txt_Read_mat_Int8
+END PROCEDURE obj_Read20
 
 !----------------------------------------------------------------------------
 !                                                                 Read
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE txt_Read_mat_Int16
+MODULE PROCEDURE obj_Read21
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "txt_Read_mat_Int16()"
+CHARACTER(*), PARAMETER :: myName = "obj_Read21()"
 #endif
 INTEGER(INT16) :: val_kind
 #include "./include/Read_Matrix.F90"
-END PROCEDURE txt_Read_mat_Int16
+END PROCEDURE obj_Read21
 
 !----------------------------------------------------------------------------
 !                                                                 Read
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE txt_Read_mat_Int32
+MODULE PROCEDURE obj_Read22
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "txt_Read_mat_Int32()"
+CHARACTER(*), PARAMETER :: myName = "obj_Read22()"
 #endif
 INTEGER(INT32) :: val_kind
 #include "./include/Read_Matrix.F90"
-END PROCEDURE txt_Read_mat_Int32
+END PROCEDURE obj_Read22
 
 !----------------------------------------------------------------------------
 !                                                                 Read
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE txt_Read_mat_Int64
+MODULE PROCEDURE obj_Read23
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "txt_Read_mat_Int64()"
+CHARACTER(*), PARAMETER :: myName = "obj_Read23()"
 #endif
 INTEGER(INT64) :: val_kind
 #include "./include/Read_Matrix.F90"
-END PROCEDURE txt_Read_mat_Int64
+END PROCEDURE obj_Read23
 
 !----------------------------------------------------------------------------
 !                                                                 Read
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE txt_Read_mat_Real32
+MODULE PROCEDURE obj_Read24
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "txt_Read_mat_Real32()"
+CHARACTER(*), PARAMETER :: myName = "obj_Read24()"
 #endif
 REAL(REAL32) :: val_kind
 #include "./include/Read_Matrix.F90"
-END PROCEDURE txt_Read_mat_Real32
+END PROCEDURE obj_Read24
 
 !----------------------------------------------------------------------------
 !                                                                 Read
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE txt_Read_mat_Real64
+MODULE PROCEDURE obj_Read25
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "txt_Read_mat_Real64()"
+CHARACTER(*), PARAMETER :: myName = "obj_Read25()"
 #endif
 REAL(REAL64) :: val_kind
 #include "./include/Read_Matrix.F90"
-END PROCEDURE txt_Read_mat_Real64
+END PROCEDURE obj_Read25
 
 !----------------------------------------------------------------------------
 !

@@ -31,9 +31,9 @@ CONTAINS
 !
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE txt_Initiate
+MODULE PROCEDURE obj_Initiate
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "txt_Initiate()"
+CHARACTER(*), PARAMETER :: myName = "obj_Initiate()"
 #endif
 
 #ifdef DEBUG_VER
@@ -67,15 +67,15 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 
-END PROCEDURE txt_Initiate
+END PROCEDURE obj_Initiate
 
 !----------------------------------------------------------------------------
 !                                                                Deallocate
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE txt_Deallocate
+MODULE PROCEDURE obj_Deallocate
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "txt_Deallocate()"
+CHARACTER(*), PARAMETER :: myName = "obj_Deallocate()"
 #endif
 LOGICAL(LGT) :: bool
 
@@ -95,15 +95,15 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 
-END PROCEDURE txt_Deallocate
+END PROCEDURE obj_Deallocate
 
 !----------------------------------------------------------------------------
 !                                                                 Final
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE txt_Final
+MODULE PROCEDURE obj_Final
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "txt_Final()"
+CHARACTER(*), PARAMETER :: myName = "obj_Final()"
 #endif
 
 #ifdef DEBUG_VER
@@ -118,7 +118,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 
-END PROCEDURE txt_Final
+END PROCEDURE obj_Final
 
 !----------------------------------------------------------------------------
 !

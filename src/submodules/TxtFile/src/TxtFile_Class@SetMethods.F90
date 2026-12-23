@@ -31,9 +31,9 @@ CONTAINS
 !                                                               setEchoStat
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE txt_setEchoStat
+MODULE PROCEDURE obj_SetEchoStat
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "txt_setEchoStat()"
+  CHARACTER(*), PARAMETER :: myName = "obj_SetEchoStat()"
 #endif
 
 #ifdef DEBUG_VER
@@ -48,15 +48,15 @@ MODULE PROCEDURE txt_setEchoStat
                           '[END] ')
 #endif
 
-END PROCEDURE txt_setEchoStat
+END PROCEDURE obj_SetEchoStat
 
 !----------------------------------------------------------------------------
 !                                                               setEchoUnit
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE txt_setEchoUnit
+MODULE PROCEDURE obj_SetEchoUnit
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "txt_setEchoUnit()"
+  CHARACTER(*), PARAMETER :: myName = "obj_SetEchoUnit()"
   LOGICAL :: isok
 
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -87,7 +87,7 @@ MODULE PROCEDURE txt_setEchoUnit
                           '[END] ')
 #endif
 
-END PROCEDURE txt_setEchoUnit
+END PROCEDURE obj_SetEchoUnit
 
 !----------------------------------------------------------------------------
 !
