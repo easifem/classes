@@ -889,6 +889,7 @@ CLASS(AbstractMesh_), POINTER :: meshptr
 CLASS(AbstractFE_), POINTER :: feptr, geofeptr
 INTEGER(I4B) :: telements, iel, maxNNS, maxGeoNNS, maxNips, tans, &
                 xij_i, xij_j, tcon, ii, itime, ttime
+LOGICAL(LGT) :: isTimeFEDOF
 TYPE(QuadraturePoint_) :: cellQuad
 TYPE(QuadraturePoint_) :: quad(MAX_TOPO_SIZE), facetQuad(MAX_TOPO_SIZE)
 TYPE(ElemShapeData_) :: cellElemsd, geoCellElemsd
@@ -914,9 +915,33 @@ CALL AssertError1(isok, myName, "meshptr is not associated.")
 #endif
 
 ! f is evaluated at sampleTimes; the weights turn the values into the time
-! DOFs
-CALL GetTimeWeights(timefedof=obj%timefedof, timeCompo=obj%timeCompo, &
-                    sampleTimes=sampleTimes, weights=weights, times=times)
+! DOFs. Without a timefedof the time DOFs are values of f.
+isTimeFEDOF = ASSOCIATED(obj%timefedof)
+IF (isTimeFEDOF) isTimeFEDOF = obj%timefedof%IsInitiated()
+
+IF (isTimeFEDOF) THEN
+  CALL obj%timefedof%GetTimeWeights(sampleTimes=sampleTimes, &
+                                    weights=weights, times=times)
+ELSE IF (PRESENT(times)) THEN
+#ifdef DEBUG_VER
+  isok = SIZE(times) .EQ. obj%timeCompo
+  CALL AssertError1(isok, myName, &
+                    'size of times should be obj%timeCompo='// &
+                    ToString(obj%timeCompo))
+#endif
+  CALL Reallocate(sampleTimes, obj%timeCompo)
+  CALL Reallocate(weights, obj%timeCompo, obj%timeCompo)
+  sampleTimes = times(1:obj%timeCompo)
+  weights = math%zero
+  DO ii = 1, obj%timeCompo
+    weights(ii, ii) = math%one
+  END DO
+ELSE
+  CALL Reallocate(sampleTimes, 1)
+  CALL Reallocate(weights, obj%timeCompo, 1)
+  sampleTimes = math%zero
+  weights = math%one
+END IF
 ttime = SIZE(sampleTimes)
 
 maxNNS = obj%fedof%GetMaxTotalConnectivity()
@@ -998,8 +1023,6 @@ END PROCEDURE obj_SetByFunction
 !----------------------------------------------------------------------------
 !
 !----------------------------------------------------------------------------
-
-#include "../../include/timeWeights.F90"
 
 #include "../../include/errors.F90"
 

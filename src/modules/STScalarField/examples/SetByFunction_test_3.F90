@@ -15,6 +15,8 @@
 ! Without `times`, the field is f(x, y, 0) at every time, so the other time
 ! components are 0.
 !
+! A field made with `timeCompo` and no time FEDOF has point values in time.
+!
 ! In a debug build, `times` of a wrong size and an orthogonal time basis
 ! raise an error.
 
@@ -45,7 +47,7 @@ REAL(DFP), PARAMETER :: times(2) = [0.5_DFP, 2.0_DFP]
 TYPE(FEDomain_) :: dom
 TYPE(FEDOF_), TARGET :: fedof, geofedof, fedof2
 TYPE(TimeFEDOF_), TARGET :: timefedof, timefedof1, timefedof3
-TYPE(STScalarField_) :: u, v, v1
+TYPE(STScalarField_) :: u, v, v0, v1
 TYPE(ScalarField_) :: w
 TYPE(UserFunction_) :: func
 PROCEDURE(InterfaceScalarSubroutine), POINTER :: procptr
@@ -85,6 +87,8 @@ CALL v%Initiate(NAME="v", engine="NATIVE_SERIAL", fedof=fedof2, &
                 geofedof=geofedof, timefedof=timefedof3)
 CALL v1%Initiate(NAME="v1", engine="NATIVE_SERIAL", fedof=fedof2, &
                  geofedof=geofedof, timefedof=timefedof1)
+CALL v0%Initiate(NAME="v0", engine="NATIVE_SERIAL", fedof=fedof2, &
+                 geofedof=geofedof, timeCompo=2_I4B)
 CALL w%Initiate(NAME="w", engine="NATIVE_SERIAL", fedof=fedof2, &
                 geofedof=geofedof)
 
@@ -135,8 +139,23 @@ DO ii = 1, 2
   CALL OK(ALL(ABS(found(:, ii) - want) .LT. tol), "order 1: end value")
 END DO
 
+! Test 5: no time FEDOF, with and without times
+CALL v0%SetByFunction(func=func, times=times)
+DO ii = 1, 2
+  CALL v0%Get(VALUE=found(:, ii), tsize=tsize, timeCompo=ii)
+  CALL GetWant(times(ii))
+  CALL OK(ALL(ABS(found(:, ii) - want) .LT. tol), "no timefedof: value")
+END DO
+CALL v0%SetByFunction(func=func)
+CALL GetWant(0.0_DFP)
+DO ii = 1, 2
+  CALL v0%Get(VALUE=found(:, ii), tsize=tsize, timeCompo=ii)
+  CALL OK(ALL(ABS(found(:, ii) - want) .LT. tol), &
+          "no timefedof, without times: f(x, y, 0)")
+END DO
+
 #ifdef DEBUG_VER
-! Test 5: errors
+! Test 6: errors
 CALL e%SetStopOnError(math%no)
 nerr = e%GetCounter(EXCEPTION_ERROR)
 CALL v%SetByFunction(func=func, times=[0.0_DFP, 1.0_DFP, 2.0_DFP])
@@ -157,6 +176,7 @@ CALL timefedof2%DEALLOCATE()
 
 CALL w%DEALLOCATE()
 CALL v1%DEALLOCATE()
+CALL v0%DEALLOCATE()
 CALL v%DEALLOCATE()
 CALL u%DEALLOCATE()
 CALL timefedof1%DEALLOCATE()

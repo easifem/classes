@@ -1130,8 +1130,8 @@ CALL AssertError1(isok, myName, &
 
 ! f is evaluated at sampleTimes; the weights turn the values into the time
 ! DOFs
-CALL GetTimeWeights(timefedof=obj%timefedof, timeCompo=obj%timeCompo, &
-                    sampleTimes=sampleTimes, weights=weights, times=times)
+CALL obj%timefedof%GetTimeWeights(sampleTimes=sampleTimes, &
+                                  weights=weights, times=times)
 ttime = SIZE(sampleTimes)
 
 maxNNS = obj%fedof%GetMaxTotalConnectivity()
@@ -1220,8 +1220,6 @@ END PROCEDURE obj_SetByFunction
 !----------------------------------------------------------------------------
 !
 !----------------------------------------------------------------------------
-
-#include "../../include/timeWeights.F90"
 
 #include "../../include/errors.F90"
 
