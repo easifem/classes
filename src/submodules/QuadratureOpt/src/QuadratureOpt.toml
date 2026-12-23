@@ -1,0 +1,76 @@
+# Sample input of QuadratureOpt_ (QuadratureOpt_Class)
+#
+# This file shows all keys that ImportFromToml reads:
+#
+#   CALL obj%ImportFromToml(tomlName="quadOpt", &
+#                           filename="QuadratureOpt.toml", xidim=2_I4B)
+#
+# - All keys are optional. A missing key gets the default value.
+# - Unknown keys are ignored without a message, so check the spelling.
+# - The dimension of the element has no key. Pass it as xidim.
+# - "One value or an array of 3" means: one value for all directions, or
+#   one value for each of the directions x, y and z.
+#
+# BasisOpt_ and FEDOF_ read the same keys from their quadOpt sub-table.
+#
+# [quadOpt] has the same rule in all directions, [quadOptNips] has a
+# different rule in each direction.
+
+#----------------------------------------------------------------------------
+#                                             The same rule in all directions
+#----------------------------------------------------------------------------
+
+[quadOpt]
+
+topoType = "Quadrangle"
+# Element: "Line", "Triangle", "Quadrangle", "Tetrahedron" or "Hexahedron".
+# The case matters. No default.
+# The argument topoType of ImportFromToml replaces this key.
+
+nsd = 2
+# Number of spatial dimensions. Default: 0
+# The argument nsd of ImportFromToml replaces this key.
+
+isHomogeneous = true
+# true: all directions have the same rule, so give one value for each key.
+# false: the directions can have different rules. Default: false
+
+quadratureType = "GaussLegendre"
+# Quadrature points. One value or an array of 3. The case does not matter.
+# Default: "GaussLegendre"
+# - No points at the ends:
+#   "GaussLegendre", "GaussChebyshev", "GaussJacobi", "GaussUltraspherical"
+# - Points at both ends: add Lobatto, for example "GaussLegendreLobatto"
+# - Point at the left end: add RadauLeft, for example
+#   "GaussLegendreRadauLeft"
+# - Point at the right end: add RadauRight
+# Triangles and tetrahedra use this key only for high orders.
+# The weights include the weight function of the polynomials. Use the
+# Chebyshev types only if the integrand has the factor 1/sqrt(1 - x**2).
+
+order = 4
+# Order of accuracy. One value or an array of 3.
+# Give order or nips, not both. Without them the rule has no points.
+
+alpha = 0.0
+beta = 0.0
+# Jacobi parameters, for the GaussJacobi types.
+# One value or an array of 3. Default: 0.0
+
+lambda = 0.5
+# Ultraspherical parameter, for the GaussUltraspherical types.
+# One value or an array of 3. Default: 0.5
+
+#----------------------------------------------------------------------------
+#                                         A different rule in each direction
+#----------------------------------------------------------------------------
+
+[quadOptNips]
+topoType = "Hexahedron"
+nsd = 3
+isHomogeneous = false
+quadratureType = ["GaussLegendre", "GaussLegendre", "GaussLegendreLobatto"]
+
+nips = [3, 3, 4]
+# Number of quadrature points, in each direction for the quadrangle and the
+# hexahedron. One value or an array of 3. Use it instead of order.

@@ -1,87 +1,153 @@
+# Sample input of BasisOpt_ (BasisOpt_Class)
+#
+# This file shows all keys that ImportFromToml reads:
+#
+#   CALL obj%ImportFromToml(tomlName="basisOpt", filename="BasisOpt.toml", &
+#                           nsd=2_I4B)
+#
+# - All keys are optional. A missing key gets the default value.
+# - Unknown keys are ignored without a message, so check the spelling.
+# - The number of spatial dimensions has no key. Pass it as nsd.
+# - "One value or an array of 3" means: one value for all directions, or
+#   one value for each of the directions x, y and z.
+#
+# [basisOpt] is a Lagrange basis, [hierarchicalOpt] a hierarchical basis.
+
+#----------------------------------------------------------------------------
+#                                                              Lagrange basis
+#----------------------------------------------------------------------------
+
 [basisOpt]
+
+baseContinuity = "H1"
+# Continuity of the basis. Default: "H1", the only one with elements now.
+# For DG elements use "H1" with brokenSpace = true.
+
+baseInterpolation = "Lagrange"
+# Basis family: "Lagrange" or "Hierarchical". Default: "Lagrange"
+# The case and the letters after the fourth one do not matter.
+
+brokenSpace = false
+# true: broken space (DG), false: continuous space (CG). Default: false
+
 feType = "Scalar"
-# Finite element type, can be "Scalar", "Vector", "Tensor", etc.
+# Type of the variable: "Scalar", "Vector" or "Matrix". Default: "Scalar"
 
-basisContinuity = "H1"
-# conformity of basis functions, H1, HDIV, HCURL
+elemType = "Quadrangle"
+# Reference element: "Line", "Triangle", "Quadrangle", "Tetrahedron" or
+# "Hexahedron". The case matters. No default.
+# The argument elemType of ImportFromToml replaces this key.
 
-basisInterpolation = "Lagrange"
-# Interpolation functions
-# Lagrange, Hierarchical, Orthogonal
+order = 2
+# Order of the Lagrange basis, the same in all directions.
+# It needs an element type. Without an order, call SetOrder later.
+
+# anisoOrder = [2, 3]
+# Order of the Lagrange basis in each direction. It replaces order.
 
 ipType = "Equidistance"
-# Used when basisInterpolation is Lagrange,
-# It represents the interpolation points type
-# It can be Equidistance, GaussLegendre, GaussLegendreLobatto, etc.
+# Interpolation points of the Lagrange basis. The case does not matter.
+# Default: "Equidistance"
+# - All elements:
+#   "Equidistance", "GaussLegendre", "GaussLegendreLobatto",
+#   "GaussChebyshev", "GaussChebyshevLobatto", "GaussJacobi",
+#   "GaussJacobiLobatto", "GaussUltraspherical",
+#   "GaussUltrasphericalLobatto"
+# - Triangle and tetrahedron only:
+#   "BlythPozLegendre", "BlythPozChebyshev", "IsaacLegendre",
+#   "IsaacChebyshev"
+# The four Gauss types without Lobatto have no points on the boundary. Use
+# them only with brokenSpace = true.
 
 basisType = "Monomial"
-# Used when basisInterpolation is Lagrange,
-# It represents the type of basis functions used for constructing Lagrange 
-# polynomials for interpolations.
-# It can be a vector of size 3, in that case it represents the 
-# basis functions used in x, y, z directions.
-# basisType = ["Monomial", "Chebyshev", "Legendre"]
+# Polynomials that build the Lagrange basis. One value or an array of 3.
+# "Monomial", "Legendre", "Jacobi", "Ultraspherical", "Lobatto", or
+# "Chebyshev" (not for the triangle). Default: "Monomial"
+# basisType = ["Monomial", "Legendre", "Legendre"]
 
 alpha = 0.0
-# Used when basisInterpolation is Lagrange and basisType is Jacobi
-# It represents the Jacobi polynomial parameter alpha.
-# It can be a vector of size 3, in that case it represents the
-# Jacobi polynomial parameters used in x, y, z directions.
-
 beta = 0.0
-# Used when basisInterpolation is Lagrange and basisType is Jacobi
-# It represents the Jacobi polynomial parameter beta.
-# It can be a vector of size 3, in that case it represents the
-# Jacobi polynomial parameters used in x, y, z directions.
+# Jacobi parameters, for the Jacobi basisType and ipType.
+# One value or an array of 3. Default: 0.0
 
 lambda = 0.5
-# Used when basisInterpolation is Lagrange and basisType is Ultraspherical
-# It represents the Ultraspherical polynomial parameter lambda.
-# It can be a vector of size 3, in that case it represents the
-# Ultraspherical polynomial parameters used in x, y, z directions.
-
-# elemType = "Triangle"
-# elemType represents the type of reference element
-# It can be "Line", "Triangle", etc.
-# It is OPTIONAL, we can provide this parameter in FEDOF constructor
+# Ultraspherical parameter, for the Ultraspherical basisType and ipType.
+# One value or an array of 3. Default: 0.5
 
 quadOptName = "quadOpt"
+# Name of the sub-table with the quadrature options. Default: "quadOpt"
 
 [basisOpt.quadOpt]
+# Quadrature options, read by QuadratureOpt_.
+# The keys nsd and topoType of QuadratureOpt_ have no effect here, because
+# BasisOpt_ passes its own values.
+
 isHomogeneous = true
-# Is all direction need same type of quadrature and accuracy
+# true: all directions have the same rule, so give one value for each key.
+# false: the directions can have different rules. Default: false
 
 quadratureType = "GaussLegendre"
-# quadratureType can be a vector of size 3
-# if it is a vector (max size 3), then it represents the type of quadrature
-# in x, y, and z directions
+# Quadrature points. One value or an array of 3. The case does not matter.
+# Default: "GaussLegendre"
+# - No points at the ends:
+#   "GaussLegendre", "GaussChebyshev", "GaussJacobi", "GaussUltraspherical"
+# - Points at both ends: add Lobatto, for example "GaussLegendreLobatto"
+# - Point at the left end: add RadauLeft, for example
+#   "GaussLegendreRadauLeft"
+# - Point at the right end: add RadauRight
+# Triangles and tetrahedra use this key only for high orders.
+# The weights include the weight function of the polynomials. Use the
+# Chebyshev types only if the integrand has the factor 1/sqrt(1 - x**2).
 
-order = 2 
-# order is optional, it can be a vector of size 3
-# when order is a vector, then it represents the order of accuracy in x, y, and z directions
+order = 4
+# Order of accuracy. One value or an array of 3.
+# Give order or nips, not both.
 
 # nips = 3
-# number of integration points in each direction
-# it can be a vector of size 3, like order
-# either nips or order should be present, not both
+# Number of quadrature points, in each direction for the quadrangle and the
+# hexahedron. One value or an array of 3.
 
-# nsd = 2
-# number of spatial dimensions, it is also optional
-# we can set it at FEDOF level while calling importFromToml method
+alpha = 0.0
+beta = 0.0
+# Jacobi parameters, for the GaussJacobi types.
+# One value or an array of 3. Default: 0.0
 
-# topoType = "Line"
-# This is also optional, it is used to set the topology type
-# We can set it at FEDOF level while calling importFromToml method
+lambda = 0.5
+# Ultraspherical parameter, for the GaussUltraspherical types.
+# One value or an array of 3. Default: 0.5
 
-# alpha = 0.0
-# Jacobi parameter, it is used for Jacobi quadrature
-# It can be a vector of size 3, in this case it represents the Jacobi parameter in x, y, and z directions
+#----------------------------------------------------------------------------
+#                                                          Hierarchical basis
+#----------------------------------------------------------------------------
 
-# beta = 0.0
-# Jacobi parameter, it is used for Jacobi quadrature
-# It can be a vector of size 3, in this case it represents the Jacobi parameter in x, y, and z directions
+# The keys baseContinuity, brokenSpace, feType, elemType and quadOptName
+# are the same as above. A hierarchical basis does not use order,
+# anisoOrder, ipType and basisType.
 
-# lambda = 0.5
-# Ultraspherical polynomial parameter, it is used for Ultraspherical quadrature
-# It can be a vector of size 3, in this case it represents the Ultraspherical parameter in x, y, and z directions
+[hierarchicalOpt]
+baseContinuity = "H1"
+baseInterpolation = "Hierarchical"
+elemType = "Hexahedron"
 
+cellOrder = 2
+# Order inside the cell. One value, or one value for each direction:
+# cellOrder = [2, 2, 2]
+
+faceOrder = 2
+# Order on the faces; in 2D the faces are the edges of the cell.
+# One value, or one inner array for each face. A triangle for example:
+# faceOrder = [[2], [3], [2]]
+
+edgeOrder = 2
+# Order on the edges, 3D only. One value, or one value for each edge.
+
+cellOrient = 1
+faceOrient = 1
+edgeOrient = 1
+# Orientation of the cell, faces and edges: 1 or -1. Default: 1
+# They have the same form as the orders.
+
+[hierarchicalOpt.quadOpt]
+isHomogeneous = false
+quadratureType = ["GaussLegendre", "GaussLegendre", "GaussLegendreLobatto"]
+nips = [3, 3, 4]
