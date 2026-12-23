@@ -954,6 +954,7 @@ CHARACTER(*), PARAMETER :: myName = "obj_SetPreset()"
 TYPE(GnuPlotStyle_) :: style
 CHARACTER(:), ALLOCATABLE :: name0
 REAL(DFP) :: width
+LOGICAL(LGT) :: isColorMap
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -964,17 +965,18 @@ name0 = LowerCase(TRIM(ADJUSTL(name)))
 
 SELECT CASE (name0)
 CASE ("default")
+  IF (obj%style%isColorMap) obj%splotOpts%paletteName = ""
   obj%style = style
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                           '[END] ')
 #endif
   RETURN
-CASE ("paper_graph_1")
+CASE ("paper_graph_1", "paper_cmap_1")
   width = 9.0_DFP
-CASE ("paper_graph_2")
+CASE ("paper_graph_2", "paper_cmap_2")
   width = 14.0_DFP
-CASE ("paper_graph_3")
+CASE ("paper_graph_3", "paper_cmap_3")
   width = 19.0_DFP
 CASE DEFAULT
 #ifdef DEBUG_VER
@@ -984,11 +986,21 @@ CASE DEFAULT
   RETURN
 END SELECT
 
+isColorMap = INDEX(name0, "paper_cmap") .EQ. 1
+IF (isColorMap) THEN
+  obj%splotOpts%paletteName = "lapaz"
+ELSE IF (obj%style%isColorMap) THEN
+  obj%splotOpts%paletteName = ""
+END IF
+
 ! style has the default values of GnuPlotStyle_. Its strings stay empty,
 ! because gfortran does not free them at the end of the routine.
 obj%style = style
 obj%style%width = width
 obj%style%isActive = .TRUE.
+obj%style%isColorMap = isColorMap
+obj%style%majorGrid = .NOT. isColorMap
+obj%style%minorGrid = .NOT. isColorMap
 obj%style%name = name0
 obj%style%fontName = "Times New Roman"
 obj%style%legendPosition = "top right"

@@ -54,6 +54,7 @@ END IF
 
 IF (isStyle) THEN
   CALL Help_WriteStyle(obj)
+  IF (obj%opts%style%isColorMap) CALL Help_WriteColorMap(obj)
 ELSE IF (obj%opts%useDefaultPreset) THEN
   CALL Help_WriteDefaultPreset(obj%pltfile)
 END IF
@@ -304,7 +305,8 @@ SUBROUTINE Help_GetMargins(obj, left, right, bottom, top, colGap, rowGap)
   REAL(DFP), INTENT(OUT) :: left, right, bottom, top, colGap, rowGap
 
   REAL(DFP), PARAMETER :: xLabelSpace = 0.8_DFP, yLabelSpace = 1.0_DFP, &
-                          titleSpace = 0.5_DFP, y2Space = 1.2_DFP
+                          titleSpace = 0.5_DFP, y2Space = 1.2_DFP, &
+                          colorBarSpace = 1.6_DFP
   LOGICAL(LGT) :: isok
 
   left = obj%opts%style%leftMargin
@@ -328,6 +330,12 @@ SUBROUTINE Help_GetMargins(obj, left, right, bottom, top, colGap, rowGap)
   IF (isok) THEN
     right = right + y2Space
     colGap = colGap + y2Space
+  END IF
+
+  isok = obj%opts%style%isColorMap
+  IF (isok) THEN
+    right = right + colorBarSpace
+    colGap = colGap + colorBarSpace
   END IF
 END SUBROUTINE Help_GetMargins
 
@@ -449,18 +457,68 @@ SUBROUTINE Help_WriteStyle(obj)
     ELSE
       CALL file%WRITE("unset grid")
     END IF
+    ! The colours of a map would hide the ticks and the grid
+    IF (style%isColorMap) CALL file%WRITE("set tics front")
     CALL file%WriteBlank()
 
     CALL file%WRITE("# legend and panel labels")
-    CALL file%WRITE("set key "//style%legendPosition%chars()// &
-                    " reverse Left samplen 2.5 spacing 1.1 opaque font "// &
-                    '",'//tostring(style%legendSize)//'"')
+    IF (style%isColorMap) THEN
+      CALL file%WRITE("unset key")
+    ELSE
+      CALL file%WRITE("set key "//style%legendPosition%chars()// &
+                      " reverse Left samplen 2.5 spacing 1.1 opaque "// &
+                      'font ",'//tostring(style%legendSize)//'"')
+    END IF
     CALL file%WRITE('set style textbox 1 opaque fc "white" noborder '// &
                     "margins 0.6,0.6")
     CALL file%WriteBlank()
 
   END ASSOCIATE
 END SUBROUTINE Help_WriteStyle
+
+!----------------------------------------------------------------------------
+!                                                          Help_WriteColorMap
+!----------------------------------------------------------------------------
+
+! Writes the colour bar of a colour map preset, and the margins of a figure
+! with one panel. A multiplot has its own margins.
+SUBROUTINE Help_WriteColorMap(obj)
+  TYPE(GnuPlot_), INTENT(INOUT) :: obj
+
+  REAL(DFP), PARAMETER :: barWidth = 0.3_DFP, barGap = 0.25_DFP
+  !! in cm
+  REAL(DFP) :: left, right, bottom, top, colGap, rowGap, width, height, &
+               panelWidth
+  INTEGER(I4B) :: ncol
+
+  CALL Help_GetMargins(obj, left, right, bottom, top, colGap, rowGap)
+  width = obj%opts%style%width
+  height = Help_GetPageHeight(obj)
+
+  ncol = 1
+  IF (obj%opts%setMultiplot) ncol = obj%opts%multiplotDims(2)
+  panelWidth = (width - left - right - (ncol - 1) * colGap) / ncol
+
+  CALL obj%pltfile%WRITE("# colour map")
+  CALL obj%pltfile%WRITE("set autoscale xfix")
+  CALL obj%pltfile%WRITE("set autoscale yfix")
+  CALL obj%pltfile%WRITE("set colorbox vertical user origin graph "// &
+                         Help_Num(1.0_DFP + barGap / panelWidth)// &
+                         ", graph 0 size graph "// &
+                         Help_Num(barWidth / panelWidth)//", graph 1")
+
+  IF (.NOT. obj%opts%setMultiplot) THEN
+    CALL obj%pltfile%WRITE("set lmargin at screen "// &
+                           Help_Num(left / width))
+    CALL obj%pltfile%WRITE("set rmargin at screen "// &
+                           Help_Num(1.0_DFP - right / width))
+    CALL obj%pltfile%WRITE("set bmargin at screen "// &
+                           Help_Num(bottom / height))
+    CALL obj%pltfile%WRITE("set tmargin at screen "// &
+                           Help_Num(1.0_DFP - top / height))
+  END IF
+  CALL obj%pltfile%WriteBlank()
+END SUBROUTINE Help_WriteColorMap
 
 !----------------------------------------------------------------------------
 !                                                    Help_WritePaperMultiPlot

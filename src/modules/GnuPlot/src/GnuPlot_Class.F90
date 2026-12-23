@@ -935,9 +935,19 @@ END INTERFACE
 ! If `discreteLevel` is true, it uses the values in `levels`.
 ! Otherwise, it uses `numLevels` levels.
 !
+! With a colour map preset, such as `"paper_cmap_1"`, the figure is a
+! smooth colour map with thin grey contour lines and a colour bar. The
+! argument `lspec` replaces the style of the lines.
+! See [[GnuPlot_:SetPreset]].
+!
+! Changes:
+!   - 2026-12-23: Draws a colour map with a colour map preset
+!
 ! Examples
 !
 ! - [test 1](|classes|GnuPlot/examples/Contour_test_1.F90)
+! - [test 2](|classes|GnuPlot/examples/SetPreset_test_2.F90)
+!   with a colour map preset
 ! - [test 3](|classes|GnuPlot/examples/Contour_test_3.F90)
 !   with `y` but without `z`
 !
@@ -1221,13 +1231,24 @@ END INTERFACE
 ! The result has several lines. You can write it to a script file.
 !
 ! The names are `set1`, `set2`, `set3`, `palette1`, `palette2`,
-! `paired`, `dark2`, `accent`, `jet` and `vik`. The case does not
-! matter.
+! `paired`, `dark2`, `accent`, `jet`, `lapaz`, `batlow`, `vik` and
+! `roma`. The case does not matter.
+!
+! `lapaz` and `batlow` are for values that grow in one direction. `vik`
+! and `roma` are for values around zero. They need equal limits of the
+! colour bar, for example -10 and 10, so that zero has the middle colour.
+!
 ! For any other name, the function prints a message and returns a
 ! single blank. Gnuplot then uses its default palette.
 !
 ! The palettes come from Anna Schnider (https://github.com/aschn) and
-! Hagen Wierstorf (https://github.com/hagenw).
+! Hagen Wierstorf (https://github.com/hagenw). `lapaz`, `batlow`, `vik`
+! and `roma` are the Scientific colour maps of Fabio Crameri
+! (https://doi.org/10.5281/zenodo.1243862).
+!
+! Changes:
+!   - 2026-12-23: Added `lapaz`, `batlow` and `roma`; `vik` has 17 colours
+!     with a neutral middle
 !
 ! Returns:
 !   `paletteScript` : CHARACTER(:), ALLOCATABLE - gnuplot palette lines
@@ -2415,6 +2436,15 @@ END INTERFACE
 ! `"paper_graph_3"`. The figures are 9, 14 and 19 cm wide.
 ! The name `"default"` switches the preset off.
 !
+! `"paper_cmap_1"`, `"paper_cmap_2"` and `"paper_cmap_3"` have the same
+! widths. They are for colour maps with [[GnuPlot_:contour]]: a colour
+! bar in each panel, no grid and no legend. The palette is `"lapaz"`; the
+! others are in [[GetColorPaletteScript]]. Change it with
+! `obj%opts%splotOpts%paletteName`, or with the toml key
+! `splotOpts.paletteName`. Set the limits of the colour bar with
+! `SetCBLim`.
+! `surf` and `plot3d` do not use these presets.
+!
 ! The values are in `obj%opts%style`. You can change them after this
 ! call, for example `obj%opts%style%panelHeight = 2.5_DFP`.
 !
@@ -2424,9 +2454,14 @@ END INTERFACE
 ! x axis.
 ! @endnote
 !
+! Changes:
+!   - 2026-12-23: Added the presets for colour maps
+!
 ! Examples
 !
 ! - [test 1](|classes|GnuPlot/examples/SetPreset_test_1.F90)
+! - [test 2](|classes|GnuPlot/examples/SetPreset_test_2.F90)
+!   with the colour map presets
 !
 ! See also: [[GnuPlotOpt_:SetPreset]], [[GnuPlotStyle_]]
 

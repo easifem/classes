@@ -283,6 +283,7 @@ CALL Display(obj%useDefaultPreset, "useDefaultPreset: ", unitno)
 isok = obj%style%isActive
 IF (isok) THEN
   CALL Help_DisplayLine("preset", obj%style%name%chars(), unitno)
+  CALL Display(obj%style%isColorMap, "isColorMap: ", unitno)
   CALL Display(obj%style%width, "width (cm): ", unitno)
   CALL Display(obj%style%panelHeight, "panelHeight (cm): ", unitno)
 END IF

@@ -1,0 +1,52 @@
+# Tutorial 5: colour maps
+# paper_cmap_1, _2 and _3 are 9, 14 and 19 cm wide
+
+# Figure 1: values that grow in one direction
+[stress]
+preset = "paper_cmap_1"       # the palette is lapaz; batlow is similar
+filename = "tutorial_5_stress"
+
+[stress.splotOpts]
+levels = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]    # contour lines
+
+[stress.x.label]
+text = "x (m)"
+
+[stress.y.label]
+text = "Depth (m)"
+
+[stress.y.tick]
+lims = [6.0, 0.0]             # the depth increases downwards
+
+[stress.cb.label]
+text = "{/Symbol s}_z / q"
+
+[stress.cb.tick]
+lims = [0.0, 1.0]
+
+# Figure 2: values around zero
+[wave]
+preset = "paper_cmap_3"
+filename = "tutorial_5_wave"
+
+[wave.splotOpts]
+paletteName = "vik"           # roma is similar
+numLevels = 8
+
+[wave.x.label]
+text = "x (m)"
+
+[wave.y.label]
+text = "Depth (m)"
+
+[wave.x.tick]
+lims = [-6.0, 6.0]
+
+[wave.y.tick]
+lims = [6.0, 0.0]
+
+[wave.cb.label]
+text = "u (mm)"
+
+[wave.cb.tick]
+lims = [-10.0, 10.0]          # equal limits, so that zero is white

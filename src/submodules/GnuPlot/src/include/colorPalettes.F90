@@ -36,11 +36,37 @@ CASE ('jet')
   pltname = 'jet'
   palette(1:maxcolors) = ['#000090', '#000fff', '#0090ff', '#0fffee', &
                         '#90ff70', '#ffee00', '#ff7000', '#ee0000', '#7f0000']
+! The next palettes are the Scientific colour maps 9.0.0 of F. Crameri,
+! doi:10.5281/zenodo.1243862. Copyright (c) 2026, Fabio Crameri, MIT License.
+! Each one has 17 of the 256 colours at equal steps; gnuplot interpolates.
+CASE ('lapaz')
+  maxcolors = 17
+  pltname = 'lapaz'
+  palette(1:maxcolors) = &
+    ["#1F0B57", "#23266D", "#253C80", "#27518F", "#2A659A", "#2D76A0", &
+     "#3486A2", "#4093A1", "#549F9D", "#6BA695", "#85AB8B", "#9EAE83", &
+     "#B8B481", "#D5C090", "#EDD2AF", "#FAE3D3", "#FFF1F0"]
+CASE ('batlow')
+  maxcolors = 17
+  pltname = 'batlow'
+  palette(1:maxcolors) = &
+    ["#011959", "#0D315D", "#114360", "#175262", "#226061", "#356A59", &
+     "#4D734D", "#677B3E", "#828231", "#9F892B", "#BE9035", "#DB954B", &
+     "#F19D6B", "#FCA890", "#FDB4B4", "#FCBFD6", "#FACCFA"]
 CASE ('vik')
-  maxcolors = 10
+  maxcolors = 17
   pltname = 'vik'
-  palette(1:maxcolors) = ["#001261", "#033E7D", "#1E6F9D", "#71A8C4", "#C9DDE7", &
-                        "#EACEBD", "#D39774", "#BE6533", "#8B2706", "#590008"]
+  palette(1:maxcolors) = &
+    ["#020A27", "#192C4A", "#2C4968", "#3F6685", "#5181A0", "#739DB6", &
+     "#9FBCCD", "#CFDDE6", "#F7F5F4", "#E8D6CD", "#D3B1A1", "#BF8F77", &
+     "#A97156", "#8C5844", "#6C3D31", "#49201C", "#270408"]
+CASE ('roma')
+  maxcolors = 17
+  pltname = 'roma'
+  palette(1:maxcolors) = &
+    ["#7E1700", "#8F3C0C", "#9D5818", "#A97223", "#B68C32", "#C4AA4A", &
+     "#D0CA72", "#D1E2A1", "#C0EAC3", "#A2E5D4", "#79D2D7", "#53B8D1", &
+     "#399DC7", "#2B84BC", "#226AB1", "#194FA5", "#033198"]
 
 CASE default
   PRINT *, modName//": color_palettes: wrong palette name"

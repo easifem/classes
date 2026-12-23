@@ -168,6 +168,9 @@ TYPE :: GnuPlotStyle_
   !! If false, the plot does not use this style
   TYPE(String) :: name
   !! Name of the preset, for example `"paper_graph_1"`
+  LOGICAL(LGT) :: isColorMap = .FALSE.
+  !! If true, `contour` draws a colour map with a colour bar.
+  !! The presets `"paper_cmap_1"` to `"paper_cmap_3"` set it.
 
   REAL(DFP) :: width = 9.0_DFP
   !! Width of the figure
@@ -180,7 +183,8 @@ TYPE :: GnuPlotStyle_
   !! Gap between two columns that share the y axis.
   !! Columns with separate y axes get more space, for the labels.
   REAL(DFP) :: leftMargin = 1.5_DFP
-  !! Space for the y label and tick labels. Only a multiplot uses it.
+  !! Space for the y label and tick labels.
+  !! Only a multiplot and a colour map use it.
 
   TYPE(String) :: fontName
   !! Font of all texts
@@ -1497,6 +1501,8 @@ END INTERFACE
 ! - `"paper_graph_1"`: 9 cm wide, half of the page width,
 ! - `"paper_graph_2"`: 14 cm wide, one and a half columns,
 ! - `"paper_graph_3"`: 19 cm wide, the full page width,
+! - `"paper_cmap_1"`, `"paper_cmap_2"` and `"paper_cmap_3"`: the same
+!   widths, for a colour map with [[GnuPlot_:contour]],
 ! - `"default"`: no preset; the plot looks as it does without this call.
 !
 ! The case of the letters does not matter.
@@ -1506,9 +1512,18 @@ END INTERFACE
 ! With a paper preset, the plot does not use the settings of
 ! `useDefaultPreset`.
 !
+! A colour map preset has no grid and no legend. It sets
+! `splotOpts%paletteName` to `"lapaz"`; you can change it afterwards.
+! If you select another kind of preset later, it removes the palette.
+!
+! Changes:
+!   - 2026-12-23: Added the presets for colour maps
+!
 ! Examples
 !
 ! - [test 1](|classes|GnuPlot/examples/SetPreset_test_1.F90)
+! - [test 2](|classes|GnuPlot/examples/SetPreset_test_2.F90)
+!   with the colour map presets
 !
 ! See also: [[GnuPlotStyle_]]
 
@@ -1568,10 +1583,13 @@ END INTERFACE
 ! The routine skips a missing axis sub-table.
 ! A `splotOpts` table replaces the old `levels`. Without the key
 ! `levels`, it removes them.
+! Without the key `paletteName`, the palette is `"jet"`. With a colour map
+! preset, it stays as it is.
 ! An axis name defaults to `x`, `x2`, `y`, `y2`, `z` and `cb`.
 !
 ! Changes:
 !   - 2026-12-23: reads `preset` and the tables that change it
+!   - 2026-12-23: keeps the palette of a colour map preset
 !
 ! Examples
 !
