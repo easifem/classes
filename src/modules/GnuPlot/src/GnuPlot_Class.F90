@@ -27,7 +27,8 @@ USE TxtFile_Class, ONLY: TxtFile_
 USE UserFunction_Class, ONLY: UserFunction_
 
 USE GnuPlotOpt_Class, ONLY: DefaultGnuplotOpt_, GnuPlotAxis_, GnuPlotLabel_, &
-                            GnuPlotOpt_, GnuPlotPlotOpts_, GnuPlotTick_
+                            GnuPlotOpt_, GnuPlotPlotOpts_, GnuPlotTick_, &
+                            GnuPlotStyle_, GNUPLOT_MAX_CURVE_STYLES
 
 IMPLICIT NONE
 
@@ -176,6 +177,10 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: Reset => obj_Reset
   PROCEDURE, PUBLIC, PASS(obj) :: SetUseDefaultPreset => &
     obj_SetUseDefaultPreset
+  PROCEDURE, PUBLIC, PASS(obj) :: SetPreset => obj_SetPreset
+  !! Select a figure preset by its name
+  PROCEDURE, PUBLIC, PASS(obj) :: SetPanelLabel => obj_SetPanelLabel
+  !! Set the text after the letter in the label of the next panel
 
 END TYPE GnuPlot_
 
@@ -212,6 +217,15 @@ END TYPE GnuPlotPointer_
 ! 2. Writes the terminal and output settings.
 ! 3. Writes the default preset, if `obj%opts%useDefaultPreset` is true.
 ! 4. Writes the multiplot layout, if `obj%opts%setMultiplot` is true.
+!
+! A figure preset changes these steps; see [[GnuPlot_:SetPreset]].
+! The script then makes a PDF file of the size of the preset, and it uses
+! the style of the preset, not the default preset. If you gave no output
+! name, the PDF file has the name of the script.
+! If you called `SetTerm`, the script uses your terminal and its size.
+!
+! The routine raises a warning if the figure is higher than 23 cm, because
+! it then does not fit on a page.
 !
 ! If `obj%opts%runAfterWrite` is true and you gave no command line, it
 ! uses the default command line.
@@ -365,25 +379,47 @@ END INTERFACE
 ! write their data to named data blocks (`$data1`, `$data2`, ...).
 ! The legend of a curve without a title shows this name.
 !
+! With a figure preset, all panels have the same size and the routine
+! computes the height of the figure from the number of rows.
+! Each panel gets a label: (a), (b), and so on.
+! If `shareX` is true, only the last row has numbers and a label on the
+! x axis. If `shareY` is true, only the first column has them on the
+! y axis.
+!
+! @note
+! `shareX` and `shareY` have an effect only with a figure preset. They do
+! not set the limits. Give all panels the same limits yourself.
+! @endnote
+!
 ! @note
 ! Multiplot does not work with animation. The routine raises an error if
 ! an animation is running.
 ! @endnote
+!
+! Changes:
+!   - 2026-12-23: adds `shareX` and `shareY`
 !
 ! Examples
 !
 ! - [test 1](|classes|GnuPlot/examples/Multiplot_test_1.F90)
 ! - [test 2](|classes|GnuPlot/examples/Multiplot_test_2.F90)
 !   with several curves in each panel
+! - [test 3](|classes|GnuPlot/examples/SetPreset_test_1.F90)
+!   with a figure preset and shared axes
 !
-! See also: [[GnuPlot_:animationStart]]
+! See also: [[GnuPlot_:animationStart]], [[GnuPlot_:SetPreset]],
+! [[GnuPlot_:SetPanelLabel]]
 
 INTERFACE
-  MODULE SUBROUTINE obj_multiplot(obj, dims)
+  MODULE SUBROUTINE obj_multiplot(obj, dims, shareX, shareY)
     CLASS(GnuPlot_), INTENT(INOUT) :: obj
     !! The `GnuPlot_` object
     INTEGER(I4B), INTENT(IN) :: dims(2)
     !! Grid size: `dims(1)` rows and `dims(2)` columns
+    LOGICAL(LGT), OPTIONAL, INTENT(IN) :: shareX
+    !! If true, all rows share the x axis. Default is `.FALSE.`.
+    LOGICAL(LGT), OPTIONAL, INTENT(IN) :: shareY
+    !! If true, all columns share the y axis. Default is `.FALSE.`.
   END SUBROUTINE obj_multiplot
 END INTERFACE
 
@@ -1042,11 +1078,16 @@ END INTERFACE
 ! If `obj%opts%plotOpts%scaleData` is true, the `using` part multiplies
 ! the two columns by `obj%opts%plotOpts%dataScale`.
 !
+! With a figure preset, curve `order` gets curve style `order`. The five
+! styles repeat. If `lspec` has a line style or a line type, the routine
+! keeps it. Other properties in `lspec`, such as `lw`, change the style.
+!
 ! If `axes` is not one of the four values below, the routine raises a
 ! warning and leaves the `axes` part out.
 !
 ! Changes:
 !   - 2026-12-17: the number of curves has no limit (it was 20)
+!   - 2026-12-23: adds the curve style of a figure preset
 !
 ! Examples
 !
@@ -1096,6 +1137,9 @@ END INTERFACE
 ! 5. The range or scale of each axis that you changed. If you set a
 !    scale but no limits, gnuplot chooses the range.
 !
+! With a figure preset, it also writes the ticks of the axes. In a
+! multiplot, it writes the label of the panel and hides the shared axes.
+!
 ! The plot routines call it before they write the data.
 !
 ! @note
@@ -1104,6 +1148,7 @@ END INTERFACE
 !
 ! Changes:
 !   - 2025-12-22
+!   - 2026-12-23: writes the settings of a figure preset
 !
 ! Examples
 !
@@ -2352,6 +2397,75 @@ INTERFACE
     LOGICAL(LGT), INTENT(IN) :: abool
     !! `.TRUE.` writes the default preset, `.FALSE.` does not
   END SUBROUTINE obj_SetUseDefaultPreset
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                      SetPreset@SetMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-23
+! summary: Selects a figure preset for a paper
+!
+! A preset sets the size, the gaps, the fonts, the ticks, the grid, the
+! legend and the curve styles. The program sets the number of panels with
+! [[GnuPlot_:multiplot]].
+!
+! The names are `"paper_graph_1"`, `"paper_graph_2"` and
+! `"paper_graph_3"`. The figures are 9, 14 and 19 cm wide.
+! The name `"default"` switches the preset off.
+!
+! The values are in `obj%opts%style`. You can change them after this
+! call, for example `obj%opts%style%panelHeight = 2.5_DFP`.
+!
+! @note
+! If you use the second y axis, set its label or its limits. The right
+! side then shows the ticks of that axis. The same holds for the second
+! x axis.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/SetPreset_test_1.F90)
+!
+! See also: [[GnuPlotOpt_:SetPreset]], [[GnuPlotStyle_]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_SetPreset(obj, name)
+    CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
+    CHARACTER(*), INTENT(IN) :: name
+    !! Name of the preset
+  END SUBROUTINE obj_SetPreset
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                  SetPanelLabel@SetMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-23
+! summary: Sets the text after the letter in the label of the next panel
+!
+! With a figure preset, each panel of a multiplot has a label with a
+! letter, such as (a). This routine adds `text` after the letter.
+!
+! The text is for the next panel only. Call the routine before each plot
+! that needs a text.
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/SetPreset_test_1.F90)
+!
+! See also: [[GnuPlot_:multiplot]], [[GnuPlot_:SetPreset]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_SetPanelLabel(obj, text)
+    CLASS(GnuPlot_), INTENT(INOUT) :: obj
+    !! The `GnuPlot_` object
+    CHARACTER(*), INTENT(IN) :: text
+    !! Text of the panel, for example `"z = 10 m"`
+  END SUBROUTINE obj_SetPanelLabel
 END INTERFACE
 
 !----------------------------------------------------------------------------
