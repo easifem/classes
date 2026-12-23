@@ -4,7 +4,7 @@
 !
 ! GetColorPaletteScript is private, so the tests call surf with
 ! paletteName and read the palette from the script. They check the first
-! and the last colour of palettes with 8, 9 and 10 colours, and that no
+! and the last colour of palettes with 8, 9 and 17 colours, and that no
 ! colour appears twice.
 
 PROGRAM main
@@ -39,10 +39,18 @@ BLOCK
                     '8 "#7f0000" )')
 END BLOCK
 
-! Test 3: 10 colours
+! Test 3: 17 colours
 BLOCK
-  CALL CheckPalette("vik", '0 "#001261",\', '8 "#8B2706",\', &
-                    '9 "#590008" )')
+  CALL CheckPalette("vik", '0 "#020A27",\', '15 "#49201C",\', &
+                    '16 "#270408" )')
+  CALL OK(CountLine(fname//".plt", '8 "#F7F5F4",\') .EQ. 1, &
+          "vik: neutral middle")
+  CALL CheckPalette("lapaz", '0 "#1F0B57",\', '15 "#FAE3D3",\', &
+                    '16 "#FFF1F0" )')
+  CALL CheckPalette("batlow", '0 "#011959",\', '15 "#FCBFD6",\', &
+                    '16 "#FACCFA" )')
+  CALL CheckPalette("roma", '0 "#7E1700",\', '15 "#194FA5",\', &
+                    '16 "#033198" )')
 END BLOCK
 
 CONTAINS

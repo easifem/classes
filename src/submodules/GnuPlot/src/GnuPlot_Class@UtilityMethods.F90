@@ -518,6 +518,12 @@ SUBROUTINE Help_WriteLabelSetup(label, direction, isTitle)
   IF (label%rotate /= NOT_INITIALIZED) &
     lblstring = lblstring//' rotate by '//tostring(label%rotate)
 
+  !! in a map, gnuplot puts these labels too close to the numbers
+  IF (obj%opts%style%isColorMap .AND. PRESENT(direction)) THEN
+    IF (direction .EQ. "cb") lblstring = lblstring//" offset 1,0"
+    IF (direction .EQ. "y") lblstring = lblstring//" offset -1,0"
+  END IF
+
   IF (obj%pltfile%IsOpen()) CALL obj%pltfile%WRITE(lblstring)
   CALL obj%pltfile%WriteBlank()
 
@@ -618,7 +624,7 @@ INTEGER(I4B) :: jj
 INTEGER(I4B) :: maxcolors
 
 CHARACTER(:), ALLOCATABLE :: pltname
-CHARACTER(7) :: palette(10) ! palettes with maximum 9 colors
+CHARACTER(7) :: palette(17)  ! no palette has more than 17 colors
 
 maxcolors = 8 ! default number of discrete colors
 palette = ''

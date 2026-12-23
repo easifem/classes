@@ -173,6 +173,11 @@ SUBROUTINE Help_WriteCntrBasicOptions(obj)
   CALL obj%pltfile%WRITE('unset surface')
   CALL obj%pltfile%WRITE('set view map')
 
+  ! All contour lines of a colour map have one colour
+  IF (obj%opts%style%isColorMap) THEN
+    CALL obj%pltfile%WRITE('set cntrlabel onecolor')
+  END IF
+
 END SUBROUTINE Help_WriteCntrBasicOptions
 
 !----------------------------------------------------------------------------
@@ -191,6 +196,13 @@ SUBROUTINE Help_WritePaletteInfo(obj, paletteName)
   IF (LEN(paletteName0) .GT. 0) THEN
     CALL obj%pltfile%WRITE(GetColorPaletteScript(paletteName0))
     CALL obj%pltfile%WRITE('set pm3d')
+
+    ! Smooth colours. Without retrace, a PDF viewer shows white lines
+    ! between the cells.
+    IF (obj%opts%style%isColorMap) THEN
+      CALL obj%pltfile%WRITE('set pm3d border retrace')
+      CALL obj%pltfile%WRITE('set pm3d interpolate 0,0')
+    END IF
   END IF
 
   CALL obj%pltfile%WriteBlank()
@@ -218,7 +230,11 @@ SUBROUTINE Help_WriteSplotString(obj, dataBlock, lspec, append, isFirst)
 
   pltString = dataBlock
   IF (isFirst0) pltString = "splot "//dataBlock
-  IF (PRESENT(lspec)) pltString = pltString//' '//TRIM(lspec)
+  IF (PRESENT(lspec)) THEN
+    pltString = pltString//' '//TRIM(lspec)
+  ELSE IF (obj%opts%style%isColorMap) THEN
+    pltString = pltString//' with lines lc rgb "#404040" lw 0.6'
+  END IF
 
   IF (append0) pltString = pltString//", "//CHAR_BSLASH
 
