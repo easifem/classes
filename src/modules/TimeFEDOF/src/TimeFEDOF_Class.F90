@@ -137,6 +137,8 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: GetMaxTotalQuadraturePoints => &
     obj_GetMaxTotalQuadraturePoints
   !! Get the maximum total quadrature points
+  PROCEDURE, PUBLIC, PASS(obj) :: GetTimeWeights => obj_GetTimeWeights
+  !! Get the sample times and weights that give the time DOFs of a function
 
   !SET:
   !@SetMethods
@@ -683,6 +685,65 @@ INTERFACE
     INTEGER(I4B) :: ans
     !! the maximum total number of quadrature points
   END FUNCTION obj_GetMaxTotalQuadraturePoints
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                  GetTimeWeights@GetMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-23
+! summary: Get the weights that turn values of a function into time DOFs
+!
+! Returns the times at which you evaluate a function `f(t)`, and the
+! weights that turn these values into the DOFs of `f` in the time basis:
+!
+! `DOF(a) = sum_b weights(a, b) * f(sampleTimes(b))`
+!
+! Lagrange basis: the DOFs are the values at the interpolation points.
+!
+! - With `times`, `sampleTimes` is `times` and `weights` is the identity
+!   matrix. `times(a)` is the interpolation point of DOF `a`.
+! - Without `times`, `sampleTimes` is `[0]` and all weights are 1.
+!
+! Hierarchical basis: DOFs 1 and 2 are the values at the ends of the time
+! element. The others are the L2 projection of `f` minus its linear
+! interpolation between the ends.
+!
+! - With `times = [t1, t2]`, the ends of the time element, `sampleTimes`
+!   holds `t1`, `t2` and the quadrature points in time. For order 1 it
+!   holds `t1` and `t2` only.
+! - Without `times`, `sampleTimes` is `[0]`. The weight is 1 for DOFs 1 and
+!   2, and 0 for the others.
+!
+! The result without `times` is the function `f(0)`, constant in time.
+!
+! @note
+! Debug mode checks the size of `times` and that its values are distinct.
+! It raises an error for any other basis.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|TimeFEDOF/examples/GetTimeWeights_test_1.F90)
+!   Lagrange and hierarchical basis
+!
+! See also: [[TimeFEDOF_:SetFE]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_GetTimeWeights(obj, sampleTimes, weights, times)
+    CLASS(TimeFEDOF_), INTENT(INOUT) :: obj
+    !! time FEDOF; the method sets the order and the quadrature order of its
+    !! element `fe`
+    REAL(DFP), ALLOCATABLE, INTENT(INOUT) :: sampleTimes(:)
+    !! times at which the function is evaluated
+    REAL(DFP), ALLOCATABLE, INTENT(INOUT) :: weights(:, :)
+    !! weights, one row for each time DOF and one column for each entry of
+    !! `sampleTimes`
+    REAL(DFP), OPTIONAL, INTENT(IN) :: times(:)
+    !! Lagrange: interpolation point of each time DOF;
+    !! hierarchical: start and end of the time element
+  END SUBROUTINE obj_GetTimeWeights
 END INTERFACE
 
 !----------------------------------------------------------------------------

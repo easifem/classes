@@ -1094,7 +1094,7 @@ INTEGER(I4B), PARAMETER :: MAX_TOPO_SIZE = 8
 CLASS(AbstractMesh_), POINTER :: meshptr
 CLASS(AbstractFE_), POINTER :: feptr, geofeptr
 INTEGER(I4B) :: telements, iel, maxNNS, maxGeoNNS, maxNips, tans, &
-                xij_i, xij_j, tcon, ii, ispace, itime, ttime, aa
+                xij_i, xij_j, tcon, ii, ispace, itime, ttime
 TYPE(QuadraturePoint_) :: cellQuad
 TYPE(QuadraturePoint_) :: quad(MAX_TOPO_SIZE), facetQuad(MAX_TOPO_SIZE)
 TYPE(ElemShapeData_) :: cellElemsd, geoCellElemsd
@@ -1102,9 +1102,9 @@ TYPE(ElemShapeData_) :: geoElemsd(MAX_TOPO_SIZE), &
                         geoFacetElemsd(MAX_TOPO_SIZE), &
                         elemsd(MAX_TOPO_SIZE), &
                         facetElemsd(MAX_TOPO_SIZE)
-REAL(DFP) :: times0
 REAL(DFP), ALLOCATABLE :: xij(:, :), ans(:), massMat(:, :), &
-                          funcValue(:), temp(:)
+                          funcValue(:), temp(:), sampleTimes(:), &
+                          weights(:, :), samples(:, :)
 INTEGER(I4B), ALLOCATABLE :: ipiv(:), con(:)
 
 #ifdef DEBUG_VER
@@ -1116,32 +1116,8 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 isok = func%GetReturnType() .EQ. TypeFEVariableOpt%vector
 CALL AssertError1(isok, myName, "func should be a vector function.")
 
-! time component a is set to f(., times(a)), so the time DOFs must be
-! point values: Lagrange basis in time
 isok = ASSOCIATED(obj%timefedof)
 CALL AssertError1(isok, myName, "obj%timefedof is not associated.")
-
-isok = obj%timefedof%IsLagrange()
-CALL AssertError1(isok, myName, &
-                  "Only Lagrange interpolation in time is supported; "// &
-                  "timefedof baseInterpolation is "// &
-                  obj%timefedof%GetBaseInterpolation())
-
-IF (PRESENT(times)) THEN
-  isok = SIZE(times) .EQ. obj%timeCompo
-  CALL AssertError1(isok, myName, &
-                    'Size of times should be obj%timeCompo='// &
-                    ToString(obj%timeCompo))
-
-  ! times(a) is the interpolation point of time DOF a, so they are
-  ! distinct
-  DO ii = 1, obj%timeCompo - 1
-    isok = ALL(ABS(times(ii + 1:) - times(ii)) .GT. math%zero)
-    CALL AssertError1(isok, myName, &
-                      "times should be distinct; times("// &
-                      ToString(ii)//") is repeated.")
-  END DO
-END IF
 #endif
 
 meshptr => obj%fedof%GetMeshPointer()
@@ -1152,11 +1128,11 @@ CALL AssertError1(isok, myName, &
                   "mesh pointer obtained from fedof is not associated.")
 #endif
 
-! with times, time component itime gets f(x, times(itime)); without
-! times, f(x, 0) is set at all time components
-ttime = 1
-IF (PRESENT(times)) ttime = obj%timeCompo
-times0 = 0.0_DFP
+! f is evaluated at sampleTimes; the weights turn the values into the time
+! DOFs
+CALL obj%timefedof%GetTimeWeights(sampleTimes=sampleTimes, &
+                                  weights=weights, times=times)
+ttime = SIZE(sampleTimes)
 
 maxNNS = obj%fedof%GetMaxTotalConnectivity()
 maxGeoNNS = obj%geofedof%GetMaxTotalConnectivity()
@@ -1169,6 +1145,7 @@ CALL Reallocate(ans, maxNNS)
 CALL Reallocate(temp, maxNNS)
 CALL Reallocate(con, maxNNS)
 CALL Reallocate(funcValue, maxNips)
+CALL Reallocate(samples, maxNNS, ttime)
 
 telements = meshptr%GetTotalElements()
 
@@ -1189,10 +1166,8 @@ DO iel = 1, telements
   CALL obj%fedof%GetConnectivity_(ans=con, tsize=tcon, opt="A", &
                                   globalElement=iel, islocal=math%yes)
 
-  DO itime = 1, ttime
-    IF (PRESENT(times)) times0 = times(itime)
-
-    DO ispace = 1, obj%spaceCompo
+  DO ispace = 1, obj%spaceCompo
+    DO itime = 1, ttime
       CALL feptr%GetDOFValue(geofeptr=geofeptr, elemsd=elemsd, &
                              geoElemsd=geoElemsd, &
                              facetElemsd=facetElemsd, &
@@ -1200,27 +1175,26 @@ DO iel = 1, telements
                              cellElemsd=cellElemsd, &
                              geoCellElemsd=geoCellElemsd, quad=quad, &
                              facetQuad=facetQuad, cellQuad=cellQuad, &
-                             xij=xij, times=times0, func=func, &
-                             ans=ans, tsize=tans, massMat=massMat, &
-                             ipiv=ipiv, funcValue=funcValue, temp=temp, &
+                             xij=xij, times=sampleTimes(itime), &
+                             func=func, ans=ans, tsize=tans, &
+                             massMat=massMat, ipiv=ipiv, &
+                             funcValue=funcValue, temp=temp, &
                              icompo=ispace)
+      samples(1:tans, itime) = ans(1:tans)
+    END DO
 
-      IF (PRESENT(times)) THEN
-        CALL obj%Set(VALUE=ans(1:tans), globalNode=con(1:tcon), &
-                     islocal=math%yes, spaceCompo=ispace, &
-                     timeCompo=itime)
-      ELSE
-        DO aa = 1, obj%timeCompo
-          CALL obj%Set(VALUE=ans(1:tans), globalNode=con(1:tcon), &
-                       islocal=math%yes, spaceCompo=ispace, &
-                       timeCompo=aa)
-        END DO
-      END IF
+    DO itime = 1, obj%timeCompo
+      ans(1:tans) = MATMUL(samples(1:tans, 1:ttime), &
+                           weights(itime, 1:ttime))
+      CALL obj%Set(VALUE=ans(1:tans), globalNode=con(1:tcon), &
+                   islocal=math%yes, spaceCompo=ispace, &
+                   timeCompo=itime)
     END DO
   END DO
 END DO
 
-DEALLOCATE (massMat, ipiv, xij, ans, temp, con, funcValue)
+DEALLOCATE (massMat, ipiv, xij, ans, temp, con, funcValue, &
+            sampleTimes, weights, samples)
 
 DO ii = 1, MAX_TOPO_SIZE
   CALL QuadraturePointDeallocate(quad(ii))

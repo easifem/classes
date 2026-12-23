@@ -18,8 +18,16 @@
 !
 
 SUBMODULE(TimeFEDOF_Class) Methods
+USE BaseType, ONLY: ElemShapeData_
+USE BaseType, ONLY: math => TypeMathOpt
+USE BaseType, ONLY: QuadraturePoint_
 USE Display_Method, ONLY: Display
+USE Display_Method, ONLY: ToString
+USE ElemShapeData_Method, ONLY: ElemShapeDataDeallocate => DEALLOCATE
 USE FEFactoryUtility, ONLY: OneDimFEFactory
+USE Projection_Method, ONLY: GetL2ProjectionDOFValueFromQuadrature
+USE QuadraturePoint_Method, ONLY: QuadraturePointDeallocate => DEALLOCATE
+USE ReallocateUtility, ONLY: Reallocate
 USE StringUtility, ONLY: UpperCase
 
 IMPLICIT NONE
@@ -479,6 +487,119 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_GetMaxTotalQuadraturePoints
+
+!----------------------------------------------------------------------------
+!                                                             GetTimeWeights
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetTimeWeights
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetTimeWeights()"
+LOGICAL(LGT) :: isok
+#endif
+
+INTEGER(I4B), PARAMETER :: tVertices = 2
+TYPE(ElemShapeData_) :: elemsd, geoElemsd
+TYPE(QuadraturePoint_) :: quad
+REAL(DFP), ALLOCATABLE :: massMat(:, :), funcValue(:)
+INTEGER(I4B), ALLOCATABLE :: ipiv(:)
+INTEGER(I4B) :: ii, nips, tsize, tEnds
+LOGICAL(LGT) :: isHierarchical, isBubble
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+isHierarchical = obj%baseInterpolation .EQ. "HIER" .OR. &
+                 obj%baseInterpolation .EQ. "HEIR"
+
+! number of DOFs that are values of the function
+tEnds = obj%tdof
+IF (isHierarchical) tEnds = tVertices
+
+#ifdef DEBUG_VER
+isok = obj%isLagr .OR. isHierarchical
+CALL AssertError1(isok, myName, &
+                  "Only Lagrange and hierarchical interpolation are "// &
+                  "supported; baseInterpolation is "// &
+                  obj%baseInterpolation)
+
+IF (PRESENT(times)) THEN
+  isok = SIZE(times) .EQ. tEnds
+  CALL AssertError1(isok, myName, &
+                    "Size of times should be "//ToString(tEnds))
+
+  DO ii = 1, SIZE(times) - 1
+    isok = ALL(ABS(times(ii + 1:) - times(ii)) .GT. math%zero)
+    CALL AssertError1(isok, myName, &
+                      "times should be distinct; times("// &
+                      ToString(ii)//") is repeated.")
+  END DO
+END IF
+#endif
+
+IF (PRESENT(times)) THEN
+  ! order 1 has no DOFs other than the two ends
+  isBubble = isHierarchical .AND. obj%tdof .GT. tVertices
+  nips = 0
+  IF (isBubble) THEN
+    CALL obj%SetFE()
+    CALL obj%fe%GetGlobalTimeElemShapeData( &
+      elemsd=elemsd, times=times, geoElemsd=geoElemsd, quad=quad)
+    nips = elemsd%nips
+  END IF
+
+  CALL Reallocate(sampleTimes, tEnds + nips)
+  CALL Reallocate(weights, obj%tdof, tEnds + nips)
+  sampleTimes(1:tEnds) = times(1:tEnds)
+  weights = math%zero
+  DO ii = 1, tEnds
+    weights(ii, ii) = math%one
+  END DO
+
+  IF (isBubble) THEN
+    sampleTimes(tEnds + 1:) = elemsd%coord(1, 1:nips)
+
+    CALL Reallocate(massMat, obj%tdof, obj%tdof)
+    CALL Reallocate(ipiv, obj%tdof)
+    CALL Reallocate(funcValue, nips)
+
+    ! Column ii: projection of the values at the quadrature points when the
+    ! function is 1 at sampleTimes(ii) and 0 at the other sample times
+    DO ii = 1, tEnds + nips
+      IF (ii .LE. tEnds) THEN
+        funcValue(1:nips) = -elemsd%N(ii, 1:nips)
+      ELSE
+        funcValue = math%zero
+        funcValue(ii - tEnds) = math%one
+      END IF
+
+      CALL GetL2ProjectionDOFValueFromQuadrature( &
+        elemsd=elemsd, func=funcValue, ans=weights(tEnds + 1:, ii), &
+        tsize=tsize, massMat=massMat, ipiv=ipiv, skipVertices=math%yes, &
+        tVertices=tVertices)
+    END DO
+
+    DEALLOCATE (massMat, ipiv, funcValue)
+    CALL ElemShapeDataDeallocate(elemsd)
+    CALL ElemShapeDataDeallocate(geoElemsd)
+    CALL QuadraturePointDeallocate(quad)
+  END IF
+
+ELSE
+  CALL Reallocate(sampleTimes, 1)
+  CALL Reallocate(weights, obj%tdof, 1)
+  sampleTimes = math%zero
+  weights = math%zero
+  weights(1:tEnds, 1) = math%one
+END IF
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_GetTimeWeights
 
 !----------------------------------------------------------------------------
 !                                                                      SetFE
