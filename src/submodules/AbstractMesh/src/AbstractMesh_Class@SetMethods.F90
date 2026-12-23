@@ -30,7 +30,15 @@ USE InputUtility, ONLY: Input
 USE NodeData_Class, ONLY: NodeData_GetNodeCoord
 USE NodeData_Class, ONLY: NodeData_SetNodeCoord
 USE BaseType, ONLY: math => TypeMathOpt
+USE BaseType, ONLY: QualityMeasure
+USE BaseType, ONLY: ReferenceElement_
+USE BaseType, ONLY: TypeElemNameOpt
+USE BaseType, ONLY: TypeInterpolationOpt
 USE BaseType, ONLY: TypeMeshOpt
+USE ReallocateUtility, ONLY: Reallocate
+USE ReferenceElement_Method, ONLY: ElementQuality
+USE ReferenceElement_Method, ONLY: ReferenceElement_Pointer
+USE ReferenceElement_Method, ONLY: ReferenceElementDeallocate => DEALLOCATE
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -684,23 +692,131 @@ END PROCEDURE obj_SetFacetElementType
 
 MODULE PROCEDURE obj_SetQuality
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "obj_SetQuality()"
+CHARACTER(*), PARAMETER :: myName = "obj_SetQuality()"
 #endif
 
-#ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
-                          '[START] ')
-#endif
+CLASS(ReferenceElement_), POINTER :: refelem
+REAL(DFP), ALLOCATABLE :: xij(:, :)
+REAL(DFP) :: ans
+INTEGER(I4B) :: iel, ii, tMeasures, nrow, ncol, topoName, &
+                oldTopoName, nsd
+LOGICAL(LGT) :: isok, isFirst, isFlat
 
 #ifdef DEBUG_VER
-  CALL e%RaiseError(modName // '::' // myName // ' - ' // &
-                    '[WIP ERROR] :: This routine is under development')
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
 #endif
 
+tMeasures = SIZE(measures)
+
 #ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
-                          '[END] ')
+isok = SIZE(max_measures) .GE. tMeasures .AND. &
+       SIZE(min_measures) .GE. tMeasures
+CALL AssertError1(isok, myName, &
+                  "max_measures and min_measures should have at least "// &
+                  "SIZE(measures) entries.")
 #endif
+
+max_measures = math%zero
+min_measures = math%zero
+CALL Reallocate(obj%quality, tMeasures, obj%tElements)
+CALL Reallocate(xij, 3, obj%maxNNE)
+
+refelem => NULL()
+oldTopoName = -1
+isFirst = .TRUE.
+isFlat = .FALSE.
+
+elemLoop: DO iel = 1, obj%tElements
+  isok = obj%IsElementActive(globalElement=iel, islocal=math%yes)
+  IF (.NOT. isok) CYCLE elemLoop
+
+  topoName = obj%GetElemTopology(globalElement=iel, islocal=math%yes)
+
+  ! The first order element is enough, because the measures use only the
+  ! vertices. Make it when the element shape changes.
+  IF (topoName .NE. oldTopoName) THEN
+    CALL FreeRefElem()
+    ! ElementQuality uses only x and y of a triangle, so a triangle in 3D is
+    ! first placed in a plane
+    isFlat = topoName .EQ. TypeElemNameOpt%triangle .AND. obj%nsd .EQ. 3
+    nsd = obj%nsd
+    IF (isFlat) nsd = 2
+    refelem => ReferenceElement_Pointer( &
+               xidim=obj%xidim, nsd=nsd, elemType=topoName, &
+               ipType=TypeInterpolationOpt%equidistance)
+    oldTopoName = topoName
+
+#ifdef DEBUG_VER
+    isok = ASSOCIATED(refelem)
+    CALL AssertError1(isok, myName, "The element shape is not supported.")
+#endif
+  END IF
+
+#ifdef DEBUG_VER
+  isok = topoName .NE. TypeElemNameOpt%triangle .OR. &
+         ALL(measures .NE. QualityMeasure%ScaledJacobian)
+  CALL AssertError1(isok, myName, &
+                    "ScaledJacobian is not available for triangles.")
+#endif
+
+  CALL obj%GetNodeCoord(nodeCoord=xij, nrow=nrow, ncol=ncol, &
+                        globalElement=iel, islocal=math%yes)
+  IF (isFlat) CALL FlattenTriangle()
+
+  DO ii = 1, tMeasures
+    ans = ElementQuality(refelem=refelem, xij=xij(1:3, 1:ncol), &
+                         measure=measures(ii))
+    obj%quality(ii, iel) = ans
+
+    IF (isFirst) THEN
+      max_measures(ii) = ans
+      min_measures(ii) = ans
+    ELSE
+      max_measures(ii) = MAX(max_measures(ii), ans)
+      min_measures(ii) = MIN(min_measures(ii), ans)
+    END IF
+  END DO
+
+  isFirst = .FALSE.
+END DO elemLoop
+
+CALL FreeRefElem()
+DEALLOCATE (xij)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+
+CONTAINS
+
+SUBROUTINE FreeRefElem()
+  IF (ASSOCIATED(refelem)) THEN
+    CALL ReferenceElementDeallocate(refelem)
+    DEALLOCATE (refelem)
+  END IF
+  refelem => NULL()
+END SUBROUTINE FreeRefElem
+
+! Place the triangle in the x-y plane: vertex 1 at the origin and vertex 2 on
+! the x axis. This is a rigid motion, so the measures do not change.
+SUBROUTINE FlattenTriangle()
+  REAL(DFP) :: a(3), b(3), la, bx
+
+  a = xij(1:3, 2) - xij(1:3, 1)
+  b = xij(1:3, 3) - xij(1:3, 1)
+  la = NORM2(a)
+  bx = math%zero
+  IF (la .GT. math%zero) bx = DOT_PRODUCT(a, b) / la
+  IF (la .GT. math%zero) b = b - bx * a / la
+
+  xij(1:3, 1:3) = math%zero
+  xij(1, 2) = la
+  xij(1, 3) = bx
+  xij(2, 3) = NORM2(b)
+END SUBROUTINE FlattenTriangle
+
 END PROCEDURE obj_SetQuality
 
 !----------------------------------------------------------------------------
