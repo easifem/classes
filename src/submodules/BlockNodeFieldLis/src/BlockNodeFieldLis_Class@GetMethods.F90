@@ -74,7 +74,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 tsize = SIZE(indx)
 
-CALL lis_vector_get_values_from_index(obj%lis_ptr, tsize, indx, VALUE, ierr)
+CALL lis_vector_get_values_indexed(obj%lis_ptr, tsize, indx, VALUE, ierr)
 
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
@@ -102,8 +102,8 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 tsize = (iend - istart) / stride + 1
-CALL lis_vector_get_values_from_range(obj%lis_ptr, istart, stride, tsize, &
-                                      VALUE, ierr)
+CALL lis_vector_get_values_strided(obj%lis_ptr, istart, stride, tsize, &
+                                   VALUE, 1_I4B, 1_I4B, ierr)
 
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
@@ -137,8 +137,8 @@ CALL AssertError2((iend_value - istart_value) / stride_value + 1, tsize, &
                   myName, "a=size of the range of VALUE, b=tsize")
 #endif
 
-CALL lis_vector_get_values_from_range2( &
-  obj%lis_ptr, istart, stride, tsize, VALUE, istart_value, stride_value, ierr)
+CALL lis_vector_get_values_strided(obj%lis_ptr, istart, stride, tsize, &
+                                   VALUE, istart_value, stride_value, ierr)
 
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
@@ -182,9 +182,8 @@ jj = istart_value + (tsize - 1) * stride_value
 IF (.NOT. isAdd) THEN
 
   ! plain copy: LIS writes in the range of VALUE
-  CALL lis_vector_get_values_from_range2( &
-    obj%lis_ptr, istart, stride, tsize, VALUE, istart_value, stride_value, &
-    ierr)
+  CALL lis_vector_get_values_strided(obj%lis_ptr, istart, stride, tsize, &
+                                     VALUE, istart_value, stride_value, ierr)
 
 #ifdef DEBUG_VER
   CALL CHKERR(ierr)
@@ -207,8 +206,8 @@ ELSE
 
   CALL Reallocate(obj%tempVec, tsize, isExpand=math%yes, &
                   expandFactor=math%two_i)
-  CALL lis_vector_get_values_from_range2( &
-    obj%lis_ptr, istart, stride, tsize, obj%tempVec, 1, 1, ierr)
+  CALL lis_vector_get_values_strided(obj%lis_ptr, istart, stride, tsize, &
+                                     obj%tempVec, 1, 1, ierr)
 
 #ifdef DEBUG_VER
   CALL CHKERR(ierr)
