@@ -509,7 +509,7 @@ include(${CMAKE_CURRENT_LIST_DIR}/RayleighDamping/CMakeLists.txt)
 # STVectorMeshField
 # include(${CMAKE_CURRENT_LIST_DIR}/STVectorMeshField/CMakeLists.txt) #
 # TensorMeshField
-# include(${CMAKE_CURRENT_LIST_DIR}/TensorMeshField/CMakeLists.txt) #
+include(${CMAKE_CURRENT_LIST_DIR}/TensorMeshField/CMakeLists.txt)
 # STTensorMeshField
 # include(${CMAKE_CURRENT_LIST_DIR}/STTensorMeshField/CMakeLists.txt)
 
