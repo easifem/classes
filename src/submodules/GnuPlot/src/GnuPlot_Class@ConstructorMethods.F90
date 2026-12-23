@@ -25,8 +25,13 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_Initiate
+LOGICAL(LGT) :: isStyle, isPaper
 
 IF (obj%pltfile%IsOpen()) RETURN
+
+isStyle = obj%opts%style%isActive
+! The preset gives the terminal, unless the user has set one
+isPaper = isStyle .AND. obj%opts%useDefaultTerm
 
 obj%isInitiated = .TRUE.
 
@@ -40,14 +45,27 @@ CALL obj%pltfile%OPEN()
 
 CALL Help_WriteSignature(obj%pltfile)
 
-CALL Help_WriteTerm(obj)
+IF (isPaper) THEN
+  CALL Help_WritePaperTerm(obj)
+ELSE
+  CALL Help_WriteTerm(obj)
+  CALL Help_WriteOutput(obj)
+END IF
 
-CALL Help_WriteOutput(obj)
+IF (isStyle) THEN
+  CALL Help_WriteStyle(obj)
+ELSE IF (obj%opts%useDefaultPreset) THEN
+  CALL Help_WriteDefaultPreset(obj%pltfile)
+END IF
 
-IF (obj%opts%useDefaultPreset) CALL Help_WriteDefaultPreset(obj%pltfile)
-
-IF (obj%opts%setMultiplot) CALL Help_WriteMultiPlotConfig( &
-  obj%pltfile, obj%opts%multiplotDims(1), obj%opts%multiplotDims(2))
+IF (obj%opts%setMultiplot) THEN
+  IF (isStyle) THEN
+    CALL Help_WritePaperMultiPlot(obj)
+  ELSE
+    CALL Help_WriteMultiPlotConfig( &
+      obj%pltfile, obj%opts%multiplotDims(1), obj%opts%multiplotDims(2))
+  END IF
+END IF
 
 IF (obj%opts%runAfterWrite .AND. &
     LEN(obj%opts%commandline%chars()) .EQ. 0) THEN
@@ -253,6 +271,221 @@ SUBROUTINE Help_WriteMultiPlotConfig(obj, nrow, ncol)
                  tostring(nrow)//", "//tostring(ncol))
 
 END SUBROUTINE Help_WriteMultiPlotConfig
+
+!----------------------------------------------------------------------------
+!
+!----------------------------------------------------------------------------
+
+! Text of a real number with at most four decimals, for example 0.5
+FUNCTION Help_Num(val) RESULT(ans)
+  REAL(DFP), INTENT(IN) :: val
+  CHARACTER(:), ALLOCATABLE :: ans
+
+  CHARACTER(24) :: buffer
+  INTEGER(I4B) :: tsize
+
+  WRITE (buffer, "(F20.4)") val
+  buffer = ADJUSTL(buffer)
+
+  ! Remove the zeros at the end, and the point if no decimal remains
+  tsize = VERIFY(TRIM(buffer), "0", BACK=.TRUE.)
+  IF (buffer(tsize:tsize) .EQ. ".") tsize = tsize - 1
+  ans = buffer(1:tsize)
+END FUNCTION Help_Num
+
+!----------------------------------------------------------------------------
+!                                                             Help_GetMargins
+!----------------------------------------------------------------------------
+
+! Space around the panels and between them in cm, for a figure preset.
+! Panels with separate axes need space for the tick labels and the label.
+SUBROUTINE Help_GetMargins(obj, left, right, bottom, top, colGap, rowGap)
+  TYPE(GnuPlot_), INTENT(IN) :: obj
+  REAL(DFP), INTENT(OUT) :: left, right, bottom, top, colGap, rowGap
+
+  REAL(DFP), PARAMETER :: xLabelSpace = 0.8_DFP, yLabelSpace = 1.0_DFP, &
+                          titleSpace = 0.5_DFP, y2Space = 1.2_DFP
+  LOGICAL(LGT) :: isok
+
+  left = obj%opts%style%leftMargin
+  right = 0.3_DFP
+  bottom = 1.2_DFP
+  top = 0.3_DFP
+  colGap = obj%opts%style%colGap
+  rowGap = obj%opts%style%rowGap
+
+  IF (.NOT. obj%opts%style%shareX) rowGap = rowGap + xLabelSpace
+  IF (.NOT. obj%opts%style%shareY) colGap = colGap + yLabelSpace
+
+  isok = obj%opts%title%isConfigured
+  IF (isok) THEN
+    top = top + titleSpace
+    rowGap = rowGap + titleSpace
+  END IF
+
+  isok = obj%opts%y2axis%label%isConfigured .OR. &
+         obj%opts%y2axis%tick%isConfigured
+  IF (isok) THEN
+    right = right + y2Space
+    colGap = colGap + y2Space
+  END IF
+END SUBROUTINE Help_GetMargins
+
+!----------------------------------------------------------------------------
+!                                                          Help_GetPageHeight
+!----------------------------------------------------------------------------
+
+! Height of the figure in cm, for a figure preset
+FUNCTION Help_GetPageHeight(obj) RESULT(ans)
+  TYPE(GnuPlot_), INTENT(IN) :: obj
+  REAL(DFP) :: ans
+
+  REAL(DFP) :: left, right, bottom, top, colGap, rowGap
+  INTEGER(I4B) :: nrow
+
+  nrow = 1
+  IF (obj%opts%setMultiplot) nrow = obj%opts%multiplotDims(1)
+
+  CALL Help_GetMargins(obj, left, right, bottom, top, colGap, rowGap)
+  ans = bottom + top + nrow * obj%opts%style%panelHeight + &
+        (nrow - 1) * rowGap
+END FUNCTION Help_GetPageHeight
+
+!----------------------------------------------------------------------------
+!                                                         Help_WritePaperTerm
+!----------------------------------------------------------------------------
+
+! Writes the terminal and the output of a figure preset
+SUBROUTINE Help_WritePaperTerm(obj)
+  CHARACTER(*), PARAMETER :: myName = "Help_WritePaperTerm()"
+  TYPE(GnuPlot_), INTENT(INOUT) :: obj
+
+  REAL(DFP), PARAMETER :: maxHeight = 23.0_DFP
+  REAL(DFP) :: height
+  LOGICAL(LGT) :: isok
+
+  height = Help_GetPageHeight(obj)
+
+  isok = height .LE. maxHeight
+  IF (.NOT. isok) THEN
+    CALL e%RaiseWarning(modName//'::'//myName//' - '// &
+                        '[WARNING] :: the figure height is '// &
+                        Help_Num(height)//' cm, above the 23 cm '// &
+                        'limit. Use fewer rows or a smaller panelHeight.')
+  END IF
+
+  ! pdfcairo prints a font at 4/3 of its size times fontscale, so 0.75
+  ! gives the true size
+  CALL obj%pltfile%WRITE("set term pdfcairo size "// &
+                         Help_Num(obj%opts%style%width)//"cm,"// &
+                         Help_Num(height)//'cm enhanced font "'// &
+                         obj%opts%style%fontName%chars()//","// &
+                         tostring(obj%opts%style%tickLabelSize)// &
+                         '" fontscale 0.75')
+  CALL obj%pltfile%WriteBlank()
+
+  isok = obj%opts%output%LEN() .EQ. 0
+  IF (isok) THEN
+    CALL obj%pltfile%WRITE('set output "'//obj%opts%filename//'.pdf"')
+    CALL obj%pltfile%WriteBlank()
+  ELSE
+    CALL Help_WriteOutput(obj)
+  END IF
+END SUBROUTINE Help_WritePaperTerm
+
+!----------------------------------------------------------------------------
+!                                                             Help_WriteStyle
+!----------------------------------------------------------------------------
+
+! Writes the style of a figure preset. WritePlotSetup writes the ticks of
+! the axes, because they can differ from panel to panel.
+SUBROUTINE Help_WriteStyle(obj)
+  TYPE(GnuPlot_), INTENT(INOUT) :: obj
+
+  INTEGER(I4B), PARAMETER :: pointType(GNUPLOT_MAX_CURVE_STYLES) = &
+                             [7, 5, 9, 6, 4]
+  INTEGER(I4B) :: ii
+  LOGICAL(LGT) :: isMajor, isMinor
+  CHARACTER(:), ALLOCATABLE :: astr
+
+  ASSOCIATE (style => obj%opts%style, file => obj%pltfile)
+
+    CALL file%WRITE("# preset "//style%name%chars())
+
+    ! One unit of lw is 0.5 pt in a PDF file.
+    ! lt comes before lc, because lt can reset the colour.
+    DO ii = 1, GNUPLOT_MAX_CURVE_STYLES
+      CALL file%WRITE("set style line "//tostring(ii)//' lt 1 lc rgb "'// &
+                      TRIM(style%curveColor(ii))//'" lw '// &
+                      Help_Num(2.0_DFP * style%curveWidth(ii))//" dt "// &
+                      tostring(style%curveDash(ii))//" pt "// &
+                      tostring(pointType(ii))//" ps 0.4")
+    END DO
+    CALL file%WRITE("set style data lines")
+    CALL file%WriteBlank()
+
+    CALL file%WRITE("# axes")
+    CALL file%WRITE("set border linewidth 1")
+    CALL file%WRITE('set tics scale 0.8,0.4 font ",'// &
+                    tostring(style%tickLabelSize)//'"')
+    astr = ' font ",'//tostring(style%axisLabelSize)//'"'
+    CALL file%WRITE("set xlabel"//astr)
+    CALL file%WRITE("set ylabel"//astr)
+    CALL file%WRITE("set x2label"//astr)
+    CALL file%WRITE("set y2label"//astr)
+    CALL file%WriteBlank()
+
+    CALL file%WRITE("# grid")
+    isMajor = style%majorGrid
+    isMinor = style%minorGrid .AND. style%minorTicks
+    IF (isMajor .OR. isMinor) THEN
+      astr = "set grid"
+      IF (isMajor) astr = astr//" xtics ytics"
+      IF (.NOT. isMajor) astr = astr//" noxtics noytics"
+      IF (isMinor) astr = astr//" mxtics mytics"
+      IF (.NOT. isMinor) astr = astr//" nomxtics nomytics"
+      CALL file%WRITE(astr//' back lt 1 lc rgb "#707070" lw 0.6 dt (2,4)'// &
+                      ', lt 1 lc rgb "#B8B8B8" lw 0.5 dt (2,6)')
+    ELSE
+      CALL file%WRITE("unset grid")
+    END IF
+    CALL file%WriteBlank()
+
+    CALL file%WRITE("# legend and panel labels")
+    CALL file%WRITE("set key "//style%legendPosition%chars()// &
+                    " reverse Left samplen 2.5 spacing 1.1 opaque font "// &
+                    '",'//tostring(style%legendSize)//'"')
+    CALL file%WRITE('set style textbox 1 opaque fc "white" noborder '// &
+                    "margins 0.6,0.6")
+    CALL file%WriteBlank()
+
+  END ASSOCIATE
+END SUBROUTINE Help_WriteStyle
+
+!----------------------------------------------------------------------------
+!                                                    Help_WritePaperMultiPlot
+!----------------------------------------------------------------------------
+
+! Writes the multiplot layout of a figure preset. Gnuplot wants the
+! margins and the gaps as a fraction of the page.
+SUBROUTINE Help_WritePaperMultiPlot(obj)
+  TYPE(GnuPlot_), INTENT(INOUT) :: obj
+
+  REAL(DFP) :: left, right, bottom, top, colGap, rowGap, width, height
+
+  CALL Help_GetMargins(obj, left, right, bottom, top, colGap, rowGap)
+  width = obj%opts%style%width
+  height = Help_GetPageHeight(obj)
+
+  CALL obj%pltfile%WRITE( &
+    "set multiplot layout "//tostring(obj%opts%multiplotDims(1))//", "// &
+    tostring(obj%opts%multiplotDims(2))//" margins screen "// &
+    Help_Num(left / width)//","// &
+    Help_Num(1.0_DFP - right / width)//","// &
+    Help_Num(bottom / height)//","// &
+    Help_Num(1.0_DFP - top / height)//" spacing screen "// &
+    Help_Num(colGap / width)//","//Help_Num(rowGap / height))
+END SUBROUTINE Help_WritePaperMultiPlot
 
 !----------------------------------------------------------------------------
 !

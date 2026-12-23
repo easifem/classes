@@ -16,6 +16,7 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(GnuPlot_Class) MultiPlotMethods
+USE InputUtility, ONLY: Input
 
 IMPLICIT NONE
 
@@ -34,6 +35,9 @@ END IF
 
 obj%opts%multiplotDims(1) = dims(1)
 obj%opts%multiplotDims(2) = dims(2)
+
+obj%opts%style%shareX = Input(default=.FALSE., option=shareX)
+obj%opts%style%shareY = Input(default=.FALSE., option=shareY)
 
 obj%opts%setMultiplot = .TRUE.
 obj%opts%multiplotIndex = 1

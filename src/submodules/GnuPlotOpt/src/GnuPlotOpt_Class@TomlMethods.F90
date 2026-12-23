@@ -21,7 +21,9 @@ USE GlobalData, ONLY: CHAR_LF
 USE GlobalData, ONLY: stdout
 USE InputUtility, ONLY: Input
 USE StringUtility, ONLY: UpperCase
+USE tomlf, ONLY: toml_array
 USE tomlf, ONLY: toml_get => get_value
+USE tomlf, ONLY: toml_len => len
 USE tomlf, ONLY: toml_serialize
 USE TomlUtility, ONLY: GetValue
 USE TomlUtility, ONLY: GetValue_
@@ -640,6 +642,8 @@ SUBROUTINE ImportPlotOptsFromToml(obj, table)
                 VALUE=obj%plotOpts%dataStyle, &
                 default_value=defaultOpt%dataStyle, &
                 origin=origin, stat=stat, isfound=isok)
+  ! A preset has its own data style
+  IF (.NOT. isok .AND. obj%style%isActive) obj%plotOpts%dataStyle = ""
 
   CALL GetValue(table=node, key="dataScale", VALUE=tmpstrVec, &
                 origin=origin, stat=stat, isFound=isok)
@@ -730,6 +734,211 @@ SUBROUTINE ImportSplotOptsFromToml(obj, table)
 END SUBROUTINE ImportSplotOptsFromToml
 
 !----------------------------------------------------------------------------
+!                                                        ImportPresetFromToml
+!----------------------------------------------------------------------------
+
+! Selects the preset, if the table has the key preset
+SUBROUTINE ImportPresetFromToml(obj, table)
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "ImportPresetFromToml()"
+#endif
+  CLASS(GnuPlotOpt_), INTENT(INOUT) :: obj
+  TYPE(toml_table), INTENT(INOUT) :: table
+
+  INTEGER(I4B) :: stat, origin
+  LOGICAL(LGT) :: isok
+  TYPE(String) :: name
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
+  CALL GetValue(table=table, key="preset", VALUE=name, default_value="", &
+                origin=origin, stat=stat, isfound=isok)
+  IF (isok) CALL obj%SetPreset(name%chars())
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+END SUBROUTINE ImportPresetFromToml
+
+!----------------------------------------------------------------------------
+!                                                         ImportStyleFromToml
+!----------------------------------------------------------------------------
+
+! Reads the tables that change the active preset. A missing key keeps its
+! value.
+SUBROUTINE ImportStyleFromToml(obj, table)
+  CHARACTER(*), PARAMETER :: myName = "ImportStyleFromToml()"
+  CLASS(GnuPlotOpt_), INTENT(INOUT) :: obj
+  TYPE(toml_table), INTENT(INOUT) :: table
+
+  INTEGER(I4B) :: stat
+  LOGICAL(LGT) :: isok, isStyle
+  TYPE(toml_table), POINTER :: node
+  TYPE(toml_array), POINTER :: array
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
+  isStyle = .FALSE.
+
+  CALL Help_GetNode("size", node)
+  IF (ASSOCIATED(node)) THEN
+    CALL Help_GetReal(node, "width", obj%style%width)
+    CALL Help_GetReal(node, "panelHeight", obj%style%panelHeight)
+    CALL Help_GetReal(node, "rowGap", obj%style%rowGap)
+    CALL Help_GetReal(node, "colGap", obj%style%colGap)
+    CALL Help_GetReal(node, "leftMargin", obj%style%leftMargin)
+  END IF
+
+  CALL Help_GetNode("font", node)
+  IF (ASSOCIATED(node)) THEN
+    CALL Help_GetString(node, "name", obj%style%fontName)
+    CALL Help_GetInt(node, "axisLabel", obj%style%axisLabelSize)
+    CALL Help_GetInt(node, "tickLabel", obj%style%tickLabelSize)
+    CALL Help_GetInt(node, "legend", obj%style%legendSize)
+    CALL Help_GetInt(node, "panelLabel", obj%style%panelLabelSize)
+  END IF
+
+  CALL Help_GetNode("grid", node)
+  IF (ASSOCIATED(node)) THEN
+    CALL Help_GetBool(node, "major", obj%style%majorGrid)
+    CALL Help_GetBool(node, "minor", obj%style%minorGrid)
+  END IF
+
+  CALL Help_GetNode("ticks", node)
+  IF (ASSOCIATED(node)) THEN
+    CALL Help_GetBool(node, "minor", obj%style%minorTicks)
+    CALL Help_GetBool(node, "mirror", obj%style%mirrorTicks)
+  END IF
+
+  CALL Help_GetNode("legend", node)
+  IF (ASSOCIATED(node)) &
+    CALL Help_GetString(node, "position", obj%style%legendPosition)
+
+  CALL Help_GetNode("panel", node)
+  IF (ASSOCIATED(node)) &
+    CALL Help_GetString(node, "labelPosition", &
+                        obj%style%panelLabelPosition)
+
+  array => NULL()
+  CALL toml_get(table, "curve", array, requested=.FALSE., stat=stat)
+  isok = ASSOCIATED(array)
+  IF (isok) THEN
+    isStyle = .TRUE.
+    CALL Help_GetCurves(array)
+  END IF
+
+  isok = isStyle .AND. .NOT. obj%style%isActive
+  IF (isok) THEN
+    CALL e%RaiseWarning('GnuPlotOpt_Class::'//myName//' - '// &
+                        '[WARNING] :: the tables size, font, grid, '// &
+                        'ticks, legend, panel and curve need a preset; '// &
+                        'they are ignored')
+  END IF
+
+  node => NULL()
+  array => NULL()
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+
+CONTAINS
+
+  ! node is null if table does not have the sub-table name
+  SUBROUTINE Help_GetNode(name, node)
+    CHARACTER(*), INTENT(IN) :: name
+    TYPE(toml_table), POINTER, INTENT(OUT) :: node
+
+    INTEGER(I4B) :: stat0
+
+    node => NULL()
+    CALL toml_get(table, name, node, requested=.FALSE., stat=stat0)
+    IF (ASSOCIATED(node)) isStyle = .TRUE.
+  END SUBROUTINE Help_GetNode
+
+  ! The parentheses make a copy, so that VALUE is not also the default
+  SUBROUTINE Help_GetReal(node, key, val)
+    TYPE(toml_table), INTENT(INOUT) :: node
+    CHARACTER(*), INTENT(IN) :: key
+    REAL(DFP), INTENT(INOUT) :: val
+
+    CALL GetValue(table=node, key=key, VALUE=val, default_value=(val))
+  END SUBROUTINE Help_GetReal
+
+  SUBROUTINE Help_GetInt(node, key, val)
+    TYPE(toml_table), INTENT(INOUT) :: node
+    CHARACTER(*), INTENT(IN) :: key
+    INTEGER(I4B), INTENT(INOUT) :: val
+
+    CALL GetValue(table=node, key=key, VALUE=val, default_value=(val))
+  END SUBROUTINE Help_GetInt
+
+  SUBROUTINE Help_GetBool(node, key, val)
+    TYPE(toml_table), INTENT(INOUT) :: node
+    CHARACTER(*), INTENT(IN) :: key
+    LOGICAL(LGT), INTENT(INOUT) :: val
+
+    CALL GetValue(table=node, key=key, VALUE=val, default_value=(val))
+  END SUBROUTINE Help_GetBool
+
+  SUBROUTINE Help_GetString(node, key, val)
+    TYPE(toml_table), INTENT(INOUT) :: node
+    CHARACTER(*), INTENT(IN) :: key
+    TYPE(String), INTENT(INOUT) :: val
+
+    TYPE(String) :: temp
+    LOGICAL(LGT) :: isFound
+
+    CALL GetValue(table=node, key=key, VALUE=temp, default_value="", &
+                  isFound=isFound)
+    IF (isFound) val = temp
+  END SUBROUTINE Help_GetString
+
+  ! Entry ii of the array is for curve ii
+  SUBROUTINE Help_GetCurves(array)
+    TYPE(toml_array), INTENT(INOUT) :: array
+
+    TYPE(toml_table), POINTER :: curve
+    TYPE(String) :: color
+    INTEGER(I4B) :: ii, tsize, stat0
+
+    tsize = toml_len(array)
+
+    IF (tsize .GT. GNUPLOT_MAX_CURVE_STYLES) THEN
+      CALL e%RaiseWarning('GnuPlotOpt_Class::'//myName//' - '// &
+                          '[WARNING] :: a preset has 5 curve styles; '// &
+                          'the other curve tables are ignored')
+      tsize = GNUPLOT_MAX_CURVE_STYLES
+    END IF
+
+    DO ii = 1, tsize
+      curve => NULL()
+      CALL toml_get(array, ii, curve, stat=stat0)
+      IF (.NOT. ASSOCIATED(curve)) CYCLE
+
+      CALL Help_GetString(curve, "title", obj%style%curveTitle(ii))
+      CALL Help_GetReal(curve, "lineWidth", obj%style%curveWidth(ii))
+      CALL Help_GetInt(curve, "dashType", obj%style%curveDash(ii))
+
+      color = obj%style%curveColor(ii)
+      CALL Help_GetString(curve, "color", color)
+      obj%style%curveColor(ii) = color%chars()
+    END DO
+
+    curve => NULL()
+  END SUBROUTINE Help_GetCurves
+
+END SUBROUTINE ImportStyleFromToml
+
+!----------------------------------------------------------------------------
 !                                                          ImportFromToml1
 !----------------------------------------------------------------------------
 
@@ -742,6 +951,10 @@ CHARACTER(*), PARAMETER :: myName = "obj_ImportFromToml1()"
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
+
+! The preset comes first, so that the other keys can change it
+CALL ImportPresetFromToml(obj, table)
+CALL ImportStyleFromToml(obj, table)
 
 CALL ImportFileNameFromToml(obj, table)
 

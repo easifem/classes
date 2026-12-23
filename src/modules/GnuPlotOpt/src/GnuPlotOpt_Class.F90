@@ -34,8 +34,13 @@ PUBLIC :: GnuPlotLabel_
 PUBLIC :: GnuPlotAxis_
 PUBLIC :: GnuPlotTick_
 PUBLIC :: GnuPlotPlotOpts_
+PUBLIC :: GnuPlotStyle_
+PUBLIC :: GNUPLOT_MAX_CURVE_STYLES
 
 INTEGER(I4B), PARAMETER :: NOT_INITIALIZED = -32000
+
+INTEGER(I4B), PARAMETER :: GNUPLOT_MAX_CURVE_STYLES = 5
+!! Number of curve styles in `GnuPlotStyle_`
 
 !----------------------------------------------------------------------------
 !
@@ -143,6 +148,84 @@ TYPE :: GnuPlotSplotOpts_
 END TYPE GnuPlotSplotOpts_
 
 !----------------------------------------------------------------------------
+!                                                              GnuPlotStyle_
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-23
+! summary: Look of a figure for papers, filled by a preset
+!
+! A preset sets all components of this type. See
+! [[GnuPlotOpt_:SetPreset]]. You can change a component afterwards.
+!
+! The style does not set the number of panels. The program does that with
+! [[GnuPlot_:multiplot]].
+!
+! Lengths are in cm. Font sizes and line widths are in points.
+
+TYPE :: GnuPlotStyle_
+  LOGICAL(LGT) :: isActive = .FALSE.
+  !! If false, the plot does not use this style
+  TYPE(String) :: name
+  !! Name of the preset, for example `"paper_graph_1"`
+
+  REAL(DFP) :: width = 9.0_DFP
+  !! Width of the figure
+  REAL(DFP) :: panelHeight = 5.0_DFP
+  !! Height of the plot box of one panel, without labels
+  REAL(DFP) :: rowGap = 0.5_DFP
+  !! Gap between two rows that share the x axis.
+  !! Rows with separate x axes get more space, for the labels.
+  REAL(DFP) :: colGap = 0.6_DFP
+  !! Gap between two columns that share the y axis.
+  !! Columns with separate y axes get more space, for the labels.
+  REAL(DFP) :: leftMargin = 1.5_DFP
+  !! Space for the y label and tick labels. Only a multiplot uses it.
+
+  TYPE(String) :: fontName
+  !! Font of all texts
+  INTEGER(I4B) :: axisLabelSize = 10
+  !! Font size of the axis labels
+  INTEGER(I4B) :: tickLabelSize = 8
+  !! Font size of the tick labels and of the title
+  INTEGER(I4B) :: legendSize = 8
+  !! Font size of the legend
+  INTEGER(I4B) :: panelLabelSize = 8
+  !! Font size of the panel labels, such as (a). They are bold.
+
+  LOGICAL(LGT) :: majorGrid = .TRUE.
+  !! Draw dotted grid lines at the major ticks
+  LOGICAL(LGT) :: minorGrid = .TRUE.
+  !! Draw dotted grid lines at the minor ticks
+  LOGICAL(LGT) :: minorTicks = .TRUE.
+  !! Draw minor ticks
+  LOGICAL(LGT) :: mirrorTicks = .TRUE.
+  !! Draw ticks also on the top and on the right side
+
+  TYPE(String) :: legendPosition
+  !! Position of the legend, for example `"top right"`
+  TYPE(String) :: panelLabelPosition
+  !! Corner of the panel label: `"top left"`, `"top right"`,
+  !! `"bottom left"` or `"bottom right"`
+
+  REAL(DFP) :: curveWidth(GNUPLOT_MAX_CURVE_STYLES) = 1.0_DFP
+  !! Line width of each curve
+  CHARACTER(7) :: curveColor(GNUPLOT_MAX_CURVE_STYLES) = "#000000"
+  !! Colour of each curve
+  INTEGER(I4B) :: curveDash(GNUPLOT_MAX_CURVE_STYLES) = 1
+  !! Gnuplot dash type of each curve
+  TYPE(String) :: curveTitle(GNUPLOT_MAX_CURVE_STYLES)
+  !! Legend text of each curve. If empty, the program gives the text.
+
+  LOGICAL(LGT) :: shareX = .FALSE.
+  !! The rows of a multiplot share the x axis. `multiplot` sets it.
+  LOGICAL(LGT) :: shareY = .FALSE.
+  !! The columns of a multiplot share the y axis. `multiplot` sets it.
+  TYPE(String) :: panelText
+  !! Text after the letter in the label of the next panel
+END TYPE GnuPlotStyle_
+
+!----------------------------------------------------------------------------
 !
 !----------------------------------------------------------------------------
 
@@ -155,6 +238,9 @@ TYPE :: GnuplotOpt_
   TYPE(GnuPlotPlotOpts_) :: plotOpts
 
   TYPE(GnuPlotSplotOpts_) :: splotOpts
+
+  TYPE(GnuPlotStyle_) :: style
+  !! Look of the figure. A preset fills it.
 
   LOGICAL(LGT) :: isInitiated = .FALSE.
 
@@ -244,6 +330,8 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: Reset => obj_Reset
   PROCEDURE, PUBLIC, PASS(obj) :: SetUseDefaultPreset => &
     obj_SetUseDefaultPreset
+  PROCEDURE, PUBLIC, PASS(obj) :: SetPreset => obj_SetPreset
+  !! Select a figure preset by its name
 
   ! @TomlMethods
   PROCEDURE, PASS(obj) :: ImportFromToml1 => obj_ImportFromToml1
@@ -1392,6 +1480,48 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
+!                                                      SetPreset@SetMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-23
+! summary: Selects a figure preset by its name
+!
+! A preset sets the look of a figure for a paper: the size, the gaps, the
+! fonts, the ticks, the grid, the legend and the curve styles.
+! The routine stores these values in `obj%style`.
+! You can change them afterwards, for example `obj%style%panelHeight`.
+!
+! The names are:
+!
+! - `"paper_graph_1"`: 9 cm wide, half of the page width,
+! - `"paper_graph_2"`: 14 cm wide, one and a half columns,
+! - `"paper_graph_3"`: 19 cm wide, the full page width,
+! - `"default"`: no preset; the plot looks as it does without this call.
+!
+! The case of the letters does not matter.
+! An unknown name does not change the preset. It is an error in debug
+! builds.
+!
+! With a paper preset, the plot does not use the settings of
+! `useDefaultPreset`.
+!
+! Examples
+!
+! - [test 1](|classes|GnuPlot/examples/SetPreset_test_1.F90)
+!
+! See also: [[GnuPlotStyle_]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_SetPreset(obj, name)
+    CLASS(GnuPlotOpt_), INTENT(INOUT) :: obj
+    !! the options object
+    CHARACTER(*), INTENT(IN) :: name
+    !! name of the preset
+  END SUBROUTINE obj_SetPreset
+END INTERFACE
+
+!----------------------------------------------------------------------------
 !                                                     ImportFromToml@Methods
 !----------------------------------------------------------------------------
 
@@ -1415,16 +1545,40 @@ END INTERFACE
 ! - `plotOpts`, a sub-table with `dataStyle` and `dataScale`
 ! - `splotOpts`, a sub-table with `fill`, `numLevels`, `levels` and
 !   `paletteName`
+! - `preset`, the name of a figure preset; see [[GnuPlotOpt_:SetPreset]]
+!
+! The next keys change the preset. The routine reads them after `preset`.
+! A missing key keeps the value of the preset.
+!
+! - `size`, a sub-table with `width`, `panelHeight`, `rowGap`, `colGap`
+!   and `leftMargin`, in cm
+! - `font`, a sub-table with `name`, `axisLabel`, `tickLabel`, `legend`
+!   and `panelLabel`; the sizes are in points
+! - `grid`, a sub-table with `major` and `minor`
+! - `ticks`, a sub-table with `minor` and `mirror`
+! - `legend`, a sub-table with `position`
+! - `panel`, a sub-table with `labelPosition`
+! - `curve`, an array of tables with `title`, `lineWidth`, `color` and
+!   `dashType`; the first table is for the first curve
+!
+! Without the key `preset`, the routine keeps the preset that the program
+! selected. If no preset is active, it ignores these tables and raises a
+! warning.
 !
 ! The routine skips a missing axis sub-table.
 ! A `splotOpts` table replaces the old `levels`. Without the key
 ! `levels`, it removes them.
 ! An axis name defaults to `x`, `x2`, `y`, `y2`, `z` and `cb`.
 !
+! Changes:
+!   - 2026-12-23: reads `preset` and the tables that change it
+!
 ! Examples
 !
 ! - [test 2](|classes|GnuPlotOpt/examples/ImportFromToml_test_2.F90)
 ! - [test 3](|classes|GnuPlotOpt/examples/ImportFromToml_test_3.F90)
+! - [test 4](|classes|GnuPlot/examples/SetPreset_test_1.F90)
+!   with a preset
 !
 ! See also: [[GnuPlotOpt_:ImportFromToml2]]
 

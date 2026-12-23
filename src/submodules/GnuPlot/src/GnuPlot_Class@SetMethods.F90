@@ -263,6 +263,22 @@ CALL obj%opts%SetUseDefaultPreset(abool)
 END PROCEDURE obj_SetUseDefaultPreset
 
 !----------------------------------------------------------------------------
+!                                                                  SetPreset
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_SetPreset
+CALL obj%opts%SetPreset(name)
+END PROCEDURE obj_SetPreset
+
+!----------------------------------------------------------------------------
+!                                                              SetPanelLabel
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_SetPanelLabel
+obj%opts%style%panelText = TRIM(text)
+END PROCEDURE obj_SetPanelLabel
+
+!----------------------------------------------------------------------------
 !
 !----------------------------------------------------------------------------
 

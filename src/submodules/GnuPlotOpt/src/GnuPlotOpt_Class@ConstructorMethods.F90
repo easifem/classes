@@ -69,6 +69,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 CALL Help_ResetPlotOpts(obj%plotOpts)
 CALL Help_ResetSplotOpts(obj%splotOpts)
+CALL Help_ResetStyle(obj%style)
 
 obj%isInitiated = .FALSE.
 obj%runAfterWrite = .TRUE.
@@ -158,6 +159,30 @@ SUBROUTINE Help_ResetSplotOpts(obj)
                           '[END] ')
 #endif
 END SUBROUTINE Help_ResetSplotOpts
+
+!----------------------------------------------------------------------------
+!                                                             Help_ResetStyle
+!----------------------------------------------------------------------------
+
+! INTENT(OUT) frees the memory and sets the defaults of the type
+SUBROUTINE Help_ResetStyle(obj)
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "Help_ResetStyle()"
+#endif
+  TYPE(GnuPlotStyle_), INTENT(OUT) :: obj
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
+  obj%isActive = .FALSE.
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+END SUBROUTINE Help_ResetStyle
 
 !----------------------------------------------------------------------------
 !                                                             Help_ResetLabel
@@ -254,6 +279,13 @@ CALL Help_DisplayLine("commandline", obj%commandline%chars(), unitno)
 CALL Display(obj%runAfterWrite, "runAfterWrite: ", unitno)
 CALL Display(obj%pauseAfterDraw, "pauseAfterDraw: ", unitno)
 CALL Display(obj%useDefaultPreset, "useDefaultPreset: ", unitno)
+
+isok = obj%style%isActive
+IF (isok) THEN
+  CALL Help_DisplayLine("preset", obj%style%name%chars(), unitno)
+  CALL Display(obj%style%width, "width (cm): ", unitno)
+  CALL Display(obj%style%panelHeight, "panelHeight (cm): ", unitno)
+END IF
 
 CALL Display(obj%useDefaultTerm, "useDefaultTerm: ", unitno)
 isok = .NOT. obj%useDefaultTerm

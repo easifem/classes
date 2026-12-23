@@ -1,0 +1,24 @@
+# Tutorial 2: three rows that share the time axis
+
+[plot]
+preset = "paper_graph_3"      # 19 cm wide
+filename = "tutorial_2"
+
+[plot.size]
+panelHeight = 2.5             # cm, the preset has 5 cm
+
+[plot.panel]
+labelPosition = "top right"
+
+[plot.x.label]
+text = "Time (s)"
+
+[plot.y.label]
+text = "u (mm)"
+
+# With a shared axis, all panels need the same limits
+[plot.x.tick]
+lims = [0.0, 10.0]
+
+[plot.y.tick]
+lims = [-1.0, 1.0]

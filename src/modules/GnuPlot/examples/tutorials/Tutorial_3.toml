@@ -1,0 +1,35 @@
+# Tutorial 3: three columns that share the depth axis
+
+[plot]
+preset = "paper_graph_3"      # 19 cm wide
+filename = "tutorial_3"
+
+[plot.size]
+panelHeight = 7.5             # cm
+
+[plot.panel]
+labelPosition = "top right"
+
+[plot.legend]
+position = "bottom left"
+
+[plot.x.label]
+text = "u / u_0"
+
+[plot.y.label]
+text = "Depth (m)"
+
+[plot.x.tick]
+lims = [0.0, 1.0]
+
+[plot.y.tick]
+lims = [10.0, 0.0]            # the depth increases downwards
+
+[[plot.curve]]
+title = "1 year"
+
+[[plot.curve]]
+title = "2 years"
+
+[[plot.curve]]
+title = "4 years"

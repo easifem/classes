@@ -19,6 +19,7 @@ SUBMODULE(GnuPlotOpt_Class) SetMethods
 USE InputUtility, ONLY: Input
 USE String_Class, ONLY: Reallocate
 USE String_Class, ONLY: StrJoin
+USE StringUtility, ONLY: LowerCase
 USE StringUtility, ONLY: UpperCase
 IMPLICIT NONE
 
@@ -941,6 +942,68 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_SetUseDefaultPreset
+
+!----------------------------------------------------------------------------
+!                                                                  SetPreset
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_SetPreset
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_SetPreset()"
+#endif
+TYPE(GnuPlotStyle_) :: style
+CHARACTER(:), ALLOCATABLE :: name0
+REAL(DFP) :: width
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+name0 = LowerCase(TRIM(ADJUSTL(name)))
+
+SELECT CASE (name0)
+CASE ("default")
+  obj%style = style
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+  RETURN
+CASE ("paper_graph_1")
+  width = 9.0_DFP
+CASE ("paper_graph_2")
+  width = 14.0_DFP
+CASE ("paper_graph_3")
+  width = 19.0_DFP
+CASE DEFAULT
+#ifdef DEBUG_VER
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+                    '[INTERNAL ERROR] :: unknown preset '//name0)
+#endif
+  RETURN
+END SELECT
+
+! style has the default values of GnuPlotStyle_. Its strings stay empty,
+! because gfortran does not free them at the end of the routine.
+obj%style = style
+obj%style%width = width
+obj%style%isActive = .TRUE.
+obj%style%name = name0
+obj%style%fontName = "Times New Roman"
+obj%style%legendPosition = "top right"
+obj%style%panelLabelPosition = "top left"
+
+! Okabe-Ito colours: blue, vermillion, green, black and purple
+obj%style%curveColor = ["#0072B2", "#D55E00", "#009E73", "#000000", "#CC79A7"]
+! solid, dashed, dash-dot, dotted and dash-dot-dot
+obj%style%curveDash = [1, 2, 4, 3, 5]
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_SetPreset
 
 !----------------------------------------------------------------------------
 !
