@@ -246,6 +246,7 @@ SUBROUTINE ImportIpTypeFromToml(table, origin, STAT, ipType, &
 
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "ImportIpTypeFromToml()"
+  LOGICAL(LGT) :: isok
 #endif
 
   TYPE(String) :: ipType_char
@@ -261,6 +262,13 @@ SUBROUTINE ImportIpTypeFromToml(table, origin, STAT, ipType, &
     isFound=isFound)
 
   ipType = InterpolationPoint_ToInteger(ipType_char%chars())
+
+#ifdef DEBUG_VER
+  isok = ipType .GT. 0_I4B
+  CALL AssertError1(isok, myName, &
+                    "unknown name in the key ipType: "// &
+                    ipType_char%chars())
+#endif
 
   ipType_char = ''
 
