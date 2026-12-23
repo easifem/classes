@@ -1,5 +1,7 @@
 ! Import_test_1: IMPORT reads back the field that Export wrote
 ! - space: the values of every element are equal after the round trip
+! - IMPORT keeps the input of ImportFromToml: IsActive, IsVarying and
+!   IsMassProportional are the ones of the exported object
 
 PROGRAM main
 USE AbstractMesh_Class, ONLY: AbstractMesh_
@@ -66,6 +68,12 @@ DO iel = 1, SIZE(nips)
   IF (n1 .GT. 0) isok = isok .AND. ALL(a1(:, 1:n1) .EQ. a2(:, 1:n1))
 END DO
 CALL OK(isok, "the values of every element are equal")
+CALL OK(obj%IsActive() .AND. obj2%IsActive(), &
+        "IMPORT keeps the input: IsActive is true")
+CALL OK(obj2%IsVarying() .EQV. obj%IsVarying(), &
+        "IMPORT keeps the input: IsVarying")
+CALL OK(obj2%IsMassProportional() .EQV. obj%IsMassProportional(), &
+        "IMPORT keeps the input: IsMassProportional")
 
 CONTAINS
 
