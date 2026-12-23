@@ -72,7 +72,7 @@ CALL AssertError2(SIZE(VALUE), obj%spaceCompo, myName, &
                   "a=SIZE(VALUE), b=obj%spaceCompo")
 #endif
 
-#include "./localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 #ifdef DEBUG_VER
 isok = .NOT. obj%isIntTempVecInUse
@@ -492,7 +492,7 @@ CALL AssertError2(SIZE(VALUE), SIZE(globalNode), &
 
 #endif
 
-#include "./localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 #ifdef DEBUG_VER
 isok = .NOT. obj%isIntTempVecInUse
@@ -547,7 +547,7 @@ CALL AssertError1(obj%fieldType .NE. TypeFieldOpt%constant, myName, &
                   'Not callable for constant vector field')
 #endif
 
-#include "./localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 indx = GetNodeLoc(obj=obj%dof, idof=spaceCompo, nodenum=globalNode)
 

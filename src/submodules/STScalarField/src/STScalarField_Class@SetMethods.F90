@@ -75,7 +75,7 @@ CALL AssertError2(myint1, myint2, myName, &
                   "a=SIZE(VALUE), b=obj%timeCompo")
 #endif
 
-#include "./include/localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 #ifdef DEBUG_VER
 isok = .NOT. obj%isIntTempVecInUse
@@ -504,7 +504,7 @@ CALL AssertError2(SIZE(VALUE), SIZE(globalNode), &
                   myName, 'a=SIZE(VALUE), b=size(globalNode)')
 #endif
 
-#include "./include/localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 #ifdef DEBUG_VER
 isok = .NOT. obj%isIntTempVecInUse
@@ -563,7 +563,7 @@ isok = obj%fieldType .NE. TypeField%constant
 CALL AssertError1(isok, myName, 'Not callable for constant STScalar field')
 #endif
 
-#include "./include/localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 indx = GetNodeLoc(obj=obj%dof, idof=timeCompo, nodenum=globalNode)
 
@@ -603,7 +603,7 @@ CALL AssertError1(isok, myName, &
                   'Not callable for constant STScalar field')
 #endif
 
-#include "./include/localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 SELECT CASE (VALUE%vartype)
 

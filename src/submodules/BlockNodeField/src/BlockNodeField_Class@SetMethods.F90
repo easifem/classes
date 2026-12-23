@@ -108,7 +108,7 @@ CALL AssertError1(obj%isInitiated(), myName, &
                   'BlockNodeField_::obj is not initiated')
 #endif
 
-#include "./localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 indx = GetNodeLoc(obj=obj%dof, nodenum=globalNode, ivar=ivar, idof=idof)
 
@@ -143,7 +143,7 @@ CALL AssertError1(obj%IsInitiated(), myName, &
                   'BlockNodeField_::obj is not initiated')
 #endif
 
-#include "./localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 tsize = obj%dof .tDOF. ivar
 ALLOCATE (indx(tsize), idof(tsize), areal(tsize))
@@ -194,7 +194,7 @@ CALL AssertError2(SIZE(VALUE), &
                   "a=size(value), b=size(globalNode) * (obj%tDOF%ivar)")
 #endif
 
-#include "./localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 CALL GetIndex_(obj=obj%dof, nodenum=globalNode, ivar=ivar, ans=indx, &
                tsize=tsize)
@@ -260,7 +260,7 @@ CALL AssertError2(SIZE(VALUE), SIZE(globalNode), myName, &
                   "a=size(value), b=size(globalNode)")
 #endif
 
-#include "./localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 CALL GetNodeLoc_(obj=obj%dof, ans=indx, tsize=tsize, ivar=ivar, &
                  idof=idof, nodenum=globalNode)
@@ -299,7 +299,7 @@ CALL AssertError2(SIZE(VALUE), SIZE(globalNode), myName, &
                   "a=size(value), b=size(globalNode)")
 #endif
 
-#include "./localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 CALL GetNodeLoc_(obj=obj%dof, ans=indx, tsize=tsize, ivar=ivar, &
                  spaceCompo=spaceCompo, timeCompo=timeCompo, &
@@ -368,7 +368,7 @@ CALL AssertError2(SIZE(VALUE), &
                   "a=size(value), b=size(globalNode)*size(timeCompo)")
 #endif
 
-#include "./localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 CALL GetNodeLoc_(obj=obj%dof, ivar=ivar, spaceCompo=spaceCompo, &
                  timeCompo=timeCompo, nodenum=globalNode, ans=indx, &
@@ -436,7 +436,7 @@ CALL AssertError2(SIZE(VALUE), &
                   "a=size(value), b=size(globalNode)*size(spaceCompo)")
 #endif
 
-#include "./localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 CALL GetNodeLoc_(obj=obj%dof, ivar=ivar, spaceCompo=spaceCompo, &
                  timeCompo=timeCompo, nodenum=globalNode, ans=indx, &
@@ -498,7 +498,7 @@ CALL AssertError1(obj%IsInitiated(), myName, &
 
 #endif
 
-#include "./localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 indx = GetNodeLoc(obj=obj%dof, nodenum=globalNode, ivar=ivar, &
                   spaceCompo=spaceCompo, timeCompo=timeCompo)
@@ -533,7 +533,7 @@ CALL AssertError1(obj%IsInitiated(), myName, &
                   'BlockNodeField_::obj is not initiated')
 #endif
 
-#include "./localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 CALL GetNodeLoc_(obj=obj%dof, ivar=ivar, spaceCompo=spaceCompo, &
                  timeCompo=timeCompo, nodenum=globalNode, ans=indx, &
@@ -571,7 +571,7 @@ CALL AssertError1(obj%isInitiated(), myName, &
                   'BlockNodeField_::obj is not initiated')
 #endif
 
-#include "./localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 CALL GetNodeLoc_(obj=obj%dof, ivar=ivar, spaceCompo=spaceCompo, &
                  timeCompo=timeCompo, nodenum=globalNode, ans=indx, &

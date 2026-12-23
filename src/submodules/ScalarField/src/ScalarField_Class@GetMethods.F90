@@ -45,7 +45,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-#include "./include/localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 #ifdef DEBUG_VER
 ! node n is at index n only with one DOF per node
@@ -101,7 +101,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-#include "./include/localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 #ifdef DEBUG_VER
 ! node n is at index n only with one DOF per node
@@ -133,7 +133,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-#include "./include/localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 #ifdef DEBUG_VER
 CALL AssertError1(VALUE%isInit, myName, &
@@ -169,7 +169,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-#include "./include/localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 CALL obj%Get(VALUE=VALUE, globalNode=globalNode, islocal=islocal)
 

@@ -11,7 +11,7 @@ plugin (skill `easifem-conventions`) for the coding rules.
 | `CMakeLists.txt` | One library `easifemClasses`; needs `easifemBase` (`find_package`). Adds `DEBUG_VER` only for `CMAKE_BUILD_TYPE=Debug`. |
 | `src/modules/<M>/` | Public interfaces: `CMakeLists.txt`, `src/`, and `examples/`. |
 | `src/submodules/<M>/` | Implementations: `CMakeLists.txt` and `src/`. |
-| `src/submodules/include/` | Shared include files (`errors.F90`, `deallocate_vector*.F90`, `display_vector*.F90`, `reallocate_vector*.F90`, ...). |
+| `src/submodules/include/` | Shared include files (`errors.F90`, `localNodeError.F90`, `deallocate_vector*.F90`, `display_vector*.F90`, `reallocate_vector*.F90`, ...). |
 | `cmake/` | `Config.cmake.in` and `packaging.cmake`. |
 | `doc/formal.md` | Project file of the doc generator; `src_dir` lists the documented modules. |
 | `docs/` | Generated API pages (`docs/api/`) and notes. Ignored by git. |

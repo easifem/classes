@@ -228,7 +228,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-#include "./localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 IF (storageFMT .EQ. NODES_FMT) THEN
   dim1 = obj%spaceCompo
@@ -281,7 +281,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-#include "./localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 #ifdef DEBUG_VER
 isok = (spaceCompo .GE. 1) .AND. (spaceCompo .LE. obj%spaceCompo)
@@ -318,7 +318,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-#include "./localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 #ifdef DEBUG_VER
 isok = (spaceCompo .GE. 1) .AND. (spaceCompo .LE. obj%spaceCompo)
@@ -354,7 +354,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-#include "./localNodeError.F90"
+#include "../../include/localNodeError.F90"
 
 ncol = obj%timeCompo
 

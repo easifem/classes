@@ -442,7 +442,7 @@ ivar0 = Input(default=math%one_i, option=ivar)
 #ifdef DEBUG_VER
 isok = PRESENT(islocal)
 IF (isok) THEN
-  CALL AssertError1(islocal, myName, "islocal should be .true.")
+#include "../../include/localNodeError.F90"
 END IF
 #endif
 
