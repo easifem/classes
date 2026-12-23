@@ -683,6 +683,7 @@ SUBROUTINE ImportSplotOptsFromToml(obj, table)
   TYPE(toml_table), POINTER :: node
   CHARACTER(*), PARAMETER :: tomlName = "splotOpts"
   REAL(DFP), ALLOCATABLE :: tempVec(:)
+  CHARACTER(:), ALLOCATABLE :: paletteName
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -720,9 +721,13 @@ SUBROUTINE ImportSplotOptsFromToml(obj, table)
     IF (ALLOCATED(obj%splotOpts%levels)) DEALLOCATE (obj%splotOpts%levels)
   END IF
 
+  ! A colour map preset has already set the palette
+  paletteName = defaultOpt%paletteName
+  IF (obj%style%isColorMap) paletteName = obj%splotOpts%paletteName%chars()
+
   CALL GetValue(table=node, key="paletteName", &
                 VALUE=obj%splotOpts%paletteName, &
-                default_value=defaultOpt%paletteName, &
+                default_value=paletteName, &
                 origin=origin, stat=stat, isfound=isok)
 
   node => NULL()
