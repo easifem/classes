@@ -134,27 +134,27 @@ END PROCEDURE func_Multiplication_obj_mono
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_Multiplication_mono_Int8
-#include "./inc/Monomial3D_Class_Multiplication_obj_scalar.inc"
+#include "./include/Monomial3D_Class_Multiplication_obj_scalar.F90"
 END PROCEDURE func_Multiplication_mono_Int8
 !!
 MODULE PROCEDURE func_Multiplication_mono_Int16
-#include "./inc/Monomial3D_Class_Multiplication_obj_scalar.inc"
+#include "./include/Monomial3D_Class_Multiplication_obj_scalar.F90"
 END PROCEDURE func_Multiplication_mono_Int16
 !!
 MODULE PROCEDURE func_Multiplication_mono_Int32
-#include "./inc/Monomial3D_Class_Multiplication_obj_scalar.inc"
+#include "./include/Monomial3D_Class_Multiplication_obj_scalar.F90"
 END PROCEDURE func_Multiplication_mono_Int32
 !!
 MODULE PROCEDURE func_Multiplication_mono_Int64
-#include "./inc/Monomial3D_Class_Multiplication_obj_scalar.inc"
+#include "./include/Monomial3D_Class_Multiplication_obj_scalar.F90"
 END PROCEDURE func_Multiplication_mono_Int64
 !!
 MODULE PROCEDURE func_Multiplication_mono_Real32
-#include "./inc/Monomial3D_Class_Multiplication_obj_scalar.inc"
+#include "./include/Monomial3D_Class_Multiplication_obj_scalar.F90"
 END PROCEDURE func_Multiplication_mono_Real32
 !!
 MODULE PROCEDURE func_Multiplication_mono_Real64
-#include "./inc/Monomial3D_Class_Multiplication_obj_scalar.inc"
+#include "./include/Monomial3D_Class_Multiplication_obj_scalar.F90"
 END PROCEDURE func_Multiplication_mono_Real64
 
 !----------------------------------------------------------------------------
@@ -162,27 +162,27 @@ END PROCEDURE func_Multiplication_mono_Real64
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_Multiplication_Int8_mono
-#include "./inc/Monomial3D_Class_Multiplication_scalar_obj.inc"
+#include "./include/Monomial3D_Class_Multiplication_scalar_obj.F90"
 END PROCEDURE func_Multiplication_Int8_mono
 !!
 MODULE PROCEDURE func_Multiplication_Int16_mono
-#include "./inc/Monomial3D_Class_Multiplication_scalar_obj.inc"
+#include "./include/Monomial3D_Class_Multiplication_scalar_obj.F90"
 END PROCEDURE func_Multiplication_Int16_mono
 !!
 MODULE PROCEDURE func_Multiplication_Int32_mono
-#include "./inc/Monomial3D_Class_Multiplication_scalar_obj.inc"
+#include "./include/Monomial3D_Class_Multiplication_scalar_obj.F90"
 END PROCEDURE func_Multiplication_Int32_mono
 !!
 MODULE PROCEDURE func_Multiplication_Int64_mono
-#include "./inc/Monomial3D_Class_Multiplication_scalar_obj.inc"
+#include "./include/Monomial3D_Class_Multiplication_scalar_obj.F90"
 END PROCEDURE func_Multiplication_Int64_mono
 !!
 MODULE PROCEDURE func_Multiplication_Real32_mono
-#include "./inc/Monomial3D_Class_Multiplication_scalar_obj.inc"
+#include "./include/Monomial3D_Class_Multiplication_scalar_obj.F90"
 END PROCEDURE func_Multiplication_Real32_mono
 !!
 MODULE PROCEDURE func_Multiplication_Real64_mono
-#include "./inc/Monomial3D_Class_Multiplication_scalar_obj.inc"
+#include "./include/Monomial3D_Class_Multiplication_scalar_obj.F90"
 END PROCEDURE func_Multiplication_Real64_mono
 
 !----------------------------------------------------------------------------
@@ -190,22 +190,22 @@ END PROCEDURE func_Multiplication_Real64_mono
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_Multiplication_obj_Int8
-#include "./inc/Polynomial3D_Class_Multiplication_obj_scalar.inc"
+#include "./include/Polynomial3D_Class_Multiplication_obj_scalar.F90"
 END PROCEDURE func_Multiplication_obj_Int8
 MODULE PROCEDURE func_Multiplication_obj_Int16
-#include "./inc/Polynomial3D_Class_Multiplication_obj_scalar.inc"
+#include "./include/Polynomial3D_Class_Multiplication_obj_scalar.F90"
 END PROCEDURE func_Multiplication_obj_Int16
 MODULE PROCEDURE func_Multiplication_obj_Int32
-#include "./inc/Polynomial3D_Class_Multiplication_obj_scalar.inc"
+#include "./include/Polynomial3D_Class_Multiplication_obj_scalar.F90"
 END PROCEDURE func_Multiplication_obj_Int32
 MODULE PROCEDURE func_Multiplication_obj_Int64
-#include "./inc/Polynomial3D_Class_Multiplication_obj_scalar.inc"
+#include "./include/Polynomial3D_Class_Multiplication_obj_scalar.F90"
 END PROCEDURE func_Multiplication_obj_Int64
 MODULE PROCEDURE func_Multiplication_obj_Real32
-#include "./inc/Polynomial3D_Class_Multiplication_obj_scalar.inc"
+#include "./include/Polynomial3D_Class_Multiplication_obj_scalar.F90"
 END PROCEDURE func_Multiplication_obj_Real32
 MODULE PROCEDURE func_Multiplication_obj_Real64
-#include "./inc/Polynomial3D_Class_Multiplication_obj_scalar.inc"
+#include "./include/Polynomial3D_Class_Multiplication_obj_scalar.F90"
 END PROCEDURE func_Multiplication_obj_Real64
 
 !----------------------------------------------------------------------------
@@ -213,22 +213,22 @@ END PROCEDURE func_Multiplication_obj_Real64
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE func_Multiplication_Int8_obj
-#include "./inc/Polynomial3D_Class_Multiplication_scalar_obj.inc"
+#include "./include/Polynomial3D_Class_Multiplication_scalar_obj.F90"
 END PROCEDURE func_Multiplication_Int8_obj
 MODULE PROCEDURE func_Multiplication_Int16_obj
-#include "./inc/Polynomial3D_Class_Multiplication_scalar_obj.inc"
+#include "./include/Polynomial3D_Class_Multiplication_scalar_obj.F90"
 END PROCEDURE func_Multiplication_Int16_obj
 MODULE PROCEDURE func_Multiplication_Int32_obj
-#include "./inc/Polynomial3D_Class_Multiplication_scalar_obj.inc"
+#include "./include/Polynomial3D_Class_Multiplication_scalar_obj.F90"
 END PROCEDURE func_Multiplication_Int32_obj
 MODULE PROCEDURE func_Multiplication_Int64_obj
-#include "./inc/Polynomial3D_Class_Multiplication_scalar_obj.inc"
+#include "./include/Polynomial3D_Class_Multiplication_scalar_obj.F90"
 END PROCEDURE func_Multiplication_Int64_obj
 MODULE PROCEDURE func_Multiplication_Real32_obj
-#include "./inc/Polynomial3D_Class_Multiplication_scalar_obj.inc"
+#include "./include/Polynomial3D_Class_Multiplication_scalar_obj.F90"
 END PROCEDURE func_Multiplication_Real32_obj
 MODULE PROCEDURE func_Multiplication_Real64_obj
-#include "./inc/Polynomial3D_Class_Multiplication_scalar_obj.inc"
+#include "./include/Polynomial3D_Class_Multiplication_scalar_obj.F90"
 END PROCEDURE func_Multiplication_Real64_obj
 
 !----------------------------------------------------------------------------

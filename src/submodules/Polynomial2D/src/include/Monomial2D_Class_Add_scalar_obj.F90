@@ -15,23 +15,22 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 !
 
-!! Monomial2D_Class_Subtract_obj_scalar.inc
+!! Monomial2D_Class_Add_scalar_obj.F90
 
 REAL( DFP ) :: coeff( 2 )
-INTEGER( I4B ) :: degree( 2, 3 )
-TYPE( String ) :: varname( 3 )
+INTEGER( I4B ) :: degree( 2, 2 )
+TYPE( String ) :: varname( 2 )
 !!
-coeff( 1 ) = -obj2
+coeff( 1 ) = obj1
 coeff( 2 ) = 1.0_DFP
 !!
 degree( 1, : ) = 0_I4B
-degree( 2, : ) = obj1%GetDegree()
-varname = obj1%GetVarname()
+degree( 2, : ) = obj2%GetDegree()
+varname = obj2%GetVarname()
 !!
 CALL ans%Initiate( &
   & coeff=coeff, &
   & degree=degree, &
   & varname1=varname(1)%chars(), &
-  & varname3=varname(3)%chars(), &
   & varname2=varname(2)%chars() )
 !!

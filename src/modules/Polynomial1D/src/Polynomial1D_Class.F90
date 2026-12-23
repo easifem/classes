@@ -751,12 +751,12 @@ END INTERFACE
 !
 !----------------------------------------------------------------------------
 
-#include "./inc/Monomial1D_AddOperator.inc"
-#include "./inc/Monomial1D_SubtractOperator.inc"
-#include "./inc/Monomial1D_MultiplicationOperator.inc"
-#include "./inc/Polynomial1D_AddOperator.inc"
-#include "./inc/Polynomial1D_SubtractOperator.inc"
-#include "./inc/Polynomial1D_MultiplicationOperator.inc"
-#include "./inc/Polynomial1D_AssignOperator.inc"
+#include "./include/Monomial1D_AddOperator.F90"
+#include "./include/Monomial1D_SubtractOperator.F90"
+#include "./include/Monomial1D_MultiplicationOperator.F90"
+#include "./include/Polynomial1D_AddOperator.F90"
+#include "./include/Polynomial1D_SubtractOperator.F90"
+#include "./include/Polynomial1D_MultiplicationOperator.F90"
+#include "./include/Polynomial1D_AssignOperator.F90"
 
 END MODULE Polynomial1D_Class
