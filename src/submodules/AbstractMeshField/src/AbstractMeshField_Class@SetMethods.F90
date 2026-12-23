@@ -523,9 +523,9 @@ END PROCEDURE obj_CopyValue
 !                                                             SetElementValue
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE obj_SetElementValue
+MODULE PROCEDURE obj_SetElementValue1
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_SetElementValue()"
+CHARACTER(*), PARAMETER :: myName = "obj_SetElementValue1()"
 LOGICAL(LGT) :: isok
 #endif
 
@@ -546,7 +546,56 @@ DO jj = 1, ncol
   END DO
   a = a + nrow
 END DO
-END PROCEDURE obj_SetElementValue
+END PROCEDURE obj_SetElementValue1
+
+!----------------------------------------------------------------------------
+!                                                             SetElementValue
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_SetElementValue2
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_SetElementValue2()"
+LOGICAL(LGT) :: isok
+#endif
+
+INTEGER(I4B) :: k, n, iel
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+n = obj%tSize
+IF (PRESENT(globalElement)) n = SIZE(globalElement)
+
+#ifdef DEBUG_VER
+isok = SIZE(val, 3) .GE. n
+CALL AssertError1(isok, myName, &
+                  "SIZE(val, 3) is smaller than the number of elements.")
+#endif
+
+k_loop: DO k = 1, n
+  iel = k
+  IF (PRESENT(globalElement)) THEN
+    iel = ElementIndex(obj, globalElement(k), islocal)
+
+#ifdef DEBUG_VER
+    isok = iel .GE. 1 .AND. iel .LE. obj%tSize
+    CALL AssertError1(isok, myName, &
+                      "An element of globalElement is out of range.")
+#endif
+
+  END IF
+
+  CALL obj_SetElementValue1(obj=obj, globalElement=iel, islocal=math%yes, &
+                            val=val(:, :, k))
+END DO k_loop
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_SetElementValue2
 
 !----------------------------------------------------------------------------
 !                                                                        Set

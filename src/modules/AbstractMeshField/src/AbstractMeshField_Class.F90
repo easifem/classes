@@ -190,7 +190,7 @@ CONTAINS
   !! Display the field
   PROCEDURE, PUBLIC, PASS(obj) :: IMPORT => obj_Import
   !! Import data from hdf5 file
-  PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: Export => obj_Export
+  PROCEDURE, PUBLIC, PASS(obj) :: Export => obj_Export
   !! Export data in hdf5 file
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: WriteData_vtk => &
     obj_WriteData_vtk
@@ -208,9 +208,15 @@ CONTAINS
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: InitiateFEVariable => &
     obj_InitiateFEVariable
   !! Initiate an FEVariable for Get_
-  PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetElementValue_ => &
-    obj_GetElementValue_
+  PROCEDURE, NON_OVERRIDABLE, PASS(obj) :: GetElementValue_1 => &
+    obj_GetElementValue_1
   !! Copy the values of an element into a rank-2 array
+  PROCEDURE, NON_OVERRIDABLE, PASS(obj) :: GetElementValue_2 => &
+    obj_GetElementValue_2
+  !! Copy the values of all or listed elements into a rank-3 array
+  GENERIC, PUBLIC :: GetElementValue_ => GetElementValue_1, &
+    GetElementValue_2
+  !! Copy the values of elements into an array, without allocation
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: IsInitiated => &
     obj_IsInitiated
   !! Returns true after an `Initiate` method has run
@@ -278,9 +284,14 @@ CONTAINS
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: CopyValue => &
     obj_CopyValue
   !! Copy the values of another field with the same blocks
-  PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: SetElementValue => &
-    obj_SetElementValue
+  PROCEDURE, NON_OVERRIDABLE, PASS(obj) :: SetElementValue1 => &
+    obj_SetElementValue1
   !! Copy a rank-2 array into the values of an element
+  PROCEDURE, NON_OVERRIDABLE, PASS(obj) :: SetElementValue2 => &
+    obj_SetElementValue2
+  !! Copy a rank-3 array into the values of all or listed elements
+  GENERIC, PUBLIC :: SetElementValue => SetElementValue1, SetElementValue2
+  !! Copy an array into the values of elements
 
   ! @InsertMethods
   PROCEDURE, NON_OVERRIDABLE, PASS(obj) :: Insert1 => obj_Insert1
@@ -514,8 +525,9 @@ END INTERFACE AbstractMeshFieldInitiate
 ! of the block sizes, so an element with less data takes less memory. A
 ! block can be empty (a zero entry in its shape). All values are zero.
 !
-! Use [[obj_Set1]] or [[obj_SetElementValue]] to change the values
-! afterwards. Do not call `Insert`, because the blocks already exist.
+! Use [[obj_Set1]], [[obj_SetElementValue1]] or [[obj_SetElementValue2]]
+! to change the values afterwards. Do not call `Insert`, because the
+! blocks already exist.
 !
 ! `SIZE(elemShape, 1)` is the length of the shape, see [[obj_Initiate4]].
 ! `SIZE(elemShape, 2)` is the number of elements of the mesh, or 1 for a
@@ -525,7 +537,8 @@ END INTERFACE AbstractMeshFieldInitiate
 !
 ! - [test 1](|classes|MeshField/examples/Initiate_test_7.F90)
 !
-! See also: [[obj_Initiate4]], [[obj_GetElementValue_]]
+! See also: [[obj_Initiate4]], [[obj_GetElementValue_1]],
+! [[obj_GetElementValue_2]]
 
 INTERFACE AbstractMeshFieldInitiate
   MODULE SUBROUTINE obj_Initiate7( &
@@ -946,15 +959,20 @@ END INTERFACE
 ! takes a local element number (`islocal = .TRUE.`) as the index of the
 ! block, without a call to the mesh.
 !
+! Changes:
+!   - 2026-12-23: the specific procedure is `obj_GetElementValue_1` of the
+!     generic `GetElementValue_`, see [[obj_GetElementValue_2]] (#1968)
+!
 ! Examples
 !
 ! - [test 1](|classes|MeshField/examples/GetElementValue__test_1.F90)
 !
-! See also: [[obj_SetElementValue]], [[obj_Get_]]
+! See also: [[obj_SetElementValue1]], [[obj_GetElementValue_2]],
+! [[obj_Get_]]
 
 INTERFACE
-  MODULE SUBROUTINE obj_GetElementValue_(obj, globalElement, islocal, ans, &
-                                         nrow, ncol)
+  MODULE SUBROUTINE obj_GetElementValue_1(obj, globalElement, islocal, &
+                                          ans, nrow, ncol)
     CLASS(AbstractMeshField_), INTENT(IN) :: obj
     !! mesh field
     INTEGER(I4B), INTENT(IN) :: globalElement
@@ -968,7 +986,68 @@ INTERFACE
     !! first entry of the shape of the element
     INTEGER(I4B), INTENT(OUT) :: ncol
     !! product of the other entries of the shape
-  END SUBROUTINE obj_GetElementValue_
+  END SUBROUTINE obj_GetElementValue_1
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                               GetElementValue_@GetMethods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-12-23
+! summary: Copy the values of all or listed elements into a rank-3 array
+!
+! Copies the block of element `k` into `ans(:, :, k)`, as
+! [[obj_GetElementValue_1]] does for one element. The block fills
+! `ans(1:nr, 1:nc, k)`. Here `nr` is the first entry of the shape of the
+! element, and `nc` the product of the other entries. The rest of
+! `ans(:, :, k)` is zero. So the method pads elements with fewer values,
+! or an empty block, with zeros.
+!
+! The method copies these elements.
+!
+! - If `globalElement` is present, element `k` is `globalElement(k)`.
+!   The numbers are local if `islocal` is true.
+! - Otherwise element `k` is the local element `k`, for all elements of
+!   the field. A constant field has one block.
+!
+! For a vector field at quadrature points, `ans` has the layout
+! `(components, points, elements)`. `QuadratureDataUtility` takes the
+! same layout.
+!
+! The method writes `ans(:, :, 1:n)`. The rest of `ans` keeps its
+! values. The method does not allocate.
+!
+! @note
+! A debug build checks that `ans` is large enough and that the listed
+! elements are in range. A release build does not check.
+! @endnote
+!
+! Examples
+!
+! - [test 2](|classes|MeshField/examples/GetElementValue__test_2.F90)
+!
+! See also: [[obj_GetElementValue_1]], [[obj_SetElementValue2]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_GetElementValue_2(obj, ans, nrow, ncol, n, &
+                                          globalElement, islocal)
+    CLASS(AbstractMeshField_), INTENT(IN) :: obj
+    !! mesh field
+    REAL(DFP), INTENT(INOUT) :: ans(:, :, :)
+    !! values of element `k` in `ans(:, :, k)`, padded with zeros; the
+    !! caller allocates it
+    INTEGER(I4B), INTENT(OUT) :: nrow
+    !! largest first entry of the shapes of the elements
+    INTEGER(I4B), INTENT(OUT) :: ncol
+    !! largest product of the other entries of the shapes
+    INTEGER(I4B), INTENT(OUT) :: n
+    !! number of elements written, `ans(:, :, 1:n)`
+    INTEGER(I4B), OPTIONAL, INTENT(IN) :: globalElement(:)
+    !! element numbers, local if `islocal` is true; all elements if absent
+    LOGICAL(LGT), OPTIONAL, INTENT(IN) :: islocal
+    !! if true, `globalElement` holds local element numbers
+  END SUBROUTINE obj_GetElementValue_2
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -1672,9 +1751,13 @@ END INTERFACE
 !
 ! The routine skips the last four datasets when the data does not exist.
 !
+! An extension of the class can override `Export`. It calls this routine
+! first and then writes its own datasets in `group`.
+!
 ! Changes:
 !   - 2026-12-18: `fieldType` is written to `StringR0`, not `IntR0`
 !     (#1490).
+!   - 2026-12-23: the binding can be overridden (#1968).
 !
 ! Examples
 !
@@ -2129,7 +2212,7 @@ END INTERFACE
 ! date: 2026-12-01
 ! summary: Copy a rank-2 array into the values of an element
 !
-! The counterpart of [[obj_GetElementValue_]]. The array
+! The counterpart of [[obj_GetElementValue_1]]. The array
 ! `val(1:nrow, 1:ncol)` holds the data of the element in the same layout.
 ! Here `nrow` is the first entry of the shape of the element, and `ncol`
 ! the product of the other entries. The method reads `val(1:nrow, 1:ncol)`,
@@ -2138,14 +2221,19 @@ END INTERFACE
 ! The block of the element must exist (from `Insert` or [[obj_Initiate7]]).
 ! The method changes its values and keeps its shape and its place.
 !
+! Changes:
+!   - 2026-12-23: the specific procedure is `obj_SetElementValue1` of the
+!     generic `SetElementValue`, see [[obj_SetElementValue2]] (#1968)
+!
 ! Examples
 !
 ! - [test 1](|classes|MeshField/examples/SetElementValue_test_1.F90)
 !
-! See also: [[obj_GetElementValue_]], [[obj_Set1]]
+! See also: [[obj_GetElementValue_1]], [[obj_SetElementValue2]],
+! [[obj_Set1]]
 
 INTERFACE
-  MODULE SUBROUTINE obj_SetElementValue(obj, globalElement, islocal, val)
+  MODULE SUBROUTINE obj_SetElementValue1(obj, globalElement, islocal, val)
     CLASS(AbstractMeshField_), INTENT(INOUT) :: obj
     !! mesh field
     INTEGER(I4B), INTENT(IN) :: globalElement
@@ -2154,7 +2242,56 @@ INTERFACE
     !! if true, `globalElement` is a local element number
     REAL(DFP), INTENT(IN) :: val(:, :)
     !! values of the element in `val(1:nrow, 1:ncol)`
-  END SUBROUTINE obj_SetElementValue
+  END SUBROUTINE obj_SetElementValue1
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                SetElementValue@SetMethods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-12-23
+! summary: Copy a rank-3 array into the values of all or listed elements
+!
+! The counterpart of [[obj_GetElementValue_2]]. The array `val(:, :, k)`
+! holds the data of element `k`, as [[obj_SetElementValue1]] reads it for
+! one element. The method reads `val(1:nr, 1:nc, k)`. Here `nr` is the
+! first entry of the shape of the element, and `nc` the product of the
+! other entries. It ignores the rest of `val(:, :, k)`, so the padded
+! array of [[obj_GetElementValue_2]] can come back unchanged.
+!
+! The method sets these elements.
+!
+! - If `globalElement` is present, element `k` is `globalElement(k)`.
+!   The numbers are local if `islocal` is true.
+! - Otherwise element `k` is the local element `k`, for all elements of
+!   the field. A constant field has one block.
+!
+! The blocks must exist (from `Insert` or [[obj_Initiate7]]). The method
+! changes their values and keeps their shapes and their places.
+!
+! @note
+! A debug build checks that `val` is large enough and that the listed
+! elements are in range. A release build does not check.
+! @endnote
+!
+! Examples
+!
+! - [test 2](|classes|MeshField/examples/SetElementValue_test_2.F90)
+!
+! See also: [[obj_SetElementValue1]], [[obj_GetElementValue_2]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_SetElementValue2(obj, val, globalElement, islocal)
+    CLASS(AbstractMeshField_), INTENT(INOUT) :: obj
+    !! mesh field
+    REAL(DFP), INTENT(IN) :: val(:, :, :)
+    !! values of element `k` in `val(:, :, k)`
+    INTEGER(I4B), OPTIONAL, INTENT(IN) :: globalElement(:)
+    !! element numbers, local if `islocal` is true; all elements if absent
+    LOGICAL(LGT), OPTIONAL, INTENT(IN) :: islocal
+    !! if true, `globalElement` holds local element numbers
+  END SUBROUTINE obj_SetElementValue2
 END INTERFACE
 
 !----------------------------------------------------------------------------
