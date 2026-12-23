@@ -1,0 +1,30 @@
+# Tutorial 1: one plot with three curves
+
+[plot]
+preset = "paper_graph_1"      # 9 cm wide
+filename = "tutorial_1"       # makes tutorial_1.plt and tutorial_1.pdf
+
+[plot.x.label]
+text = "Axial strain (%)"
+
+[plot.y.label]
+text = "Deviator stress (kPa)"
+
+[plot.x.tick]
+lims = [0.0, 10.0]
+
+[plot.y.tick]
+lims = [0.0, 250.0]
+
+[plot.legend]
+position = "bottom right"
+
+# One table for each curve, in order
+[[plot.curve]]
+title = "p_0 = 50 kPa"
+
+[[plot.curve]]
+title = "p_0 = 100 kPa"
+
+[[plot.curve]]
+title = "p_0 = 150 kPa"

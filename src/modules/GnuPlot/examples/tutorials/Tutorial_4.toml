@@ -1,0 +1,42 @@
+# Tutorial 4: two by two panels with your own style
+# A missing key keeps the value of the preset
+
+[plot]
+preset = "paper_graph_2"      # 14 cm wide
+filename = "tutorial_4"
+
+[plot.size]
+panelHeight = 4.0             # cm
+
+[plot.font]
+name = "Helvetica"
+axisLabel = 9                 # points
+tickLabel = 7
+legend = 7
+panelLabel = 8
+
+[plot.grid]
+major = true
+minor = false
+
+[plot.ticks]
+minor = false
+mirror = true
+
+[plot.legend]
+position = "top right"
+
+[plot.x.label]
+text = "Time (s)"             # the program changes it for the last panel
+
+[[plot.curve]]
+title = "damping 5%"
+color = "#332288"
+lineWidth = 1.2               # points
+dashType = 1                  # solid
+
+[[plot.curve]]
+title = "damping 20%"
+color = "#CC6677"
+lineWidth = 1.2
+dashType = 2                  # dashed
