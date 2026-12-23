@@ -332,6 +332,8 @@ CONTAINS
   !! Set the material of a medium in an entity
   PROCEDURE, PUBLIC, PASS(obj) :: SetNodeCoord => obj_SetNodeCoord
   !! Set the node coordinates of the domain
+  PROCEDURE, PUBLIC, PASS(obj) :: SetQuality => obj_SetQuality
+  !! Compute quality measures of the elements of a mesh
 
   ! @MeshDataMethods
   PROCEDURE, PUBLIC, PASS(obj) :: InitiateNodeToElements => &
@@ -3132,6 +3134,47 @@ INTERFACE
     INTEGER(I4B), INTENT(IN) :: material
     !! material number of the medium
   END SUBROUTINE obj_SetMaterial
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                     SetQuality@SetMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-23
+! summary: Compute quality measures of the elements of a mesh
+!
+! Computes quality measures of the elements in the mesh of dimension `dim`,
+! such as angles, edge ratio and aspect ratio. Each measure is a member of
+! `QualityMeasure` in `BaseType`.
+!
+! The routine stores the values in the mesh. It returns the largest and the
+! smallest value of each measure over the active elements.
+!
+! See [[AbstractMesh_:SetQuality]] for the measures that are not available
+! for some element shapes.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractDomain/examples/SetQuality_test_1.F90)
+!
+! See also: [[AbstractMesh_:SetQuality]], [[obj_SetNodeCoord]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_SetQuality(obj, measures, max_measures, &
+                                   min_measures, dim)
+    CLASS(AbstractDomain_), INTENT(INOUT) :: obj
+    !! domain object
+    INTEGER(I4B), INTENT(IN) :: measures(:)
+    !! quality measures to compute, members of `QualityMeasure`
+    REAL(DFP), INTENT(OUT) :: max_measures(:)
+    !! largest value of each measure
+    REAL(DFP), INTENT(OUT) :: min_measures(:)
+    !! smallest value of each measure
+    INTEGER(I4B), OPTIONAL, INTENT(IN) :: dim
+    !! dimension of the mesh: 0 points, 1 curves, 2 surfaces, 3 volumes;
+    !! default is `nsd`
+  END SUBROUTINE obj_SetQuality
 END INTERFACE
 
 !----------------------------------------------------------------------------
