@@ -1,11 +1,41 @@
+# Sample input of TimeOpt_ (TimeOpt_Class)
+#
+# This file shows all keys that ImportFromToml reads:
+#
+#   CALL obj%ImportFromToml(tomlName="timeOpt", filename="TimeOpt.toml")
+#
+# - All keys are optional. A missing key gets the default value.
+# - Unknown keys are ignored without a message, so check the spelling.
+# - If the object is already initiated, ImportFromToml does nothing.
+#
+# Three time values are enough. The fourth one is calculated:
+#
+#   given                               calculated
+#   startTime, endTime, dt              totalTimeSteps, rounded up
+#   startTime, endTime, totalTimeSteps  dt
+#   startTime, dt, totalTimeSteps       endTime
+#
+# - Always give startTime, also if it is 0.0. Without it, nothing is
+#   calculated.
+# - If all four are given, as below, they must agree:
+#   endTime - startTime = dt * totalTimeSteps
+
 [timeOpt]
+
 timeDependency = "Transient"
-# timeDependency = "Static"
-# timeDependency = "Steady"
-# timeDependency = "Pseudostatic"
-# timeDependency = "Transient"
-# timeDependency = "Dynamic"
-totalTimeSteps = 10
-dt = 0.1
+# Type of the problem. The case does not matter. Default: "Transient"
+# - "Static" or "Steady": no change in time, both mean the same
+# - "Pseudostatic"
+# - "Transient" or "Dynamic": changes in time, both mean the same
+
 startTime = 0.0
+# Start time, also the current time after the import. Default: 0.0
+
 endTime = 1.0
+# End time. Default: 0.0
+
+dt = 0.1
+# Time step size. Default: 0.0
+
+totalTimeSteps = 10
+# Number of time steps. Default: 1
