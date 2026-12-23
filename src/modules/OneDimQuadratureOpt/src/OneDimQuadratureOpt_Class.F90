@@ -389,6 +389,7 @@ END INTERFACE
 !
 ! `refelemCoord` must have one row with two values.
 ! Another shape is an error in debug builds.
+! An unknown name in `quadratureType` is also an error in debug builds.
 !
 ! `isOrder` becomes true when the key `order` is present.
 ! `isNips` becomes true when the key `nips` is present.
@@ -410,6 +411,7 @@ END INTERFACE
 !   - 2026-12-16: `nips` wins when the table has both `order` and `nips`
 !   - 2026-12-16: The object stores the type name in upper case, and debug
 !     builds check the shape of `refelemCoord`
+!   - 2026-12-23: Debug builds check the name in `quadratureType`
 !
 ! Examples
 !
@@ -417,6 +419,8 @@ END INTERFACE
 ! - [test 3](|classes|OneDimQuadratureOpt/examples/ImportFromToml_test_3.F90)
 ! - [test 4](|classes|OneDimQuadratureOpt/examples/ImportFromToml_test_4.F90)
 ! - [test 5](|classes|OneDimQuadratureOpt/examples/ImportFromToml_test_5.F90)
+! - [test 6](|classes|OneDimQuadratureOpt/examples/ImportFromToml_test_6.F90)
+!   with an unknown name
 !
 ! See also: [[OneDimQuadratureOpt_:ImportFromToml2]]
 

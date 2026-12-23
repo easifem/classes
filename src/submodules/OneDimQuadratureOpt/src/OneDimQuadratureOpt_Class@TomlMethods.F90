@@ -46,6 +46,7 @@ SUBROUTINE ImportQuadratureTypeFromToml(obj, table, origin, stat)
 
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "ImportQuadratureTypeFromToml()"
+  LOGICAL(LGT) :: isok
 #endif
 
   TYPE(String) :: astr
@@ -62,6 +63,14 @@ SUBROUTINE ImportQuadratureTypeFromToml(obj, table, origin, stat)
     origin=origin, stat=stat, isFound=isFound)
 
   obj%quadratureType = QuadraturePoint_ToInteger(astr%chars())
+
+#ifdef DEBUG_VER
+  isok = obj%quadratureType .GT. 0_I4B
+  CALL AssertError1(isok, myName, &
+                    "unknown name in the key quadratureType: "// &
+                    astr%chars())
+#endif
+
   obj%quadratureType_char = QuadraturePoint_ToChar( &
                             obj%quadratureType, isUpper=.TRUE.)
 
