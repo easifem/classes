@@ -29,25 +29,25 @@ CONTAINS
 !                                                               getEchoStat
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE txt_GetEchoStat
+MODULE PROCEDURE obj_GetEchoStat
 ans = obj%echostat
-END PROCEDURE txt_GetEchoStat
+END PROCEDURE obj_GetEchoStat
 
 !----------------------------------------------------------------------------
 !                                                               getEchoUnit
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE txt_GetEchoUnit
+MODULE PROCEDURE obj_GetEchoUnit
 ans = obj%echounit
-END PROCEDURE txt_GetEchoUnit
+END PROCEDURE obj_GetEchoUnit
 
 !----------------------------------------------------------------------------
 !                                                            GetTotalRecords
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE txt_GetTotalRecords
+MODULE PROCEDURE obj_GetTotalRecords
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "txt_GetTotalRecords()"
+CHARACTER(*), PARAMETER :: myName = "obj_GetTotalRecords()"
 #endif
 TYPE(String) :: aline
 INTEGER(I4B) :: iostat
@@ -94,15 +94,15 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 
-END PROCEDURE txt_GetTotalRecords
+END PROCEDURE obj_GetTotalRecords
 
 !----------------------------------------------------------------------------
 !                                                             GetTotalData
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE txt_GetTotalData
+MODULE PROCEDURE obj_GetTotalData
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "txt_GetTotalData()"
+CHARACTER(*), PARAMETER :: myName = "obj_GetTotalData()"
 #endif
 TYPE(String) :: aline
 INTEGER(I4B) :: iostat, totalTokens
@@ -169,15 +169,15 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 
-END PROCEDURE txt_GetTotalData
+END PROCEDURE obj_GetTotalData
 
 !----------------------------------------------------------------------------
 !                                                         GetTotalDataBounds
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE txt_GetTotalDataBounds
+MODULE PROCEDURE obj_GetTotalDataBounds
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "txt_GetTotalDataBounds()"
+CHARACTER(*), PARAMETER :: myName = "obj_GetTotalDataBounds()"
 #endif
 TYPE(String) :: aline
 INTEGER(I4B) :: iostat, totalTokens
@@ -245,7 +245,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 
-END PROCEDURE txt_GetTotalDataBounds
+END PROCEDURE obj_GetTotalDataBounds
 
 !----------------------------------------------------------------------------
 !

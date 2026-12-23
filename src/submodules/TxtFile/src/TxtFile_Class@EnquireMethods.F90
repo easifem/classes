@@ -31,9 +31,9 @@ CONTAINS
 !
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE txt_IsValidRecord
+MODULE PROCEDURE obj_IsValidRecord
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "txt_IsValidRecord()"
+CHARACTER(*), PARAMETER :: myName = "obj_IsValidRecord()"
 #endif
 LOGICAL(LGT) :: ignoreComment0
 LOGICAL(LGT) :: ignoreBlank0
@@ -71,6 +71,6 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 
-END PROCEDURE txt_IsValidRecord
+END PROCEDURE obj_IsValidRecord
 
 END SUBMODULE EnquireMethods
