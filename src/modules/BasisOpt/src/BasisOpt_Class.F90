@@ -2660,7 +2660,8 @@ END INTERFACE
 !   characters are kept, in upper case.
 ! - `baseContinuity`: the continuity. Only the first two characters are
 !   kept, in upper case.
-! - `ipType`: the interpolation point type.
+! - `ipType`: the interpolation point type. An unknown name is an error
+!   in debug builds.
 ! - `basisType`: the basis type, one value or one per direction.
 ! - `alpha`, `beta` and `lambda`: the polynomial parameters.
 ! - `brokenSpace`: the broken-space flag. The default is false.
@@ -2708,12 +2709,15 @@ END INTERFACE
 !
 ! Changes:
 !   - 2026-12-16: Read the orders and orientations
+!   - 2026-12-23: Debug builds check the name in `ipType`
 !
 ! Examples
 !
 ! - [test 1](|classes|BasisOpt/examples/ImportFromToml_test_1.F90)
 ! - [test 3](|classes|BasisOpt/examples/ImportFromToml_test_3.F90)
 !   reads the orders and orientations
+! - [test 5](|classes|BasisOpt/examples/ImportFromToml_test_5.F90)
+!   with an unknown name in `ipType`
 !
 ! See also: [[obj_ImportFromToml2]], [[obj_SetOrder]]
 
