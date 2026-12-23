@@ -203,6 +203,7 @@ SUBROUTINE QuadratureTypeFromToml(obj, table)
   ! internal variables
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "QuadratureTypeFromToml()"
+  LOGICAL(LGT) :: isok
 #endif
 
   INTEGER(I4B) :: origin, STAT, tsize, ii
@@ -228,12 +229,28 @@ SUBROUTINE QuadratureTypeFromToml(obj, table)
 
   IF (isScalar) THEN
     obj%quadratureType = QuadraturePoint_ToInteger(astr(1)%chars())
+
+#ifdef DEBUG_VER
+    isok = obj%quadratureType(1) .GT. 0_I4B
+    CALL AssertError1(isok, myName, &
+                      "unknown name in the key quadratureType: "// &
+                      astr(1)%chars())
+#endif
+
     obj%quadratureType_char = QuadraturePoint_ToChar( &
                               obj%quadratureType(1), isUpper=.TRUE.)
   ELSE
     tsize = MIN(tsize, 3)
     DO ii = 1, tsize
       obj%quadratureType(ii) = QuadraturePoint_ToInteger(astr(ii)%chars())
+
+#ifdef DEBUG_VER
+      isok = obj%quadratureType(ii) .GT. 0_I4B
+      CALL AssertError1(isok, myName, &
+                        "unknown name in the key quadratureType: "// &
+                        astr(ii)%chars())
+#endif
+
       obj%quadratureType_char(ii) = QuadraturePoint_ToChar( &
                                     obj%quadratureType(ii), isUpper=.TRUE.)
     END DO

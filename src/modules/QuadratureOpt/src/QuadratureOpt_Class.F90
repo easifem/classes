@@ -561,6 +561,7 @@ END INTERFACE
 ! The key `order` sets `isOrder` and the key `nips` sets `isNips`.
 ! The names in `quadratureType` can be in any case.
 ! The object stores them in upper case.
+! An unknown name is an error in debug builds.
 !
 ! The optional arguments `topoType`, `nsd`, `xidim`, `refelemDomain` and
 ! `refelemCoord` take effect after the table.
@@ -568,12 +569,15 @@ END INTERFACE
 !
 ! Changes:
 !   - 2026-12-16: Stores the names of the quadrature types in upper case
+!   - 2026-12-23: Debug builds check the names in `quadratureType`
 !
 ! Examples
 !
 ! - [test 2](|classes|QuadratureOpt/examples/ImportFromToml_test_2.F90)
 ! - [test 3](|classes|QuadratureOpt/examples/ImportFromToml_test_3.F90)
 !   with the stored names
+! - [test 4](|classes|QuadratureOpt/examples/ImportFromToml_test_4.F90)
+!   with unknown names
 !
 ! See also: [[QuadratureOpt_:ImportFromToml2]]
 
