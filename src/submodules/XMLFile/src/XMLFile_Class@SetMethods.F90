@@ -18,6 +18,11 @@
 SUBMODULE(XMLFile_Class) SetMethods
 USE BaseMethod
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "XMLFile_Class@SetMethods.F90"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -25,7 +30,22 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE xmlFile_setNewStat
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "xmlFile_setNewStat()"
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
   obj%newstat = bool
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+
 END PROCEDURE xmlFile_setNewStat
 
 !----------------------------------------------------------------------------
@@ -33,7 +53,22 @@ END PROCEDURE xmlFile_setNewStat
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE xmlFile_setOverWriteStat
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "xmlFile_setOverWriteStat()"
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
   obj%overwriteStat = bool
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+
 END PROCEDURE xmlFile_setOverWriteStat
 
 END SUBMODULE SetMethods

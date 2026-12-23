@@ -26,7 +26,6 @@ PRIVATE
 !!
 !!
 !!
-CHARACTER(*), PARAMETER :: modName = "XMLFile_Class"
 PUBLIC :: xmlTag_
 
 !----------------------------------------------------------------------------
@@ -129,9 +128,14 @@ PUBLIC :: XMLFilePointer_
 ! - `"NEW"`: read and write access. Opening the file creates it and
 !   replaces an existing file.
 !
-! If the object is already initiated, the routine raises an error and
-! returns. It also raises an error when the mode is unknown.
-! It raises an error too when a mode that needs the file finds none.
+! A debug build raises an error in these cases.
+!
+! - The object is already initiated. The routine then returns.
+! - The mode is unknown.
+! - The mode needs the file, but the file does not exist.
+!
+! Changes:
+!   - 2026-12-23: only debug builds check for errors
 !
 ! Examples
 !
@@ -223,8 +227,8 @@ END INTERFACE
 ! date: 2022-05-08
 ! summary: Opens the XML file.
 !
-! Call `Initiate` first. The routine raises an error if you did not,
-! or if the file is already open.
+! Call `Initiate` first. A debug build raises an error if you did
+! not, if the file is already open, or if opening the file fails.
 !
 ! The routine opens a sequential, formatted file with `UTF-8` encoding.
 ! The access follows the mode given to `Initiate`.
@@ -236,6 +240,9 @@ END INTERFACE
 !    creates it.
 !
 ! For a new file, the routine also creates its directory.
+!
+! Changes:
+!   - 2026-12-23: only debug builds check for errors
 !
 ! Examples
 !
@@ -395,11 +402,11 @@ END INTERFACE
 ! `Initiate`. In this case `filename` is not needed. If it is present, it
 ! must be the same text as the name given to `Initiate`.
 !
-! The routine raises an error if the file has no read access, or if the
+! A debug build raises an error if the file has no read access, or if the
 ! numbers of `<` and `>` characters differ.
 !
-! In a debug build the routine also raises an error in these cases. It
-! then reads nothing and changes no file.
+! A debug build also raises an error in these cases. It then reads
+! nothing and changes no file.
 !
 ! - The object is not initiated and `filename` is absent.
 ! - The object is initiated with another file name.
@@ -413,6 +420,7 @@ END INTERFACE
 !   - 2026-12-15: works for the classes that extend `XMLFile_`
 !   - 2026-12-15: `filename` is optional, and a debug build checks it
 !   - 2026-12-15: removes blanks and line endings around the content
+!   - 2026-12-23: only debug builds check for errors
 !
 ! Examples
 !
@@ -454,7 +462,7 @@ END INTERFACE
 ! - `encoding`: optional. The routine supports `UTF-8` and `US-ASCII`.
 ! - `standalone`: optional. The value is `yes` or `no`.
 !
-! The routine raises an error in these cases.
+! A debug build raises an error in these cases.
 !
 ! - It finds no tag.
 ! - The tag has no closing `>`.
@@ -471,6 +479,7 @@ END INTERFACE
 ! Changes:
 !   - 2026-12-15: accepts `US-ASCII` files and never reopens the file
 !   - 2026-12-15: reads a first tag of any length correctly
+!   - 2026-12-23: only debug builds check for errors
 !
 ! Examples
 !

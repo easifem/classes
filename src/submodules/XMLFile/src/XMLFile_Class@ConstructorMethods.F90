@@ -18,6 +18,11 @@
 SUBMODULE(XMLFile_Class) ConstructorMethods
 USE BaseMethod
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "XMLFile_Class@ConstructorMethods.F90"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -25,18 +30,30 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE xmlFile_Initiate
-CHARACTER(*), PARAMETER :: myName = 'xmlFile_Initiate'
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "xmlFile_Initiate()"
+#endif
 TYPE(String) :: fpath, fname, fext, mode_in, file_
 LOGICAL(LGT) :: exists
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 !
 ! check
 !
+#ifdef DEBUG_VER
 IF (obj%isInitiated) THEN
-  CALL e%raiseError(modName//'::'//myName//" - "// &
+  CALL e%RaiseError(modName//'::'//myName//" - "// &
     & ' - xmlFile '//obj%getFileName()// &
     & ' is already initialized!')
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
   RETURN
 END IF
+#endif
 !
 
 file_ = TRIM(filename)
@@ -62,20 +79,24 @@ CASE ("READ")
   IF (exists) THEN
     CALL obj%setWriteStat(.FALSE.)
     CALL obj%setReadStat(.TRUE.)
+#ifdef DEBUG_VER
   ELSE
-    CALL e%raiseError(modName//'::'//myName//" - "// &
+    CALL e%RaiseError(modName//'::'//myName//" - "// &
       & ' - XML file '//filename//' is being opened with '// &
       & 'mode READ but does not exist.')
+#endif
   END IF
 CASE ("WRITE")
   INQUIRE (FILE=filename, EXIST=exists)
   IF (exists) THEN
     CALL obj%setWriteStat(.TRUE.)
     CALL obj%setReadStat(.FALSE.)
+#ifdef DEBUG_VER
   ELSE
-    CALL e%raiseError(modName//'::'//myName// &
+    CALL e%RaiseError(modName//'::'//myName// &
       & ' - XML file '//filename//' is being opened with '// &
       & 'mode WRITE but does not exist.')
+#endif
   END IF
 CASE ("OVERWRITE")
   INQUIRE (FILE=filename, EXIST=exists)
@@ -83,10 +104,12 @@ CASE ("OVERWRITE")
     CALL obj%setWriteStat(.TRUE.)
     CALL obj%setOverwriteStat(.TRUE.)
     CALL obj%setReadStat(.TRUE.)
+#ifdef DEBUG_VER
   ELSE
-    CALL e%raiseError(modName//'::'//myName// &
+    CALL e%RaiseError(modName//'::'//myName// &
       & ' - XML file '//filename//' is being opened with '// &
       & 'mode OVERWRITE but does not exist.')
+#endif
   END IF
 CASE ("NEW")
   CALL obj%setWriteStat(.TRUE.)
@@ -94,12 +117,20 @@ CASE ("NEW")
   CALL obj%setNewStat(.TRUE.)
   CALL obj%setOverwriteStat(.TRUE.)
 CASE DEFAULT
-  CALL e%raiseError(modName//'::'//myName//" - "// &
+#ifdef DEBUG_VER
+  CALL e%RaiseError(modName//'::'//myName//" - "// &
     & ' - Unrecognized access mode.')
+#endif
 END SELECT
 obj%fullname = TRIM(filename)
 ALLOCATE (obj%root)
 obj%isInitiated = .TRUE.
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+
 END PROCEDURE xmlFile_Initiate
 
 !----------------------------------------------------------------------------
@@ -107,7 +138,16 @@ END PROCEDURE xmlFile_Initiate
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE xmlFile_Deallocate
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "xmlFile_Deallocate()"
+#endif
 LOGICAL(LGT) :: bool
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 !>
 IF (ASSOCIATED(obj%root)) THEN
   CALL obj%root%DEALLOCATE()
@@ -138,6 +178,12 @@ obj%encoding = 'UTF-8'
 obj%standalone = .FALSE.
 obj%style_sheet = ''
 CALL AbstractFileDeallocate(obj)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+
 END PROCEDURE xmlFile_Deallocate
 
 !----------------------------------------------------------------------------
@@ -145,7 +191,22 @@ END PROCEDURE xmlFile_Deallocate
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE xmlFile_Final
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "xmlFile_Final()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 CALL obj%DEALLOCATE()
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+
 END PROCEDURE xmlFile_Final
 
 !----------------------------------------------------------------------------
@@ -153,27 +214,39 @@ END PROCEDURE xmlFile_Final
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE xmlFile_Open
-CHARACTER(*), PARAMETER :: myName = 'xmlFile_Open'
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "xmlFile_Open()"
+#endif
 CHARACTER(7) :: statusvar
 CHARACTER(10) :: accessvar
 CHARACTER(11) :: formvar
 CHARACTER(9) :: actionvar
 INTEGER(I4B) :: ierr
 TYPE(String) :: fpath
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 !
 ! check
 !
+#ifdef DEBUG_VER
 IF (.NOT. obj%isInitiated) THEN
-  CALL e%raiseError(modName//'::'//myName//" - "// &
+  CALL e%RaiseError(modName//'::'//myName//" - "// &
     & ' - The xmlFile is not initiated.')
 END IF
+#endif
 !
 ! isOpen
 !
+#ifdef DEBUG_VER
 IF (obj%isOpen()) THEN
-  CALL e%raiseError(modName//'::'//myName//" - "// &
+  CALL e%RaiseError(modName//'::'//myName//" - "// &
                     ' - File is already open!')
 END IF
+#endif
 !
 IF (.NOT. obj%newstat) THEN
   statusvar = 'OLD'
@@ -188,10 +261,12 @@ END IF
 IF (TRIM(statusvar) .NE. 'OLD') THEN
   fpath = obj%getFilePath()
   ierr = system_mkdir(fpath//'', RWX_U)
+#ifdef DEBUG_VER
   IF (ierr .NE. 0_I4B .AND. ierr .NE. -1_I4B) THEN
-    CALL e%raiseError(modName//'::'//myName//' - '// &
+    CALL e%RaiseError(modName//'::'//myName//' - '// &
       & 'error occured while creating the directory')
   END IF
+#endif
 END IF
 !
 !
@@ -223,10 +298,18 @@ OPEN ( &
 IF (ierr == 0) THEN
   CALL obj%setOpenStat(.TRUE.)
 ELSE
-  CALL e%raiseError(modName//'::'//myName//" - "// &
+#ifdef DEBUG_VER
+  CALL e%RaiseError(modName//'::'//myName//" - "// &
     & ' - Trouble opening file!')
+#endif
   CALL obj%setOpenStat(.FALSE.)
 END IF
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+
 END PROCEDURE xmlFile_Open
 
 !----------------------------------------------------------------------------
@@ -234,18 +317,34 @@ END PROCEDURE xmlFile_Open
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE xmlFile_Close
-CHARACTER(*), PARAMETER :: myName = 'xmlFile_Close'
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "xmlFile_Close()"
+#endif
 INTEGER(I4B) :: ierr
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 !>
 IF (obj%isOpen()) THEN
   CLOSE (obj%unitNo, IOSTAT=ierr)
   IF (ierr .EQ. 0) THEN
     CALL obj%setOpenStat(.FALSE.)
+#ifdef DEBUG_VER
   ELSE
-    CALL e%raiseError(modName//'::'//myName//" - "// &
+    CALL e%RaiseError(modName//'::'//myName//" - "// &
       & ' - trouble closing file!')
+#endif
   END IF
 END IF
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+
 END PROCEDURE xmlFile_Close
 
 !----------------------------------------------------------------------------
@@ -253,8 +352,15 @@ END PROCEDURE xmlFile_Close
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE xmlFile_Delete
-CHARACTER(*), PARAMETER :: myName = 'xmlFile_Delete'
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "xmlFile_Delete()"
+#endif
 INTEGER(I4B) :: ierr
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
 
 IF (obj%isOpen()) THEN
   CLOSE (obj%unitNo, STATUS='DELETE', IOSTAT=ierr)
@@ -264,10 +370,18 @@ ELSE
 END IF
 IF (ierr == 0) THEN
   CALL obj%setOpenStat(.FALSE.)
+#ifdef DEBUG_VER
 ELSE
-  CALL e%raiseError(modName//'::'//myName//" - "// &
+  CALL e%RaiseError(modName//'::'//myName//" - "// &
     & ' - trouble closing file!')
+#endif
 END IF
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+
 END PROCEDURE xmlFile_Delete
 
 END SUBMODULE ConstructorMethods

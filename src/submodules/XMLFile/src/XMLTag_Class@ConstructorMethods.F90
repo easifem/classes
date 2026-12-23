@@ -18,6 +18,11 @@
 SUBMODULE(XMLTag_Class) ConstructorMethods
 USE BaseMethod
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "XMLTag_Class@ConstructorMethods.F90"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -25,12 +30,19 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE xmlTag_Initiate
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "xmlTag_Initiate()"
+#endif
 CHARACTER(LEN=*), PARAMETER :: blanks = &
   CHAR_SPACE//CHAR_TAB//CHAR_LF//CHAR_CR
 INTEGER(I4B) :: tChild, ichild, ierr, ierrEnd, contentStart, contentEnd
 INTEGER(I4B), ALLOCATABLE :: childTags(:, :)
 TYPE(String) :: startTagName, endTagName, tmpStr
-CHARACTER(LEN=*), PARAMETER :: myName = "xmlTag_Initiate"
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
 
 IF (iTag(3, tagStart) .EQ. EMPTY_ELEMENT_TAG) THEN
   !> Empty Element
@@ -49,13 +61,15 @@ IF (iTag(3, tagStart) .EQ. EMPTY_ELEMENT_TAG) THEN
       & attrNames=obj%attrNames, &
       & attrValues=obj%attrValues, &
       & ierr=ierr)
+#ifdef DEBUG_VER
     IF (ierr .NE. 0) THEN
-      CALL e%raiseError(modName//'::'//myName//" - "// &
+      CALL e%RaiseError(modName//'::'//myName//" - "// &
       & 'Some error has occured while parsing tag attributes')
     END IF
   ELSE
-    CALL e%raiseError(modName//'::'//myName//" - "// &
+    CALL e%RaiseError(modName//'::'//myName//" - "// &
       & 'Some error has occured while parsing tag attributes')
+#endif
   END IF
 
 ELSEIF (iTag(3, tagStart) .EQ. START_TAG) THEN
@@ -82,10 +96,12 @@ ELSEIF (iTag(3, tagStart) .EQ. START_TAG) THEN
           & tAttributes=obj%tAttributes, &
           & attrNames=obj%attrNames, &
           & attrValues=obj%attrValues, ierr=ierr)
+#ifdef DEBUG_VER
         IF (ierr .NE. 0) THEN
-          CALL e%raiseError(modName//'::'//myName//" - "// &
+          CALL e%RaiseError(modName//'::'//myName//" - "// &
             & 'Some error has occured while parsing tag attributes')
         END IF
+#endif
         !Determine the number of children
         CALL getChildTagInfo(tagStart=tagStart, tagEnd=tagEnd, &
           & iTag=iTag, tChild=tChild, childTags=childTags, ierr=ierr)
@@ -120,22 +136,36 @@ ELSEIF (iTag(3, tagStart) .EQ. START_TAG) THEN
           CALL ConvertCharArrayToStr( &
             chars=cachedFile(contentStart:contentEnd), strobj=obj%content)
         END IF
+#ifdef DEBUG_VER
       ELSE
-        CALL e%raiseError(modName//'::'//myName//" - "// &
+        CALL e%RaiseError(modName//'::'//myName//" - "// &
           & 'The start tag and the end tag have different or bad names')
+#endif
       END IF
+#ifdef DEBUG_VER
     ELSE
-      CALL e%raiseError(modName//'::'//myName//" - "// &
+      CALL e%RaiseError(modName//'::'//myName//" - "// &
         & 'Some error has occured')
+#endif
     END IF
+#ifdef DEBUG_VER
   ELSE
-    CALL e%raiseError(modName//'::'//myName//" - "// &
+    CALL e%RaiseError(modName//'::'//myName//" - "// &
       & 'Some error has occured')
+#endif
   END IF
+#ifdef DEBUG_VER
 ELSE
-  CALL e%raiseError(modName//'::'//myName//" - "// &
+  CALL e%RaiseError(modName//'::'//myName//" - "// &
     & 'Some error has occured')
+#endif
 END IF
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+
 END PROCEDURE xmlTag_Initiate
 
 !----------------------------------------------------------------------------
@@ -143,7 +173,16 @@ END PROCEDURE xmlTag_Initiate
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE xmlTag_Deallocate
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "xmlTag_Deallocate()"
+#endif
 INTEGER(I4B) :: i
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 !>
 obj%name = ''
 obj%content = ''
@@ -164,6 +203,12 @@ IF (ASSOCIATED(obj%children)) THEN
 END IF
 NULLIFY (obj%parent)
 obj%tAttributes = 0
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+
 END PROCEDURE xmlTag_Deallocate
 
 !----------------------------------------------------------------------------
@@ -171,7 +216,22 @@ END PROCEDURE xmlTag_Deallocate
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE xmlTag_Final
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "xmlTag_Final()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 CALL obj%Deallocate()
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+
 END PROCEDURE xmlTag_Final
 
 !----------------------------------------------------------------------------
