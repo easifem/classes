@@ -1239,9 +1239,16 @@ END INTERFACE
 ! The routine skips the quadrature options when that sub-table is
 ! missing.
 !
+! An unknown name in `ipType` is an error in debug builds.
+!
+! Changes:
+!   - 2026-12-23: Debug builds check the name in `ipType`
+!
 ! Examples
 !
 ! - [test 1](|classes|OneDimBasisOpt/examples/ImportFromToml_test_1.F90)
+! - [test 5](|classes|OneDimBasisOpt/examples/ImportFromToml_test_5.F90)
+!   with an unknown name in `ipType`
 !
 ! See also: [[obj_ImportFromToml2]]
 
