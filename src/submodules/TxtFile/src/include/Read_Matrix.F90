@@ -20,6 +20,11 @@ TYPE(String) :: aline
 TYPE(String), ALLOCATABLE :: tokens(:)
 CHARACTER(:), ALLOCATABLE :: sep0
 
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 sep0 = obj%separator
 IF (PRESENT(separator)) sep0 = separator
 
@@ -81,3 +86,8 @@ END IF
 
 IF (PRESENT(iostat)) iostat = ioerr
 IF (ALLOCATED(tokens)) DEALLOCATE (tokens)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif

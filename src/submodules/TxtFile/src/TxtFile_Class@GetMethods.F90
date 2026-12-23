@@ -19,6 +19,10 @@ SUBMODULE(TxtFile_Class) GetMethods
 
 IMPLICIT NONE
 
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "TxtFile_Class@GetMethods.F90"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -42,15 +46,29 @@ END PROCEDURE txt_GetEchoUnit
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE txt_GetTotalRecords
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "txt_GetTotalRecords()"
+#endif
 TYPE(String) :: aline
 INTEGER(I4B) :: iostat
 LOGICAL(LGT) :: isok, notok
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
 
 ans = 0
 notok = .NOT. obj%IsInitiated() .OR. .NOT. obj%IsOpen() .OR. &
         .NOT. obj%IsRead()
 
-IF (notok) RETURN
+IF (notok) THEN
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+  RETURN
+END IF
 
 CALL obj%REWIND()
 
@@ -71,6 +89,11 @@ END DO readLoop
 
 CALL obj%REWIND()
 
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+
 END PROCEDURE txt_GetTotalRecords
 
 !----------------------------------------------------------------------------
@@ -78,18 +101,32 @@ END PROCEDURE txt_GetTotalRecords
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE txt_GetTotalData
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "txt_GetTotalData()"
+#endif
 TYPE(String) :: aline
 INTEGER(I4B) :: iostat, totalTokens
 LOGICAL(LGT) :: isok, notok, ignoreComment0, ignoreBlank0
 TYPE(String), ALLOCATABLE :: tokens(:)
 CHARACTER(:), ALLOCATABLE :: sep0
 
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 notok = .NOT. obj%IsInitiated() .OR. .NOT. obj%IsOpen() .OR. &
         .NOT. obj%IsRead()
 
 ans = 0
 
-IF (notok) RETURN
+IF (notok) THEN
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+  RETURN
+END IF
 
 sep0 = obj%separator
 IF (PRESENT(separator)) sep0 = separator
@@ -127,6 +164,11 @@ CALL obj%REWIND()
 
 IF (ALLOCATED(tokens)) DEALLOCATE (tokens)
 
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+
 END PROCEDURE txt_GetTotalData
 
 !----------------------------------------------------------------------------
@@ -134,18 +176,32 @@ END PROCEDURE txt_GetTotalData
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE txt_GetTotalDataBounds
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "txt_GetTotalDataBounds()"
+#endif
 TYPE(String) :: aline
 INTEGER(I4B) :: iostat, totalTokens
 LOGICAL(LGT) :: isok, notok, ignoreComment0, ignoreBlank0
 TYPE(String), ALLOCATABLE :: tokens(:)
 CHARACTER(:), ALLOCATABLE :: sep0
 
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 notok = .NOT. obj%IsInitiated() .OR. .NOT. obj%IsOpen() .OR. &
         .NOT. obj%IsRead()
 
 ans = 0
 
-IF (notok) RETURN
+IF (notok) THEN
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+  RETURN
+END IF
 
 sep0 = obj%separator
 IF (PRESENT(separator)) sep0 = separator
@@ -183,6 +239,11 @@ END DO readLoop
 CALL obj%REWIND()
 
 IF (ALLOCATED(tokens)) DEALLOCATE (tokens)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
 
 END PROCEDURE txt_GetTotalDataBounds
 

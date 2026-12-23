@@ -18,6 +18,11 @@ INTEGER(I4B) :: ioerr
 TYPE(String) :: aline
 LOGICAL(LGT) :: abool, isok, ignoreComment0, ignoreBlank0
 
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
 ! Comment and blank lines hold no data, so skip them by default
 ignoreComment0 = .TRUE.
 IF (PRESENT(ignoreComment)) ignoreComment0 = ignoreComment
@@ -61,3 +66,8 @@ END IF
 
 ! The caller sets iostat from ioerr, because iostat is not optional in
 ! every scalar reader
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif

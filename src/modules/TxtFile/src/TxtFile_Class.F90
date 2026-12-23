@@ -34,7 +34,6 @@ USE GlobalData, ONLY: REAL64
 USE String_Class, ONLY: String
 IMPLICIT NONE
 PRIVATE
-CHARACTER(*), PARAMETER :: modName = 'TxtFile_Class'
 INTEGER(I4B), PARAMETER :: maxStrLen = 256
 PUBLIC :: TxtFilePointer_
 PUBLIC :: TxtFile_
@@ -2012,7 +2011,7 @@ END INTERFACE
 !
 ! @note
 ! `obj` must be open with read access. `outfile` must be open with
-! write access. Otherwise the routine raises an error.
+! write access. Otherwise a debug build raises an error.
 ! @endnote
 !
 ! Changes:
@@ -2020,6 +2019,7 @@ END INTERFACE
 ! - 2026-12-15: keeps the empty lines of a block
 ! - 2026-12-15: adds no empty line for the opening line
 ! - 2026-12-15: accepts spaces before the backticks
+! - 2026-12-23: only debug builds check for errors
 !
 ! Examples
 !
@@ -2053,9 +2053,13 @@ END INTERFACE
 ! The binding `nextRow` is another name for `WriteBlank`.
 !
 ! @note
-! `obj` must be open with write access. Otherwise the routine raises an
+! `obj` must be open with write access. Otherwise a debug build raises an
 ! error.
 ! @endnote
+!
+! Changes:
+!
+! - 2026-12-23: only debug builds check for errors
 !
 ! Examples
 !
@@ -2093,9 +2097,10 @@ END INTERFACE
 ! `TxtFileWrite` and the binding `WriteLine`.
 !
 ! @note
-! `obj` must be open with write access. Otherwise the routine raises an
+! `obj` must be open with write access. Otherwise a debug build raises an
 ! error.
 ! @endnote
+! - 2026-12-23: only debug builds check for errors
 !
 ! Examples
 !
@@ -2136,9 +2141,13 @@ END INTERFACE TxtFileWrite
 ! `TxtFileWrite` and the binding `WriteLines`.
 !
 ! @note
-! `obj` must be open with write access. Otherwise the routine raises an
+! `obj` must be open with write access. Otherwise a debug build raises an
 ! error.
 ! @endnote
+!
+! Changes:
+!
+! - 2026-12-23: only debug builds check for errors
 !
 ! Examples
 !
@@ -2178,9 +2187,13 @@ END INTERFACE TxtFileWrite
 ! `TxtFileWrite` and the binding `WriteChar`.
 !
 ! @note
-! `obj` must be open with write access. Otherwise the routine raises an
+! `obj` must be open with write access. Otherwise a debug build raises an
 ! error.
 ! @endnote
+!
+! Changes:
+!
+! - 2026-12-23: only debug builds check for errors
 !
 ! Examples
 !
@@ -2264,7 +2277,7 @@ END INTERFACE TxtFileWrite
 ! line.
 !
 ! @note
-! `obj` must be open with write access. Otherwise the routine raises an
+! `obj` must be open with write access. Otherwise a debug build raises an
 ! error.
 ! @endnote
 !
@@ -2275,6 +2288,7 @@ END INTERFACE TxtFileWrite
 ! - 2026-12-15: the routines for `IntVector_` skip the unused storage
 ! - 2026-12-15: the default `orient` of the matrix routines is `"ROW"`;
 !   it was `"COL"`
+! - 2026-12-23: only debug builds check for errors
 !
 ! Examples
 !
