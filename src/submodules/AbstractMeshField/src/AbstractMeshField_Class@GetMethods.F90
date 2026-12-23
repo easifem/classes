@@ -303,9 +303,9 @@ END PROCEDURE obj_InitiateFEVariable
 !                                                            GetElementValue_
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE obj_GetElementValue_
+MODULE PROCEDURE obj_GetElementValue_1
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_GetElementValue_()"
+CHARACTER(*), PARAMETER :: myName = "obj_GetElementValue_1()"
 LOGICAL(LGT) :: isok
 #endif
 
@@ -326,7 +326,65 @@ DO jj = 1, ncol
   END DO
   a = a + nrow
 END DO
-END PROCEDURE obj_GetElementValue_
+END PROCEDURE obj_GetElementValue_1
+
+!----------------------------------------------------------------------------
+!                                                            GetElementValue_
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetElementValue_2
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetElementValue_2()"
+LOGICAL(LGT) :: isok
+#endif
+
+INTEGER(I4B) :: k, iel, nr, nc
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+n = obj%tSize
+IF (PRESENT(globalElement)) n = SIZE(globalElement)
+
+#ifdef DEBUG_VER
+isok = SIZE(ans, 3) .GE. n
+CALL AssertError1(isok, myName, &
+                  "SIZE(ans, 3) is smaller than the number of elements.")
+#endif
+
+nrow = 0
+ncol = 0
+
+k_loop: DO k = 1, n
+  iel = k
+  IF (PRESENT(globalElement)) THEN
+    iel = ElementIndex(obj, globalElement(k), islocal)
+
+#ifdef DEBUG_VER
+    isok = iel .GE. 1 .AND. iel .LE. obj%tSize
+    CALL AssertError1(isok, myName, &
+                      "An element of globalElement is out of range.")
+#endif
+
+  END IF
+
+  CALL obj_GetElementValue_1(obj=obj, globalElement=iel, &
+                             islocal=math%yes, ans=ans(:, :, k), &
+                             nrow=nr, ncol=nc)
+
+  ans(nr + 1:, 1:nc, k) = math%zero
+  ans(:, nc + 1:, k) = math%zero
+  nrow = MAX(nrow, nr)
+  ncol = MAX(ncol, nc)
+END DO k_loop
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_GetElementValue_2
 
 !----------------------------------------------------------------------------
 !                                              ScalarMeshFieldGetShapeAndSize
