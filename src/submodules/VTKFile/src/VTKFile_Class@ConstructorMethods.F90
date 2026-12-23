@@ -17,7 +17,8 @@
 
 SUBMODULE(VTKFile_Class) ConstructorMethods
 USE InputUtility, ONLY: Input
-USE XMLFile_Class, ONLY: xmlFile_Deallocate, xmlFile_Close
+USE XMLFile_Class, ONLY: XMLFileClose
+USE XMLFile_Class, ONLY: XMLFileDeallocate
 
 IMPLICIT NONE
 CONTAINS
@@ -128,7 +129,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-CALL xmlFile_Deallocate(obj, delete)
+CALL XMLFileDeallocate(obj, delete)
 
 ! With delete, the file is not closed by VTKFile_Close, so the scratch file
 ! is still open. Do not close it earlier: VTKFile_Close reads it.
@@ -186,7 +187,7 @@ IF (isok) THEN
   CALL obj%WritedataArray()
   astr = 'VTKFile'
   CALL obj%WriteEndTag(name=astr)
-  CALL xmlFile_Close(obj)
+  CALL XMLFileClose(obj)
   CALL obj%CloseScratchFile()
   astr = ''
 END IF

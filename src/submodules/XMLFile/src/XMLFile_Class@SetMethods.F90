@@ -29,9 +29,9 @@ CONTAINS
 !                                                                 setNewStat
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE xmlFile_setNewStat
+MODULE PROCEDURE obj_SetNewStat
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "xmlFile_setNewStat()"
+  CHARACTER(*), PARAMETER :: myName = "obj_SetNewStat()"
 #endif
 
 #ifdef DEBUG_VER
@@ -46,15 +46,15 @@ MODULE PROCEDURE xmlFile_setNewStat
                           '[END] ')
 #endif
 
-END PROCEDURE xmlFile_setNewStat
+END PROCEDURE obj_SetNewStat
 
 !----------------------------------------------------------------------------
 !                                                          setOverWriteStat
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE xmlFile_setOverWriteStat
+MODULE PROCEDURE obj_SetOverwriteStat
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "xmlFile_setOverWriteStat()"
+  CHARACTER(*), PARAMETER :: myName = "obj_SetOverwriteStat()"
 #endif
 
 #ifdef DEBUG_VER
@@ -69,6 +69,6 @@ MODULE PROCEDURE xmlFile_setOverWriteStat
                           '[END] ')
 #endif
 
-END PROCEDURE xmlFile_setOverWriteStat
+END PROCEDURE obj_SetOverwriteStat
 
 END SUBMODULE SetMethods

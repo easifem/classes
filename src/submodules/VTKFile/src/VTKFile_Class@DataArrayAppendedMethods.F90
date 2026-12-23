@@ -115,7 +115,7 @@ END SUBROUTINE check_iostat
 SUBROUTINE reopen_file(isStream)
   LOGICAL(LGT), INTENT(IN) :: isStream
   !! if true, open it for unformatted stream access, else for
-  !! formatted sequential access, as xmlFile_Open does
+  !! formatted sequential access, as `OPEN` of XMLFile_ does
 
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "reopen_file()"

@@ -29,9 +29,9 @@ CONTAINS
 !                                                                 Initiate
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE xmlTag_Initiate
+MODULE PROCEDURE obj_Initiate
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "xmlTag_Initiate()"
+CHARACTER(*), PARAMETER :: myName = "obj_Initiate()"
 #endif
 CHARACTER(LEN=*), PARAMETER :: blanks = &
   CHAR_SPACE//CHAR_TAB//CHAR_LF//CHAR_CR
@@ -48,14 +48,14 @@ IF (iTag(3, tagStart) .EQ. EMPTY_ELEMENT_TAG) THEN
   !> Empty Element
   IF (tagEnd .EQ. tagStart) THEN
     !Get obj%name
-    CALL getTagName( &
+    CALL GetTagName( &
       & chars=cachedFile(iTag(1, tagStart):iTag(2, tagStart)), &
       & ierr=ierr, tagname=obj%name)
     !Process the attributes
     CALL ConvertCharArrayToStr( &
       & chars=cachedFile(iTag(1, tagStart):iTag(2, tagStart)), &
       & strobj=tmpStr)
-    CALL parseTagAttributes( &
+    CALL ParseTagAttributes( &
       & chars=TRIM(tmpStr%chars()), &
       & tAttributes=obj%tAttributes, &
       & attrNames=obj%attrNames, &
@@ -77,10 +77,10 @@ ELSEIF (iTag(3, tagStart) .EQ. START_TAG) THEN
   IF (tagEnd > tagStart) THEN
     IF (iTag(3, tagEnd) .EQ. END_TAG) THEN
       !Verify matching element names
-      CALL getTagName( &
+      CALL GetTagName( &
         & chars=cachedFile(iTag(1, tagStart):iTag(2, tagStart)), &
         & ierr=ierr, tagname=startTagName)
-      CALL getTagName( &
+      CALL GetTagName( &
         & chars=cachedFile(iTag(1, tagEnd):iTag(2, tagEnd)), &
         ierr=ierrEnd, tagname=endTagName)
       IF (ierr .EQ. 0 .AND. ierrEnd .EQ. 0 .AND. &
@@ -91,7 +91,7 @@ ELSEIF (iTag(3, tagStart) .EQ. START_TAG) THEN
         CALL ConvertCharArrayToStr( &
           & chars=cachedFile(iTag(1, tagStart):iTag(2, tagStart)), &
           & strobj=tmpStr)
-        CALL parseTagAttributes( &
+        CALL ParseTagAttributes( &
           & chars=trim(tmpStr%chars()), &
           & tAttributes=obj%tAttributes, &
           & attrNames=obj%attrNames, &
@@ -103,7 +103,7 @@ ELSEIF (iTag(3, tagStart) .EQ. START_TAG) THEN
         END IF
 #endif
         !Determine the number of children
-        CALL getChildTagInfo(tagStart=tagStart, tagEnd=tagEnd, &
+        CALL GetChildTagInfo(tagStart=tagStart, tagEnd=tagEnd, &
           & iTag=iTag, tChild=tChild, childTags=childTags, ierr=ierr)
         IF (tChild > 0) THEN
           !Process the children if any
@@ -166,15 +166,15 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 
-END PROCEDURE xmlTag_Initiate
+END PROCEDURE obj_Initiate
 
 !----------------------------------------------------------------------------
 !                                                         Deallocate
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE xmlTag_Deallocate
+MODULE PROCEDURE obj_Deallocate
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "xmlTag_Deallocate()"
+CHARACTER(*), PARAMETER :: myName = "obj_Deallocate()"
 #endif
 INTEGER(I4B) :: i
 
@@ -197,7 +197,7 @@ END IF
 !>
 IF (ASSOCIATED(obj%children)) THEN
   DO i = SIZE(obj%children), 1, -1
-    CALL obj%children(i)%Deallocate()
+    CALL obj%children(i)%DEALLOCATE()
   END DO
   DEALLOCATE (obj%children)
 END IF
@@ -209,15 +209,15 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 
-END PROCEDURE xmlTag_Deallocate
+END PROCEDURE obj_Deallocate
 
 !----------------------------------------------------------------------------
 !                                                                 Final
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE xmlTag_Final
+MODULE PROCEDURE obj_Final
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "xmlTag_Final()"
+CHARACTER(*), PARAMETER :: myName = "obj_Final()"
 #endif
 
 #ifdef DEBUG_VER
@@ -225,14 +225,14 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-CALL obj%Deallocate()
+CALL obj%DEALLOCATE()
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 
-END PROCEDURE xmlTag_Final
+END PROCEDURE obj_Final
 
 !----------------------------------------------------------------------------
 !

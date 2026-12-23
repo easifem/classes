@@ -21,6 +21,12 @@ USE String_Class, ONLY: String
 USE ExceptionHandler_Class, ONLY: e
 IMPLICIT NONE
 PRIVATE
+
+PUBLIC :: XMLTag_
+PUBLIC :: XMLTagPointer_
+PUBLIC :: ConvertCharArrayToStr
+PUBLIC :: ParseTagAttributes
+
 INTEGER(I4B), PUBLIC :: BAD_TAG = -1
   !! Module local constant for indicating a bad tag
 INTEGER(I4B), PUBLIC :: START_TAG = 1
@@ -49,8 +55,8 @@ INTEGER(I4B), PUBLIC :: DECLARATION_TAG = 6
 ! the tag name, the attributes and the text content. It also points to
 ! its parent tag and to its child tags, so a set of tags forms a tree.
 !
-! Use [[xmlTag_Initiate]] to build a tag and its children from the
-! cached characters of a file. Use [[xmlTag_set]] to fill a tag by hand.
+! Use [[obj_Initiate]] to build a tag and its children from the
+! cached characters of a file. Use [[obj_Set]] to fill a tag by hand.
 !
 ! The tag keeps the attributes in the order you add them.
 ! The names and values of the attributes are strings. `tAttributes` is
@@ -89,49 +95,60 @@ TYPE :: XMLTag_
   LOGICAL(LGT) :: isSelfClosing = .FALSE.
     !! if `.TRUE.`, the tag has the form `<name/>`
 CONTAINS
-  PRIVATE
-  PROCEDURE, PUBLIC, PASS(obj) :: Initiate => xmlTag_Initiate
-  PROCEDURE, PUBLIC, PASS(obj) :: set => xmlTag_set
-  PROCEDURE, PUBLIC, PASS(obj) :: Export => xmlTag_Export
-  PROCEDURE, PUBLIC, PASS(obj) :: Deallocate => xmlTag_Deallocate
-  FINAL :: xmlTag_Final
-  PROCEDURE, PUBLIC, PASS(obj) :: isEmpty => xmlTag_isEmpty
-
-  PROCEDURE, PUBLIC, PASS(obj) :: setName => xmlTag_setName
-
-  PROCEDURE, PUBLIC, PASS(obj) :: hasParent => xmlTag_hasParent
-  PROCEDURE, PUBLIC, PASS(obj) :: getParentPointer => &
-    & xmlTag_getParentPointer
-  PROCEDURE, PUBLIC, PASS(obj) :: setParent => xmlTag_setParent
-
-  PROCEDURE, PUBLIC, PASS(obj) :: hasChildren => xmlTag_hasChildren
-  PROCEDURE, PUBLIC, PASS(obj) :: getChildrenPointer => &
-    & xmlTag_getChildrenPointer
-  PROCEDURE, PUBLIC, PASS(obj) :: setChildren => xmlTag_setChildren
-
-  PROCEDURE, PUBLIC, PASS(obj) :: getAttributes => xmlTag_getAttributes
-  PROCEDURE, PUBLIC, PASS(obj) :: getAttributeValue => &
-    & xmlTag_getAttributeValue
-  PROCEDURE, PUBLIC, PASS(obj) :: setAttribute => xmlTag_setAttribute
-  PROCEDURE, PUBLIC, PASS(obj) :: setAttributes => xmlTag_setAttributes
-
-  PROCEDURE, PUBLIC, PASS(obj) :: setContent => xmlTag_setContent
-  PROCEDURE, PUBLIC, PASS(obj) :: getContent => xmlTag_getContent
-  PROCEDURE, PUBLIC, PASS(obj) :: Display => xmlTag_Display
-  PROCEDURE, PUBLIC, PASS(obj) :: Write => xmlTag_Write
-  PROCEDURE, PUBLIC, PASS(obj) :: Stringify => xmlTag_Stringify
-  PROCEDURE, PUBLIC, PASS(obj) :: StartTag => xmlTag_StartTag
-  PROCEDURE, PUBLIC, PASS(obj) :: EndTag => xmlTag_EndTag
-  PROCEDURE, PUBLIC, PASS(obj) :: SelfClosingTag => xmlTag_SelfClosingTag
+  PROCEDURE, PUBLIC, PASS(obj) :: Initiate => obj_Initiate
+  !! Build the tag and its children from cached text
+  PROCEDURE, PUBLIC, PASS(obj) :: Set => obj_Set
+  !! Set the parts of the tag that are given
+  PROCEDURE, PUBLIC, PASS(obj) :: Export => obj_Export
+  !! Write the tag and its children to an open unit
+  PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => obj_Deallocate
+  !! Free the tag and all its children
+  FINAL :: obj_Final
+  PROCEDURE, PUBLIC, PASS(obj) :: IsEmpty => obj_IsEmpty
+  !! Return `.TRUE.` if the tag has no content and no children
+  PROCEDURE, PUBLIC, PASS(obj) :: SetName => obj_SetName
+  !! Set the name of the tag
+  PROCEDURE, PUBLIC, PASS(obj) :: HasParent => obj_HasParent
+  !! Return `.TRUE.` if the tag has a parent tag
+  PROCEDURE, PUBLIC, PASS(obj) :: GetParentPointer => obj_GetParentPointer
+  !! Return a pointer to the parent tag
+  PROCEDURE, PUBLIC, PASS(obj) :: SetParent => obj_SetParent
+  !! Set the parent tag
+  PROCEDURE, PUBLIC, PASS(obj) :: HasChildren => obj_HasChildren
+  !! Return `.TRUE.` if the tag has child tags
+  PROCEDURE, PUBLIC, PASS(obj) :: GetChildrenPointer => obj_GetChildrenPointer
+  !! Return a pointer to the child tags
+  PROCEDURE, PUBLIC, PASS(obj) :: SetChildren => obj_SetChildren
+  !! Set the child tags
+  PROCEDURE, PUBLIC, PASS(obj) :: GetAttributes => obj_GetAttributes
+  !! Return copies of all attribute names and values
+  PROCEDURE, PUBLIC, PASS(obj) :: GetAttributeValue => obj_GetAttributeValue
+  !! Return the value of the attribute with a given name
+  PROCEDURE, PUBLIC, PASS(obj) :: SetAttribute => obj_SetAttribute
+  !! Set one attribute, a name and a value
+  PROCEDURE, PUBLIC, PASS(obj) :: SetAttributes => obj_SetAttributes
+  !! Set several attributes, names and values
+  PROCEDURE, PUBLIC, PASS(obj) :: SetContent => obj_SetContent
+  !! Set the text content
+  PROCEDURE, PUBLIC, PASS(obj) :: GetContent => obj_GetContent
+  !! Return the text content
+  PROCEDURE, PUBLIC, PASS(obj) :: Display => obj_Display
+  !! Print the tag and its children as XML text
+  PROCEDURE, PUBLIC, PASS(obj) :: WRITE => obj_Write
+  !! Write the text of the tag to an open unit, as one record
+  PROCEDURE, PUBLIC, PASS(obj) :: Stringify => obj_Stringify
+  !! Return the text of the tag, without its children
+  PROCEDURE, PUBLIC, PASS(obj) :: StartTag => obj_StartTag
+  !! Return the start tag as text
+  PROCEDURE, PUBLIC, PASS(obj) :: EndTag => obj_EndTag
+  !! Return the end tag as text
+  PROCEDURE, PUBLIC, PASS(obj) :: SelfClosingTag => obj_SelfClosingTag
+  !! Return the self-closing tag as text
 END TYPE XMLTag_
-
-PUBLIC :: XMLTag_
 
 TYPE :: XMLTagPointer_
   CLASS(XMLTag_), POINTER :: ptr => NULL()
 END TYPE XMLTagPointer_
-
-PUBLIC :: XMLTagPointer_
 
 !----------------------------------------------------------------------------
 !                                               Initiate@ConstructorMethods
@@ -176,10 +193,10 @@ PUBLIC :: XMLTagPointer_
 ! - [test 4](|classes|XMLFile/examples/Initiate_test_4.F90)
 !   with blanks around the content
 !
-! See also: [[xmlTag_set]], [[xmlTag_Deallocate]]
+! See also: [[obj_Set]], [[obj_Deallocate]]
 
 INTERFACE
-  MODULE RECURSIVE SUBROUTINE xmlTag_Initiate(obj, cachedFile, iTag, &
+  MODULE RECURSIVE SUBROUTINE obj_Initiate(obj, cachedFile, iTag, &
     & tagStart, tagEnd)
     CLASS(XMLTag_), TARGET, INTENT(INOUT) :: obj
     !! the tag to build
@@ -193,7 +210,7 @@ INTERFACE
     !! index in `iTag` of the first tag of this element
     INTEGER(I4B), INTENT(IN) :: tagEnd
     !! index in `iTag` of the last tag of this element
-  END SUBROUTINE xmlTag_Initiate
+  END SUBROUTINE obj_Initiate
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -231,10 +248,10 @@ END INTERFACE
 !
 ! - [test 1](|classes|XMLFile/examples/Set_test_1.F90)
 !
-! See also: [[xmlTag_Initiate]]
+! See also: [[obj_Initiate]]
 
 INTERFACE
-  MODULE SUBROUTINE xmlTag_set(obj, name, content, attrName, attrValue, &
+  MODULE SUBROUTINE obj_Set(obj, name, content, attrName, attrValue, &
     & attrNames, attrValues, parent, children, indent, isSelfClosing, &
     & isContentIndented)
     CLASS(XMLTag_), INTENT(INOUT) :: obj
@@ -263,7 +280,7 @@ INTERFACE
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isContentIndented
     !! if `.TRUE.`, the content goes on its own indented line.
     !! Default `.FALSE.`. Ignored unless `content` is present.
-  END SUBROUTINE xmlTag_set
+  END SUBROUTINE obj_Set
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -279,21 +296,21 @@ END INTERFACE
 ! It sets the number of attributes to zero and nullifies `parent`.
 !
 ! @note
-! The tag owns its children. An array given to [[xmlTag_setChildren]] or
-! [[xmlTag_set]] is not freed, because the tag holds a copy of it.
+! The tag owns its children. An array given to [[obj_SetChildren]] or
+! [[obj_Set]] is not freed, because the tag holds a copy of it.
 ! @endnote
 !
 ! Examples
 !
 ! - [test 2](|classes|XMLFile/examples/Deallocate_test_2.F90)
 !
-! See also: [[xmlTag_Initiate]], [[xmlTag_Final]]
+! See also: [[obj_Initiate]], [[obj_Final]]
 
 INTERFACE
-  MODULE SUBROUTINE xmlTag_Deallocate(obj)
+  MODULE SUBROUTINE obj_Deallocate(obj)
     CLASS(XMLTag_), INTENT(INOUT) :: obj
     !! the tag to free
-  END SUBROUTINE xmlTag_Deallocate
+  END SUBROUTINE obj_Deallocate
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -307,17 +324,17 @@ END INTERFACE
 ! The compiler calls this routine when an `XMLTag_` object goes out of
 ! scope or you deallocate it. It frees the tag and its children.
 !
-! See also: [[xmlTag_Deallocate]]
+! See also: [[obj_Deallocate]]
 
 INTERFACE
-  MODULE SUBROUTINE xmlTag_Final(obj)
+  MODULE SUBROUTINE obj_Final(obj)
     TYPE(XMLTag_), INTENT(INOUT) :: obj
     !! the tag to free
-  END SUBROUTINE xmlTag_Final
+  END SUBROUTINE obj_Final
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                      getTagName@GetMethods
+!                                                      GetTagName@GetMethods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -353,7 +370,7 @@ END INTERFACE
 ! See also: [[ConvertCharArrayToStr]]
 
 INTERFACE
-  MODULE SUBROUTINE getTagName(chars, tagname, ierr)
+  MODULE SUBROUTINE GetTagName(chars, tagname, ierr)
     CHARACTER(LEN=1), INTENT(IN) :: chars(:)
     !! the full tag text, from `<` to `>`
     TYPE(String), INTENT(INOUT) :: tagname
@@ -365,7 +382,7 @@ INTERFACE
     !! -2: illegal first character of the name.
     !! -3: illegal character in the name.
     !! -4: the name starts with "xml".
-  END SUBROUTINE getTagName
+  END SUBROUTINE GetTagName
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -383,7 +400,7 @@ END INTERFACE
 !
 ! - [test 1](|classes|XMLFile/examples/ConvertCharArrayToStr_test_1.F90)
 !
-! See also: [[getTagName]]
+! See also: [[GetTagName]]
 
 INTERFACE
   MODULE PURE SUBROUTINE ConvertCharArrayToStr(chars, strobj)
@@ -394,10 +411,8 @@ INTERFACE
   END SUBROUTINE ConvertCharArrayToStr
 END INTERFACE
 
-PUBLIC :: ConvertCharArrayToStr
-
 !----------------------------------------------------------------------------
-!                                            parseTagAttributes@GetMethods
+!                                            ParseTagAttributes@GetMethods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -426,10 +441,10 @@ PUBLIC :: ConvertCharArrayToStr
 ! - [test 1](|classes|XMLFile/examples/ParseTagAttributes_test_1.F90)
 ! - [test 2](|classes|XMLFile/examples/ParseTagAttributes_test_2.F90)
 !
-! See also: [[getTagName]]
+! See also: [[GetTagName]]
 
 INTERFACE
-  MODULE SUBROUTINE parseTagAttributes(chars, tAttributes, attrNames, &
+  MODULE SUBROUTINE ParseTagAttributes(chars, tAttributes, attrNames, &
     & attrValues, ierr)
     CHARACTER(LEN=*), INTENT(IN) :: chars
     !! the text of the start tag, from `<` to `>`
@@ -446,13 +461,11 @@ INTERFACE
     !! -2: the text holds `==` outside a value.
     !! -3: bad attribute name.
     !! -4: bad attribute value.
-  END SUBROUTINE parseTagAttributes
+  END SUBROUTINE ParseTagAttributes
 END INTERFACE
 
-PUBLIC :: parseTagAttributes
-
 !----------------------------------------------------------------------------
-!                                                getChildTagInfo@GetMethods
+!                                                GetChildTagInfo@GetMethods
 !----------------------------------------------------------------------------
 
 !> author: Vikas Sharma, Ph. D.
@@ -470,10 +483,10 @@ PUBLIC :: parseTagAttributes
 ! is zero. If no tag lies between `tagStart` and `tagEnd`, `ierr` is
 ! -1 and `tChild` is zero.
 !
-! See also: [[xmlTag_Initiate]]
+! See also: [[obj_Initiate]]
 
 INTERFACE
-  MODULE PURE SUBROUTINE getChildTagInfo(tagStart, tagEnd, iTag, tChild, &
+  MODULE PURE SUBROUTINE GetChildTagInfo(tagStart, tagEnd, iTag, tChild, &
     & childTags, ierr)
     INTEGER(I4B), INTENT(IN) :: tagStart
     !! The index of the first tag
@@ -490,7 +503,7 @@ INTERFACE
     !!  0: no error
     !! -1: no tag between `tagStart` and `tagEnd`
     !! -2: a start tag has no matching end tag
-  END SUBROUTINE getChildTagInfo
+  END SUBROUTINE GetChildTagInfo
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -518,17 +531,17 @@ END INTERFACE
 ! - [test 1](|classes|XMLFile/examples/Export_test_1.F90)
 !   through `XMLFile_`
 !
-! See also: [[xmlTag_Write]]
+! See also: [[obj_Write]]
 
 INTERFACE
-  MODULE SUBROUTINE xmlTag_export(obj, unitNo, nindent)
+  MODULE SUBROUTINE obj_Export(obj, unitNo, nindent)
     CLASS(XMLTag_), INTENT(IN) :: obj
     !! the tag to write
     INTEGER(I4B), INTENT(IN) :: unitNo
     !! the unit of an open file
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: nindent
     !! the nesting level; each level adds two blanks. Default 0
-  END SUBROUTINE xmlTag_export
+  END SUBROUTINE obj_Export
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -551,12 +564,12 @@ END INTERFACE
 ! - [test 2](|classes|XMLFile/examples/Initiate_test_2.F90)
 
 INTERFACE
-  MODULE PURE FUNCTION xmlTag_isEmpty(obj) RESULT(Ans)
+  MODULE PURE FUNCTION obj_IsEmpty(obj) RESULT(Ans)
     CLASS(XMLTag_), INTENT(IN) :: obj
     !! the tag to test
     LOGICAL(LGT) :: ans
     !! `.TRUE.` if the tag is empty
-  END FUNCTION xmlTag_isEmpty
+  END FUNCTION obj_IsEmpty
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -574,15 +587,15 @@ END INTERFACE
 !
 ! - [test 1](|classes|XMLFile/examples/SetParent_test_1.F90)
 !
-! See also: [[xmlTag_getParentPointer]]
+! See also: [[obj_GetParentPointer]]
 
 INTERFACE
-  MODULE PURE FUNCTION xmlTag_hasParent(obj) RESULT(Ans)
+  MODULE PURE FUNCTION obj_HasParent(obj) RESULT(Ans)
     CLASS(XMLTag_), INTENT(IN) :: obj
     !! the tag to test
     LOGICAL(LGT) :: ans
     !! `.TRUE.` if the tag has a parent
-  END FUNCTION xmlTag_hasParent
+  END FUNCTION obj_HasParent
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -594,7 +607,7 @@ END INTERFACE
 ! summary: Returns a pointer to the parent of the tag.
 !
 ! The pointer is not associated if the tag has no parent. Test it with
-! [[xmlTag_hasParent]] first.
+! [[obj_HasParent]] first.
 !
 ! Returns:
 !   ans : `CLASS(XMLTag_), POINTER` - the parent tag
@@ -604,12 +617,12 @@ END INTERFACE
 ! - [test 1](|classes|XMLFile/examples/SetParent_test_1.F90)
 
 INTERFACE
-  MODULE FUNCTION xmlTag_getParentPointer(obj) RESULT(Ans)
+  MODULE FUNCTION obj_GetParentPointer(obj) RESULT(Ans)
     CLASS(XMLTag_), INTENT(INOUT) :: obj
     !! the tag whose parent to return
     CLASS(XMLTag_), POINTER :: ans
     !! pointer to the parent tag
-  END FUNCTION xmlTag_getParentPointer
+  END FUNCTION obj_GetParentPointer
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -627,15 +640,15 @@ END INTERFACE
 !
 ! - [test 1](|classes|XMLFile/examples/SetParent_test_1.F90)
 !
-! See also: [[xmlTag_hasParent]], [[xmlTag_getParentPointer]]
+! See also: [[obj_HasParent]], [[obj_GetParentPointer]]
 
 INTERFACE
-  MODULE PURE SUBROUTINE xmlTag_setParent(obj, parent)
-    CLASS(xmlTag_), INTENT(INOUT) :: obj
+  MODULE PURE SUBROUTINE obj_SetParent(obj, parent)
+    CLASS(XMLTag_), INTENT(INOUT) :: obj
     !! the tag whose parent to set
-    CLASS(xmlTag_), TARGET, INTENT(INOUT) :: parent
+    CLASS(XMLTag_), TARGET, INTENT(INOUT) :: parent
     !! the parent tag; it must outlive `obj`
-  END SUBROUTINE xmlTag_setParent
+  END SUBROUTINE obj_SetParent
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -653,15 +666,15 @@ END INTERFACE
 !
 ! - [test 1](|classes|XMLFile/examples/SetChildren_test_1.F90)
 !
-! See also: [[xmlTag_getChildrenPointer]]
+! See also: [[obj_GetChildrenPointer]]
 
 INTERFACE
-  MODULE PURE FUNCTION xmlTag_hasChildren(obj) RESULT(Ans)
-    CLASS(xmlTag_), INTENT(IN) :: obj
+  MODULE PURE FUNCTION obj_HasChildren(obj) RESULT(Ans)
+    CLASS(XMLTag_), INTENT(IN) :: obj
     !! the tag to test
     LOGICAL(LGT) :: ans
     !! `.TRUE.` if the tag has children
-  END FUNCTION xmlTag_hasChildren
+  END FUNCTION obj_HasChildren
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -673,7 +686,7 @@ END INTERFACE
 ! summary: Returns a pointer to the child tags.
 !
 ! The pointer is not associated if the tag has no children. Test it with
-! [[xmlTag_hasChildren]] first.
+! [[obj_HasChildren]] first.
 !
 ! Returns:
 !   ans : `CLASS(XMLTag_), POINTER` - the child tags, rank 1
@@ -683,12 +696,12 @@ END INTERFACE
 ! - [test 1](|classes|XMLFile/examples/SetChildren_test_1.F90)
 
 INTERFACE
-  MODULE FUNCTION xmlTag_getChildrenPointer(obj) RESULT(Ans)
-    CLASS(xmlTag_), INTENT(INOUT) :: obj
+  MODULE FUNCTION obj_GetChildrenPointer(obj) RESULT(Ans)
+    CLASS(XMLTag_), INTENT(INOUT) :: obj
     !! the tag whose children to return
-    CLASS(xmlTag_), POINTER :: ans(:)
+    CLASS(XMLTag_), POINTER :: ans(:)
     !! pointer to the child tags
-  END FUNCTION xmlTag_getChildrenPointer
+  END FUNCTION obj_GetChildrenPointer
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -707,17 +720,17 @@ END INTERFACE
 !
 ! - [test 1](|classes|XMLFile/examples/SetAttribute_test_1.F90)
 !
-! See also: [[xmlTag_getAttributeValue]]
+! See also: [[obj_GetAttributeValue]]
 
 INTERFACE
-  MODULE PURE SUBROUTINE xmlTag_getAttributes(obj, names, values)
-    CLASS(xmlTag_), INTENT(IN) :: obj
+  MODULE PURE SUBROUTINE obj_GetAttributes(obj, names, values)
+    CLASS(XMLTag_), INTENT(IN) :: obj
     !! the tag to read
     TYPE(String), ALLOCATABLE, INTENT(INOUT) :: names(:)
     !! the attribute names, size `obj%tAttributes`
     TYPE(String), ALLOCATABLE, INTENT(INOUT) :: values(:)
     !! the attribute values, size `obj%tAttributes`
-  END SUBROUTINE xmlTag_getAttributes
+  END SUBROUTINE obj_GetAttributes
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -735,17 +748,17 @@ END INTERFACE
 !
 ! - [test 1](|classes|XMLFile/examples/SetAttribute_test_1.F90)
 !
-! See also: [[xmlTag_getAttributes]]
+! See also: [[obj_GetAttributes]]
 
 INTERFACE
-  MODULE PURE SUBROUTINE xmlTag_getAttributeValue(obj, name, value)
-    CLASS(xmlTag_), INTENT(IN) :: obj
+  MODULE PURE SUBROUTINE obj_GetAttributeValue(obj, name, value)
+    CLASS(XMLTag_), INTENT(IN) :: obj
     !! the tag to read
     TYPE(String), INTENT(IN) :: name
     !! the attribute name to look for
     TYPE(String), INTENT(INOUT) :: value
     !! the attribute value as stored, without quotes
-  END SUBROUTINE xmlTag_getAttributeValue
+  END SUBROUTINE obj_GetAttributeValue
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -767,10 +780,10 @@ END INTERFACE
 !
 ! - [test 1](|classes|XMLFile/examples/SetContent_test_1.F90)
 !
-! See also: [[xmlTag_getContent]]
+! See also: [[obj_GetContent]]
 
 INTERFACE
-  MODULE PURE SUBROUTINE xmlTag_SetContent(obj, content, isContentIndented)
+  MODULE PURE SUBROUTINE obj_SetContent(obj, content, isContentIndented)
     CLASS(XMLTag_), INTENT(INOUT) :: obj
     !! the tag to change
     TYPE(String), INTENT(IN) :: content
@@ -778,7 +791,7 @@ INTERFACE
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isContentIndented
     !! if `.TRUE.`, the content goes on its own indented line.
     !! Default `.FALSE.`.
-  END SUBROUTINE xmlTag_SetContent
+  END SUBROUTINE obj_SetContent
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -790,7 +803,7 @@ END INTERFACE
 ! summary: Returns the text content of a tag.
 !
 ! The result holds the content as stored, including any line
-! feeds and blanks added by [[xmlTag_SetContent]].
+! feeds and blanks added by [[obj_SetContent]].
 !
 ! Returns:
 !   ans : `TYPE(String)` - the text content
@@ -800,12 +813,12 @@ END INTERFACE
 ! - [test 1](|classes|XMLFile/examples/SetContent_test_1.F90)
 
 INTERFACE
-  MODULE PURE FUNCTION xmlTag_getContent(obj) RESULT(ans)
+  MODULE PURE FUNCTION obj_GetContent(obj) RESULT(ans)
     CLASS(XMLTag_), INTENT(IN) :: obj
     !! the tag to read
     TYPE(String) :: ans
     !! the text content
-  END FUNCTION xmlTag_getContent
+  END FUNCTION obj_GetContent
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -823,12 +836,12 @@ END INTERFACE
 ! - [test 1](|classes|XMLFile/examples/Set_test_1.F90)
 
 INTERFACE
-  MODULE SUBROUTINE xmlTag_setName(obj, name)
+  MODULE SUBROUTINE obj_SetName(obj, name)
     CLASS(XMLTag_), INTENT(INOUT) :: obj
     !! the tag to change
     TYPE(String), INTENT(IN) :: name
     !! the new name
-  END SUBROUTINE xmlTag_setName
+  END SUBROUTINE obj_SetName
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -859,15 +872,15 @@ END INTERFACE
 ! - [test 1](|classes|XMLFile/examples/SetChildren_test_1.F90)
 ! - [test 2](|classes|XMLFile/examples/SetChildren_test_2.F90)
 !
-! See also: [[xmlTag_hasChildren]], [[xmlTag_setParent]]
+! See also: [[obj_HasChildren]], [[obj_SetParent]]
 
 INTERFACE
-  MODULE SUBROUTINE xmlTag_setChildren(obj, children)
+  MODULE SUBROUTINE obj_SetChildren(obj, children)
     CLASS(XMLTag_), TARGET, INTENT(INOUT) :: obj
     !! the tag whose children to set
     TYPE(XMLTag_), INTENT(IN) :: children(:)
     !! the child tags; `obj` stores a copy of them
-  END SUBROUTINE xmlTag_setChildren
+  END SUBROUTINE obj_SetChildren
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -890,17 +903,17 @@ END INTERFACE
 ! - [test 1](|classes|XMLFile/examples/SetAttribute_test_1.F90)
 ! - [test 2](|classes|XMLFile/examples/SetAttribute_test_2.F90)
 !
-! See also: [[xmlTag_setAttributes]], [[xmlTag_getAttributeValue]]
+! See also: [[obj_SetAttributes]], [[obj_GetAttributeValue]]
 
 INTERFACE
-  MODULE SUBROUTINE xmlTag_setAttribute(obj, name, value)
+  MODULE SUBROUTINE obj_SetAttribute(obj, name, value)
     CLASS(XMLTag_), INTENT(INOUT) :: obj
     !! the tag to change
     TYPE(String), INTENT(IN) :: name
     !! the attribute name
     TYPE(String), INTENT(IN) :: value
     !! the attribute value, without quotes
-  END SUBROUTINE xmlTag_setAttribute
+  END SUBROUTINE obj_SetAttribute
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -923,10 +936,10 @@ END INTERFACE
 !
 ! - [test 1](|classes|XMLFile/examples/SetAttributes_test_1.F90)
 !
-! See also: [[xmlTag_setAttribute]]
+! See also: [[obj_SetAttribute]]
 
 INTERFACE
-  MODULE SUBROUTINE xmlTag_setAttributes(obj, names, values)
+  MODULE SUBROUTINE obj_SetAttributes(obj, names, values)
     CLASS(XMLTag_), INTENT(INOUT) :: obj
     !! the tag to change
     TYPE(String), INTENT(IN) :: names(:)
@@ -934,7 +947,7 @@ INTERFACE
     TYPE(String), INTENT(IN) :: values(:)
     !! the attribute values, without quotes; `values(i)` belongs to
     !! `names(i)`
-  END SUBROUTINE xmlTag_setAttributes
+  END SUBROUTINE obj_SetAttributes
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -949,7 +962,7 @@ END INTERFACE
 ! is absent. It writes nothing if the tag has no name.
 !
 ! The first line is `msg`. The tag follows on the next lines, in the
-! layout of [[xmlTag_export]] without indent.
+! layout of [[obj_Export]] without indent.
 !
 ! Changes:
 !   - 2026-12-15: prints `msg` on the first line
@@ -959,17 +972,17 @@ END INTERFACE
 ! - [test 1](|classes|XMLFile/examples/Display_test_1.F90)
 ! - [test 2](|classes|XMLFile/examples/Display_test_2.F90)
 !
-! See also: [[xmlTag_Write]], [[xmlTag_export]]
+! See also: [[obj_Write]], [[obj_Export]]
 
 INTERFACE
-  MODULE SUBROUTINE xmlTag_Display(obj, msg, unitNo)
+  MODULE SUBROUTINE obj_Display(obj, msg, unitNo)
     CLASS(XMLTag_), INTENT(IN) :: obj
     !! the tag to print
     CHARACTER(LEN=*), INTENT(IN) :: msg
     !! the message to print on the first line
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitNo
     !! the unit to write to; default is the standard output
-  END SUBROUTINE xmlTag_Display
+  END SUBROUTINE obj_Display
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -993,10 +1006,10 @@ END INTERFACE
 !
 ! - [test 1](|classes|XMLFile/examples/Write_test_1.F90)
 !
-! See also: [[xmlTag_Stringify]]
+! See also: [[obj_Stringify]]
 
 INTERFACE
-  MODULE SUBROUTINE xmlTag_Write(obj, unitNo, isIndented, &
+  MODULE SUBROUTINE obj_Write(obj, unitNo, isIndented, &
     & isContentIndented, onlyStart, onlyContent, onlyEnd, &
     & endRecord)
     CLASS(XMLTag_), INTENT(IN) :: obj
@@ -1016,7 +1029,7 @@ INTERFACE
     !! if `.TRUE.`, writes only the end tag; default is `.FALSE.`
     CHARACTER(LEN=*), OPTIONAL, INTENT(IN) :: endRecord
     !! text appended to the record; default is an empty string
-  END SUBROUTINE xmlTag_Write
+  END SUBROUTINE obj_Write
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -1041,10 +1054,10 @@ END INTERFACE
 ! - [test 1](|classes|XMLFile/examples/StartTag_test_1.F90)
 ! - [test 2](|classes|XMLFile/examples/StartTag_test_2.F90)
 !
-! See also: [[xmlTag_EndTag]], [[xmlTag_SelfClosingTag]]
+! See also: [[obj_EndTag]], [[obj_SelfClosingTag]]
 
 INTERFACE
-  MODULE PURE FUNCTION xmlTag_StartTag(obj, isIndented) RESULT(Ans)
+  MODULE PURE FUNCTION obj_StartTag(obj, isIndented) RESULT(Ans)
     CLASS(XMLTag_), INTENT(IN) :: obj
     !! the tag
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isIndented
@@ -1052,7 +1065,7 @@ INTERFACE
     !! `.FALSE.`
     CHARACTER(LEN=:), ALLOCATABLE :: ans
     !! the start tag
-  END FUNCTION xmlTag_StartTag
+  END FUNCTION obj_StartTag
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -1072,10 +1085,10 @@ END INTERFACE
 !
 ! - [test 1](|classes|XMLFile/examples/StartTag_test_1.F90)
 !
-! See also: [[xmlTag_StartTag]], [[xmlTag_SelfClosingTag]]
+! See also: [[obj_StartTag]], [[obj_SelfClosingTag]]
 
 INTERFACE
-  MODULE PURE FUNCTION xmlTag_EndTag(obj, isIndented) RESULT(Ans)
+  MODULE PURE FUNCTION obj_EndTag(obj, isIndented) RESULT(Ans)
     CLASS(XMLTag_), INTENT(IN) :: obj
     !! the tag
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isIndented
@@ -1083,7 +1096,7 @@ INTERFACE
     !! `.FALSE.`
     CHARACTER(LEN=:), ALLOCATABLE :: ans
     !! the end tag
-  END FUNCTION xmlTag_EndTag
+  END FUNCTION obj_EndTag
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -1108,10 +1121,10 @@ END INTERFACE
 ! - [test 1](|classes|XMLFile/examples/StartTag_test_1.F90)
 ! - [test 2](|classes|XMLFile/examples/StartTag_test_2.F90)
 !
-! See also: [[xmlTag_StartTag]], [[xmlTag_EndTag]]
+! See also: [[obj_StartTag]], [[obj_EndTag]]
 
 INTERFACE
-  MODULE PURE FUNCTION xmlTag_SelfClosingTag(obj, isIndented) RESULT(Ans)
+  MODULE PURE FUNCTION obj_SelfClosingTag(obj, isIndented) RESULT(Ans)
     CLASS(XMLTag_), INTENT(IN) :: obj
     !! the tag
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: isIndented
@@ -1119,7 +1132,7 @@ INTERFACE
     !! `.FALSE.`
     CHARACTER(LEN=:), ALLOCATABLE :: ans
     !! the self-closing tag
-  END FUNCTION xmlTag_SelfClosingTag
+  END FUNCTION obj_SelfClosingTag
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -1150,11 +1163,11 @@ END INTERFACE
 ! - [test 1](|classes|XMLFile/examples/Stringify_test_1.F90)
 ! - [test 2](|classes|XMLFile/examples/Stringify_test_2.F90)
 !
-! See also: [[xmlTag_Write]], [[xmlTag_StartTag]], [[xmlTag_EndTag]],
-! [[xmlTag_SelfClosingTag]]
+! See also: [[obj_Write]], [[obj_StartTag]], [[obj_EndTag]],
+! [[obj_SelfClosingTag]]
 
 INTERFACE
-  MODULE PURE FUNCTION xmlTag_Stringify(obj, isIndented, &
+  MODULE PURE FUNCTION obj_Stringify(obj, isIndented, &
     & isContentIndented, onlyStart, onlyContent, onlyEnd) RESULT(Ans)
     CLASS(XMLTag_), INTENT(IN) :: obj
     !! the tag
@@ -1172,7 +1185,7 @@ INTERFACE
     !! if `.TRUE.`, returns only the end tag; default is `.FALSE.`
     CHARACTER(LEN=:), ALLOCATABLE :: ans
     !! the text of the tag
-  END FUNCTION xmlTag_Stringify
+  END FUNCTION obj_Stringify
 END INTERFACE
 
 !----------------------------------------------------------------------------

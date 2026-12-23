@@ -17,8 +17,8 @@
 
 SUBMODULE(PVDFile_Class) ConstructorMethods
 USE InputUtility, ONLY: Input
-USE XMLFile_Class, ONLY: xmlFile_Close
-USE XMLFile_Class, ONLY: xmlFile_Deallocate
+USE XMLFile_Class, ONLY: XMLFileClose
+USE XMLFile_Class, ONLY: XMLFileDeallocate
 IMPLICIT NONE
 
 #ifdef DEBUG_VER
@@ -77,7 +77,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-CALL xmlFile_Deallocate(obj, delete)
+CALL XMLFileDeallocate(obj, delete)
 obj%indent = 0
 obj%attrNames = String("")
 
@@ -126,7 +126,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 IF (obj%IsOpen()) THEN
   CALL obj%WriteEndTag(name=String("Collection"))
   CALL obj%WriteEndTag(name=String("VTKFile"))
-  CALL xmlFile_Close(obj)
+  CALL XMLFileClose(obj)
 END IF
 
 #ifdef DEBUG_VER

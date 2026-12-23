@@ -30,9 +30,9 @@ CONTAINS
 !                                                                    Export
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE xmlFile_Export
+MODULE PROCEDURE obj_Export
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "xmlFile_Export()"
+  CHARACTER(*), PARAMETER :: myName = "obj_Export()"
 #endif
   CHARACTER( LEN = 4 ) :: version
   INTEGER( I4B ) :: ierr
@@ -46,8 +46,8 @@ MODULE PROCEDURE xmlFile_Export
 
   !>
   IF( ASSOCIATED( obj%root ) ) THEN
-    CALL tmpFile%initiate( filename=filename, mode="NEW" )
-    CALL tmpFile%open()
+    CALL tmpFile%Initiate( filename=filename, mode="NEW" )
+    CALL tmpFile%OPEN()
     !Write the header
     WRITE(version,FMT='(f4.1)',IOSTAT=ierr) obj%version
     header='<?xml version="'//TRIM(ADJUSTL(version))// &
@@ -60,8 +60,8 @@ MODULE PROCEDURE xmlFile_Export
         & obj%style_sheet//'"?>'
     END IF
     !Write the XML Elements
-    CALL obj%root%export( unitNo=tmpFile%unitNo, nindent=0 )
-    CALL tmpFile%Deallocate()
+    CALL obj%root%Export( unitNo=tmpFile%unitNo, nindent=0 )
+    CALL tmpFile%DEALLOCATE()
   END IF
 
 #ifdef DEBUG_VER
@@ -69,15 +69,15 @@ MODULE PROCEDURE xmlFile_Export
                           '[END] ')
 #endif
 
-END PROCEDURE xmlFile_Export
+END PROCEDURE obj_Export
 
 !----------------------------------------------------------------------------
 !                                                                 Display
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE xmlFile_Display
+MODULE PROCEDURE obj_Display
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "xmlFile_Display()"
+  CHARACTER(*), PARAMETER :: myName = "obj_Display()"
 #endif
 
 #ifdef DEBUG_VER
@@ -123,15 +123,15 @@ MODULE PROCEDURE xmlFile_Display
                           '[END] ')
 #endif
 
-END PROCEDURE xmlFile_Display
+END PROCEDURE obj_Display
 
 !----------------------------------------------------------------------------
 !                                                                     Import
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE xmlFile_Import
+MODULE PROCEDURE obj_Import
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "xmlFile_Import()"
+  CHARACTER(*), PARAMETER :: myName = "obj_Import()"
 #endif
   CHARACTER( LEN=1 ), ALLOCATABLE :: cachedFile( : )
   INTEGER(I4B) :: nchars, nopen, nclose, nTags, ic, i
@@ -178,13 +178,13 @@ MODULE PROCEDURE xmlFile_Import
   !! Initialize and open the file if needed
   !!
   IF( .NOT. obj%isInitiated ) THEN
-    CALL obj%initiate( filename=filename, mode="READ" )
+    CALL obj%Initiate( filename=filename, mode="READ" )
   END IF
   !!
   !! Make sure the file is open
   !!
   IF( .NOT. obj%isOpen() ) THEN
-    CALL obj%Open()
+    CALL obj%OPEN()
   END IF
   !!
   !! Check
@@ -198,7 +198,7 @@ MODULE PROCEDURE xmlFile_Import
   !!
   !! deallocate the root
   !!
-  CALL obj%root%Deallocate()
+  CALL obj%root%DEALLOCATE()
   CALL obj%ParseXMLDeclaration()
   CALL obj%BuildCache(nchars=nchars, fileCache=cachedFile)
   !!
@@ -332,15 +332,15 @@ MODULE PROCEDURE xmlFile_Import
                           '[END] ')
 #endif
 
-END PROCEDURE xmlFile_Import
+END PROCEDURE obj_Import
 
 !----------------------------------------------------------------------------
 !
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE xmlFile_parseXMLDeclaration
+MODULE PROCEDURE obj_ParseXMLDeclaration
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "xmlFile_parseXMLDeclaration()"
+  CHARACTER(*), PARAMETER :: myName = "obj_ParseXMLDeclaration()"
 #endif
   INTEGER( I4B ), PARAMETER :: maxbuf=512
   CHARACTER( LEN=1 ) :: tmpChar
@@ -419,7 +419,7 @@ MODULE PROCEDURE xmlFile_parseXMLDeclaration
   IF( firstTag%INDEX( '<?xml' ) .EQ. 1 .AND. &
     & firstTag%INDEX('?>',.TRUE.) .EQ. firstTag%LEN_TRIM()-1) THEN
     !Process the attributes if it is an xml declaration
-    CALL parseTagAttributes( chars=TRIM(firstTag%chars()), &
+    CALL ParseTagAttributes( chars=TRIM(firstTag%chars()), &
       & tAttributes=nattr, attrNames=anames, &
       & attrValues=avalues, ierr=ierr )
     IF(ierr .EQ. 0) THEN
@@ -511,15 +511,15 @@ MODULE PROCEDURE xmlFile_parseXMLDeclaration
                           '[END] ')
 #endif
 
-END PROCEDURE xmlFile_parseXMLDeclaration
+END PROCEDURE obj_ParseXMLDeclaration
 
 !----------------------------------------------------------------------------
 !
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE xmlFile_BuildCache
+MODULE PROCEDURE obj_BuildCache
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "xmlFile_BuildCache()"
+  CHARACTER(*), PARAMETER :: myName = "obj_BuildCache()"
 #endif
   INTEGER( I4B ), PARAMETER :: maxbuf=1024
   CHARACTER( LEN = maxbuf ) :: tmpChar
@@ -572,7 +572,7 @@ MODULE PROCEDURE xmlFile_BuildCache
       END IF
     ENDDO
     ! Not obj%Close: subclasses override it to write their end tags
-    CALL xmlFile_Close(obj)
+    CALL obj_Close(obj)
   ELSE
     nchars=-1
   END IF
@@ -582,6 +582,6 @@ MODULE PROCEDURE xmlFile_BuildCache
                           '[END] ')
 #endif
 
-END PROCEDURE xmlFile_BuildCache
+END PROCEDURE obj_BuildCache
 
 END SUBMODULE IOMethods

@@ -29,9 +29,9 @@ CONTAINS
 !
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE getTagName
+MODULE PROCEDURE GetTagName
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "getTagName()"
+  CHARACTER(*), PARAMETER :: myName = "GetTagName()"
 #endif
   CHARACTER( LEN=3 ) :: xml
   INTEGER( I4B ) :: nchar,istp,inamechar,i,charval,istt
@@ -123,7 +123,7 @@ MODULE PROCEDURE getTagName
                           '[END] ')
 #endif
 
-END PROCEDURE getTagName
+END PROCEDURE GetTagName
 
 !----------------------------------------------------------------------------
 !
@@ -142,9 +142,9 @@ END PROCEDURE ConvertCharArrayToStr
 !
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE parseTagAttributes
+MODULE PROCEDURE ParseTagAttributes
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "parseTagAttributes()"
+  CHARACTER(*), PARAMETER :: myName = "ParseTagAttributes()"
 #endif
   CHARACTER( LEN=1 ) :: quote
   CHARACTER( LEN=LEN(chars) ) :: startTag
@@ -235,13 +235,13 @@ MODULE PROCEDURE parseTagAttributes
                           '[END] ')
 #endif
 
-END PROCEDURE parseTagAttributes
+END PROCEDURE ParseTagAttributes
 
 !----------------------------------------------------------------------------
 !
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE getChildTagInfo
+MODULE PROCEDURE GetChildTagInfo
   INTEGER( I4B ) :: nTagRemain,iLevel,i,iChild
 
   tChild=0
@@ -286,32 +286,32 @@ MODULE PROCEDURE getChildTagInfo
       ENDDO
     ENDIF
   ENDIF
-END PROCEDURE getChildTagInfo
+END PROCEDURE GetChildTagInfo
 
 !----------------------------------------------------------------------------
 !                                                                   isEmpty
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE xmlTag_isEmpty
+MODULE PROCEDURE obj_IsEmpty
   ans=( obj%content%LEN_TRIM() .EQ. 0 .AND. &
     & .NOT. ASSOCIATED(obj%children) )
-END PROCEDURE xmlTag_isEmpty
+END PROCEDURE obj_IsEmpty
 
 !----------------------------------------------------------------------------
 !                                                                 hasParent
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE xmlTag_hasParent
+MODULE PROCEDURE obj_HasParent
   ans = ASSOCIATED( obj%parent )
-END PROCEDURE xmlTag_hasParent
+END PROCEDURE obj_HasParent
 
 !----------------------------------------------------------------------------
 !                                                          getParentPointer
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE xmlTag_getParentPointer
+MODULE PROCEDURE obj_GetParentPointer
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "xmlTag_getParentPointer()"
+  CHARACTER(*), PARAMETER :: myName = "obj_GetParentPointer()"
 #endif
 
 #ifdef DEBUG_VER
@@ -327,23 +327,23 @@ MODULE PROCEDURE xmlTag_getParentPointer
                           '[END] ')
 #endif
 
-END PROCEDURE xmlTag_getParentPointer
+END PROCEDURE obj_GetParentPointer
 
 !----------------------------------------------------------------------------
 !                                                               hasChildren
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE xmlTag_hasChildren
+MODULE PROCEDURE obj_HasChildren
   ans = ASSOCIATED( obj%children )
-END PROCEDURE xmlTag_hasChildren
+END PROCEDURE obj_HasChildren
 
 !----------------------------------------------------------------------------
 !                                                        getChildrenPointer
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE xmlTag_getChildrenPointer
+MODULE PROCEDURE obj_GetChildrenPointer
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "xmlTag_getChildrenPointer()"
+  CHARACTER(*), PARAMETER :: myName = "obj_GetChildrenPointer()"
 #endif
 
 #ifdef DEBUG_VER
@@ -359,13 +359,13 @@ MODULE PROCEDURE xmlTag_getChildrenPointer
                           '[END] ')
 #endif
 
-END PROCEDURE xmlTag_getChildrenPointer
+END PROCEDURE obj_GetChildrenPointer
 
 !----------------------------------------------------------------------------
 !                                                              getAttribute
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE xmlTag_getAttributes
+MODULE PROCEDURE obj_GetAttributes
   INTEGER( I4B ) :: i
   IF(ALLOCATED(names)) DEALLOCATE(names)
   IF(ALLOCATED(values)) DEALLOCATE(values)
@@ -375,13 +375,13 @@ MODULE PROCEDURE xmlTag_getAttributes
     names(i)=obj%attrNames(i)
     values(i)=obj%attrValues(i)
   END DO
-END PROCEDURE xmlTag_getAttributes
+END PROCEDURE obj_GetAttributes
 
 !----------------------------------------------------------------------------
 !                                                         getAttributeValue
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE xmlTag_getAttributeValue
+MODULE PROCEDURE obj_GetAttributeValue
   INTEGER( I4B ) :: i
   value=''
   DO i=1,obj%tAttributes
@@ -390,21 +390,21 @@ MODULE PROCEDURE xmlTag_getAttributeValue
       EXIT
     END IF
   END DO
-END PROCEDURE xmlTag_getAttributeValue
+END PROCEDURE obj_GetAttributeValue
 
 !----------------------------------------------------------------------------
 !                                                               getContent
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE xmlTag_getContent
+MODULE PROCEDURE obj_GetContent
   ans=obj%content
-END PROCEDURE xmlTag_getContent
+END PROCEDURE obj_GetContent
 
 !----------------------------------------------------------------------------
 !                                                                  StartTag
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE xmlTag_StartTag
+MODULE PROCEDURE obj_StartTag
   INTEGER( I4B ) :: ii
   ans = '<' // TRIM( obj%name )
   DO ii = 1, obj%tAttributes
@@ -415,25 +415,25 @@ MODULE PROCEDURE xmlTag_StartTag
   IF( PRESENT(isIndented) ) THEN
     IF( isIndented ) ans = REPEAT( CHAR_SPACE, obj%indent ) // ans
   END IF
-END PROCEDURE xmlTag_StartTag
+END PROCEDURE obj_StartTag
 
 !----------------------------------------------------------------------------
 !                                                                  EndTag
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE xmlTag_EndTag
+MODULE PROCEDURE obj_EndTag
   ans = '</' // TRIM( obj%name ) // '>'
   IF( PRESENT(isIndented) ) THEN
     IF( isIndented ) ans = REPEAT( CHAR_SPACE, obj%indent ) // ans
   END IF
-END PROCEDURE xmlTag_EndTag
+END PROCEDURE obj_EndTag
 
 !----------------------------------------------------------------------------
 !                                                            SelfClosingTag
 !----------------------------------------------------------------------------
 
 
-MODULE PROCEDURE xmlTag_SelfClosingTag
+MODULE PROCEDURE obj_SelfClosingTag
   INTEGER( I4B ) :: ii
   ans = '<' // TRIM( obj%name )
   DO ii = 1, obj%tAttributes
@@ -444,13 +444,13 @@ MODULE PROCEDURE xmlTag_SelfClosingTag
   if (present(isIndented)) then
     if (isIndented) ans = REPEAT(' ', obj%indent)//ans
   endif
-END PROCEDURE xmlTag_SelfClosingTag
+END PROCEDURE obj_SelfClosingTag
 
 !----------------------------------------------------------------------------
 !                                                                 Stringify
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE xmlTag_Stringify
+MODULE PROCEDURE obj_Stringify
   LOGICAL( LGT ) :: isContentIndented0
   LOGICAL( LGT ) :: onlyStart0
   LOGICAL( LGT ) :: onlyContent0
@@ -494,7 +494,7 @@ MODULE PROCEDURE xmlTag_Stringify
       END IF
     END IF
   END IF
-END PROCEDURE xmlTag_Stringify
+END PROCEDURE obj_Stringify
 
 !----------------------------------------------------------------------------
 !
