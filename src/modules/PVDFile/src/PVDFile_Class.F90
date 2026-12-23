@@ -69,7 +69,6 @@ TYPE, EXTENDS(XMLFile_) :: PVDFile_
     !! Attribute names of the `DataSet` tag: `part`, `group`,
     !! `timestep` and `file`. `InitiatePVDFile` sets them.
 CONTAINS
-  PRIVATE
 
   ! CONSTRUCTOR:
   ! @ConstructorMethods
@@ -175,7 +174,7 @@ END INTERFACE
 !
 ! - [test 1](|classes|PVDFile/examples/Deallocate_test_1.F90)
 !
-! See also: [[obj_Close]], [[xmlFile_Deallocate]]
+! See also: [[obj_Close]], [[XMLFileDeallocate]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Deallocate(obj, delete)
