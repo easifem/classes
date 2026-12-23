@@ -17,9 +17,11 @@
 
 !> author: Shion Shimizu
 ! date: 2026-12-17
-! summary: Implementation of the display method of RayleighDamping_
+! summary: Implementation of the display and import methods of
+!   RayleighDamping_
 !
-! `Export` and `IMPORT` are the methods of the parent MeshField_.
+! `Export` is the method of the parent MeshField_. `IMPORT` overrides
+! the parent, so that it keeps the input of the class.
 
 SUBMODULE(RayleighDamping_Class) IOMethods
 USE Display_Method, ONLY: Display
@@ -93,5 +95,28 @@ END PROCEDURE obj_Display
 !----------------------------------------------------------------------------
 
 #include "../../include/errors.F90"
+
+!----------------------------------------------------------------------------
+!                                                                     IMPORT
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_Import
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_Import()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+! the parent component: only the field is deallocated and read
+CALL obj%MeshField_%IMPORT(hdf5=hdf5, group=group, mesh=mesh)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_Import
 
 END SUBMODULE IOMethods

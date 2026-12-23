@@ -99,9 +99,10 @@
 !    inherited `Export` writes it to a hdf5 file. `EvaluateCoeff` takes the
 !    quadrature points, or `fedof` and `geofedof` if the caller has no
 !    such field.
-! 3. In the simulation, the inherited `IMPORT` reads the field back.
-!    The toml file must be the one of the pre-processing. The class
-!    does not check this.
+! 3. In the simulation, `ImportFromToml` reads the table again, then
+!    `IMPORT` reads the field back. `IMPORT` keeps the input that
+!    `ImportFromToml` read. The toml file must be the one of the
+!    pre-processing. The class does not check this.
 ! 4. `GetCoeff_` gives `alpha` and `beta` of an element. The inherited
 !    `GetElementValue_` gives them as one block `[2, ncol]`.
 
@@ -113,6 +114,7 @@ USE FEDOF_Class, ONLY: FEDOF_
 USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: I4B
 USE GlobalData, ONLY: LGT
+USE HDF5File_Class, ONLY: HDF5File_
 USE MeshField_Class, ONLY: MeshField_
 USE String_Class, ONLY: String
 USE tomlf, ONLY: toml_table
@@ -223,6 +225,8 @@ CONTAINS
   ! @IOMethods
   PROCEDURE, PUBLIC, PASS(obj) :: Display => obj_Display
   !! Display the input of every solid (overrides the parent)
+  PROCEDURE, PUBLIC, PASS(obj) :: IMPORT => obj_Import
+  !! Read the field from a hdf5 file, keep the input (overrides the parent)
 END TYPE RayleighDamping_
 
 !----------------------------------------------------------------------------
@@ -664,6 +668,48 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitNo
     !! unit number, default is stdout
   END SUBROUTINE obj_Display
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                          IMPORT@IOMethods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-12-23
+! summary: Read the field from a hdf5 file and keep the input
+!
+! Reads the field of `alpha` and `beta` that the inherited `Export`
+! wrote. It calls `IMPORT` of [[MeshField_]] on the parent component.
+! So only the field is deallocated and read. The input that
+! `ImportFromToml` read (the specs, the frequency band and the solid
+! names) stays, and `IsActive` keeps its value.
+!
+! Call `ImportFromToml` first, with the toml file of the
+! pre-processing. The arguments are the ones of `IMPORT` of
+! [[AbstractMeshField_]].
+!
+! @note
+! The inherited `IMPORT` deallocates the whole object with the
+! `DEALLOCATE` of this class. It would delete the input too.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|RayleighDamping/examples/Import_test_1.F90)
+!
+! See also: [[obj_ImportFromToml]], [[obj_EvaluateCoeff1]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_Import(obj, hdf5, group, mesh)
+    CLASS(RayleighDamping_), INTENT(INOUT) :: obj
+    !! Rayleigh damping, after `ImportFromToml`
+    TYPE(HDF5File_), INTENT(INOUT) :: hdf5
+    !! HDF5 file, open with read permission
+    CHARACTER(*), INTENT(IN) :: group
+    !! name of the group that holds the field
+    CLASS(AbstractMesh_), TARGET, OPTIONAL, INTENT(IN) :: mesh
+    !! mesh of the field; `obj` keeps a pointer to it
+  END SUBROUTINE obj_Import
 END INTERFACE
 
 END MODULE RayleighDamping_Class

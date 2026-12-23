@@ -188,7 +188,7 @@ CONTAINS
   ! @IOMethods
   PROCEDURE, PUBLIC, PASS(obj) :: Display => obj_Display
   !! Display the field
-  PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: IMPORT => obj_Import
+  PROCEDURE, PUBLIC, PASS(obj) :: IMPORT => obj_Import
   !! Import data from hdf5 file
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: Export => obj_Export
   !! Export data in hdf5 file
@@ -1593,7 +1593,8 @@ END INTERFACE
 ! The file must be open with read permission.
 ! It must hold the datasets that [[obj_Export]] writes.
 !
-! The method first deallocates `obj`. Then it reads these datasets.
+! The method first deallocates `obj` with its `DEALLOCATE` binding.
+! Then it reads these datasets.
 !
 ! - `BoolR0/isInit`: optional, the default is true.
 ! - `StringR0/fieldType`: a string, for example `NORMAL`.
@@ -1619,6 +1620,10 @@ END INTERFACE
 ! Changes:
 !   - 2026-12-18: Reads `fieldType` from `StringR0`, not `IntR0`. A file
 !     written before this change cannot be imported (#1490).
+!   - 2026-12-23: The binding is no longer `NON_OVERRIDABLE`. A child
+!     that overrides `DEALLOCATE` can override `IMPORT` too, so that the
+!     import keeps the data of the child, see [[RayleighDamping_]]
+!     (#1957).
 !
 ! Examples
 !
