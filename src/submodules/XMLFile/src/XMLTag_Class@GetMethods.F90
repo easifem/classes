@@ -18,6 +18,11 @@
 SUBMODULE(XMLTag_Class) GetMethods
 USE BaseMethod
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "XMLTag_Class@GetMethods.F90"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -25,10 +30,18 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE getTagName
-  CHARACTER( LEN = * ), PARAMETER :: myName="getTagName"
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "getTagName()"
+#endif
   CHARACTER( LEN=3 ) :: xml
   INTEGER( I4B ) :: nchar,istp,inamechar,i,charval,istt
   INTEGER(I4B) :: nend
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
   !> main program
   tagname=''
   nchar=SIZE(chars)
@@ -49,9 +62,15 @@ MODULE PROCEDURE getTagName
         xml(3:3)=chars(istt+2)
         CALL toUpperCase(xml)
         IF(xml .EQ. 'XML') THEN
-          CALL e%raiseError(modName//'::'//myName// " - "// &
+#ifdef DEBUG_VER
+          CALL e%RaiseError(modName//'::'//myName// " - "// &
             & ' Names cannot start with XML')
+#endif
           ierr=-4
+#ifdef DEBUG_VER
+          CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                                  '[END] ')
+#endif
           RETURN
         END IF
       ENDIF
@@ -78,20 +97,32 @@ MODULE PROCEDURE getTagName
         CALL ConvertCharArrayToStr(chars=chars(istt:istp), strobj=tagname)
         ierr=0
       ELSE
-        CALL e%raiseError(modName//'::'//myName// " - "// &
+#ifdef DEBUG_VER
+        CALL e%RaiseError(modName//'::'//myName// " - "// &
           & 'Illegal character in tag name')
+#endif
         ierr=-3
       ENDIF
     ELSE
-      CALL e%raiseError(modName//'::'//myName// " - "// &
+#ifdef DEBUG_VER
+      CALL e%RaiseError(modName//'::'//myName// " - "// &
         & 'Illegal first character of tag name')
+#endif
       ierr=-2
     ENDIF
   ELSE
-    CALL e%raiseError(modName//'::'//myName// " - "// &
+#ifdef DEBUG_VER
+    CALL e%RaiseError(modName//'::'//myName// " - "// &
         & 'Bad tag')
+#endif
     ierr=-1 !Bad Tag
   ENDIF
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+
 END PROCEDURE getTagName
 
 !----------------------------------------------------------------------------
@@ -112,7 +143,9 @@ END PROCEDURE ConvertCharArrayToStr
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE parseTagAttributes
-  CHARACTER( LEN = * ), PARAMETER :: myName="parseTagAttributes"
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "parseTagAttributes()"
+#endif
   CHARACTER( LEN=1 ) :: quote
   CHARACTER( LEN=LEN(chars) ) :: startTag
   CHARACTER(LEN=*), PARAMETER :: blanks = &
@@ -120,6 +153,12 @@ MODULE PROCEDURE parseTagAttributes
   INTEGER(I4B) :: ic,i,nchars,ieq,namestt,namestp,valstt,valstp
   INTEGER(I4B), ALLOCATABLE :: loc(:,:)
     !! first and last position of each name (rows 1, 2) and value (3, 4)
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
   !Initialize return arguments
   ierr=0
   tAttributes=0
@@ -190,6 +229,12 @@ MODULE PROCEDURE parseTagAttributes
   ELSE
     ierr=-1
   ENDIF
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+
 END PROCEDURE parseTagAttributes
 
 !----------------------------------------------------------------------------
@@ -197,7 +242,6 @@ END PROCEDURE parseTagAttributes
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE getChildTagInfo
-  CHARACTER( LEN = * ), PARAMETER :: myName="getChildTagInfo"
   INTEGER( I4B ) :: nTagRemain,iLevel,i,iChild
 
   tChild=0
@@ -266,8 +310,23 @@ END PROCEDURE xmlTag_hasParent
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE xmlTag_getParentPointer
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "xmlTag_getParentPointer()"
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
   NULLIFY( ans )
   ans => obj%parent
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+
 END PROCEDURE xmlTag_getParentPointer
 
 !----------------------------------------------------------------------------
@@ -283,8 +342,23 @@ END PROCEDURE xmlTag_hasChildren
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE xmlTag_getChildrenPointer
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "xmlTag_getChildrenPointer()"
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
   NULLIFY( ans )
   ans => obj%children
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+
 END PROCEDURE xmlTag_getChildrenPointer
 
 !----------------------------------------------------------------------------
@@ -377,7 +451,6 @@ END PROCEDURE xmlTag_SelfClosingTag
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE xmlTag_Stringify
-  CHARACTER( LEN = * ), PARAMETER :: myName="xmlTag_Stringify"
   LOGICAL( LGT ) :: isContentIndented0
   LOGICAL( LGT ) :: onlyStart0
   LOGICAL( LGT ) :: onlyContent0

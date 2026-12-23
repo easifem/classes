@@ -21,7 +21,6 @@ USE String_Class, ONLY: String
 USE ExceptionHandler_Class, ONLY: e
 IMPLICIT NONE
 PRIVATE
-CHARACTER(LEN=*), PARAMETER :: modName = "XMLTag_Class"
 INTEGER(I4B), PUBLIC :: BAD_TAG = -1
   !! Module local constant for indicating a bad tag
 INTEGER(I4B), PUBLIC :: START_TAG = 1
@@ -159,7 +158,7 @@ PUBLIC :: XMLTagPointer_
 !    end tag becomes the `content`. The routine removes the blanks, tabs
 !    and line endings around the text. It keeps those inside the text.
 !
-! The routine raises an error in three cases.
+! A debug build raises an error in three cases.
 !
 ! - The tag kinds do not fit.
 ! - The start and end names differ, or one of them is not valid.
@@ -168,6 +167,7 @@ PUBLIC :: XMLTagPointer_
 ! Changes:
 !   - 2026-12-15: removed the unused argument `lines`
 !   - 2026-12-15: removes blanks and line endings around the content
+!   - 2026-12-23: only debug builds check for errors
 !
 ! Examples
 !
@@ -331,9 +331,9 @@ END INTERFACE
 !
 ! A name must start with a letter, `_` or `:`. It may hold letters,
 ! digits, `-`, `.`, `_` and `:`. It must not start with `xml`, in upper
-! or lower case. The routine raises an error if the text is not a tag or
-! the name is not valid. It then returns an empty `tagname` and a
-! negative `ierr`.
+! or lower case. If the text is not a tag or the name is not valid, the
+! routine returns an empty `tagname` and a negative `ierr`. A debug build
+! also raises an error.
 !
 ! This routine comes from the Futility library, file `FileType_XML.F90`:
 ! https://github.com/CASL/Futility/blob/master/src/FileType_XML.F90
@@ -342,6 +342,7 @@ END INTERFACE
 !   - 2026-12-15: accepts an empty element without a blank: `<a/>`
 !   - 2026-12-15: accepts `.` in a name and rejects a backtick
 !   - 2026-12-15: returns -4 for a name that starts with `xml`
+!   - 2026-12-23: only debug builds check for errors
 !
 ! Examples
 !
@@ -983,7 +984,10 @@ END INTERFACE
 ! options. It then appends `endRecord`. It writes the tag only, not its
 ! children.
 !
-! If the write fails, the routine raises an error.
+! If the write fails, a debug build raises an error.
+!
+! Changes:
+!   - 2026-12-23: only debug builds check for errors
 !
 ! Examples
 !

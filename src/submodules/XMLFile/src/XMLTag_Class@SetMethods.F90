@@ -18,6 +18,11 @@
 SUBMODULE(XMLTag_Class) SetMethods
 USE BaseMethod
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "XMLTag_Class@SetMethods.F90"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -34,7 +39,22 @@ END PROCEDURE xmlTag_setParent
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE xmlTag_setName
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "xmlTag_setName()"
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
   obj%name=name
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+
 END PROCEDURE xmlTag_setName
 
 !----------------------------------------------------------------------------
@@ -57,8 +77,17 @@ END PROCEDURE xmlTag_setContent
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE xmlTag_setChildren
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "xmlTag_setChildren()"
+#endif
   INTEGER( I4B ) :: i, nChildren
   TYPE(XMLTag_), POINTER :: newChildren(:)
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
   !>
   NULLIFY(newChildren)
   nChildren=SIZE(children)
@@ -83,6 +112,12 @@ MODULE PROCEDURE xmlTag_setChildren
       obj%children(i)%parent => obj
     END DO
   END SELECT
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+
 END PROCEDURE xmlTag_setChildren
 
 !----------------------------------------------------------------------------
@@ -96,11 +131,19 @@ END PROCEDURE xmlTag_setChildren
 ! The copy owns its children. The parent of `to` is not set.
 
 RECURSIVE SUBROUTINE CopyTag(from, to)
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "CopyTag()"
+#endif
   TYPE(XMLTag_), INTENT(IN) :: from
   !! the tag to copy
   TYPE(XMLTag_), TARGET, INTENT(INOUT) :: to
   !! the copy; it must be a new tag
   INTEGER(I4B) :: i
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
 
   to%name = from%name
   to%content = from%content
@@ -124,6 +167,12 @@ RECURSIVE SUBROUTINE CopyTag(from, to)
       to%children(i)%parent => to
     END DO
   END IF
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+
 END SUBROUTINE CopyTag
 
 !----------------------------------------------------------------------------
@@ -131,12 +180,25 @@ END SUBROUTINE CopyTag
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE xmlTag_setAttribute
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "xmlTag_setAttribute()"
+#endif
   INTEGER( I4B ) :: i
   TYPE( String ), ALLOCATABLE :: tmpNames(:),tmpVals(:)
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
   !>
   DO i=1,obj%tAttributes
     IF(name == obj%attrNames(i)) THEN
       obj%attrValues(i)=value
+#ifdef DEBUG_VER
+      CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                              '[END] ')
+#endif
       RETURN
     ENDIF
   ENDDO
@@ -168,6 +230,12 @@ MODULE PROCEDURE xmlTag_setAttribute
     obj%attrNames=name
     obj%attrValues=value
   ENDIF
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+
 END PROCEDURE xmlTag_setAttribute
 
 !----------------------------------------------------------------------------
@@ -175,10 +243,25 @@ END PROCEDURE xmlTag_setAttribute
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE xmlTag_setAttributes
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "xmlTag_setAttributes()"
+#endif
   INTEGER( I4B ) :: ii
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
   DO ii = 1, SIZE( names )
     CALL obj%setAttribute( name=names( ii ), value=values( ii ) )
   END DO
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+
 END PROCEDURE xmlTag_setAttributes
 
 !----------------------------------------------------------------------------
@@ -186,6 +269,15 @@ END PROCEDURE xmlTag_setAttributes
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE xmlTag_set
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "xmlTag_set()"
+#endif
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
   IF( PRESENT( name ) ) CALL obj%setName( name )
   IF( PRESENT( attrName ) .AND. PRESENT( attrValue ) ) THEN
     CALL obj%setAttribute( name=attrName, value=attrValue )
@@ -198,6 +290,12 @@ MODULE PROCEDURE xmlTag_set
   IF( PRESENT( indent ) ) obj%Indent = indent
   IF( PRESENT( isSelfClosing ) ) obj%isSelfClosing = isSelfClosing
   IF( PRESENT( content ) ) CALL obj%setContent( content, isContentIndented )
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+
 END PROCEDURE xmlTag_set
 
 END SUBMODULE SetMethods

@@ -18,6 +18,11 @@
 SUBMODULE(XMLTag_Class) IOMethods
 USE BaseMethod
 IMPLICIT NONE
+
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: modName = "XMLTag_Class@IOMethods.F90"
+#endif
+
 CONTAINS
 
 !----------------------------------------------------------------------------
@@ -25,9 +30,18 @@ CONTAINS
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE xmlTag_export
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "xmlTag_export()"
+#endif
   CHARACTER( LEN=16 ) :: sint
   INTEGER( I4B ) :: i,ierr,nspace
   TYPE( String ) :: fmt,tmpTag
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
   !>
   IF( obj%name%len_trim() > 0 ) THEN
     nspace=0
@@ -128,6 +142,12 @@ MODULE PROCEDURE xmlTag_export
     fmt=''
     tmpTag=''
   ENDIF
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+
 END PROCEDURE xmlTag_export
 
 !----------------------------------------------------------------------------
@@ -135,13 +155,33 @@ END PROCEDURE xmlTag_export
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE xmlTag_Display
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "xmlTag_Display()"
+#endif
   INTEGER(I4B) :: unitNo0
 
-  IF (obj%name%LEN_TRIM() .EQ. 0) RETURN
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
+  IF (obj%name%LEN_TRIM() .EQ. 0) THEN
+#ifdef DEBUG_VER
+    CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                            '[END] ')
+#endif
+    RETURN
+  END IF
 
   unitNo0 = INPUT(option=unitNo, default=stdout)
   CALL Display(TRIM(msg), unitNo=unitNo0)
   CALL obj%Export(unitNo=unitNo0, nindent=0)
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+
 END PROCEDURE xmlTag_Display
 
 !----------------------------------------------------------------------------
@@ -149,10 +189,17 @@ END PROCEDURE xmlTag_Display
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE xmltag_Write
-  CHARACTER( LEN = * ), PARAMETER :: myName="xmltag_Write"
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "xmltag_Write()"
+#endif
   INTEGER( I4B ) :: iostat
   CHARACTER( LEN = 100 ) :: iomsg
   TYPE( String )  :: endRecord_
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
 
   IF( PRESENT( endRecord ) ) THEN
     endRecord_ = endRecord
@@ -168,12 +215,18 @@ MODULE PROCEDURE xmltag_Write
     & onlyContent=onlyContent,              &
     & onlyEnd=onlyEnd) // endRecord_
   !>
+#ifdef DEBUG_VER
   IF( iostat .NE. 0 ) THEN
-    CALL e%raiseError(modName//'::'//myName//" - "// &
+    CALL e%RaiseError(modName//'::'//myName//" - "// &
       & 'Error has occurred while writing the tag, iostat = '// &
       & TRIM(str(iostat, .TRUE.))//' error msg :: '// &
       & TRIM( iomsg ) )
   END IF
+
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+
 END PROCEDURE xmltag_Write
 
 !----------------------------------------------------------------------------
