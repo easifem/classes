@@ -198,8 +198,8 @@ TYPE, ABSTRACT :: AbstractMesh_
   !! Helpul in finding if a global node is present inside the mesh or not
 
   REAL(DFP), ALLOCATABLE :: quality(:, :)
-  !! number of rows are meshquality
-  !! number of columns are elements
+  !! Quality measures of the elements, made by `SetQuality`. One row for each
+  !! measure and one column for each local element.
 
   TYPE(NodeDataPointer_), ALLOCATABLE :: nodeData(:)
   !! Node data
@@ -708,7 +708,7 @@ CONTAINS
     obj_SetFacetElementType
   !! Set the element type of an element
   PROCEDURE, PUBLIC, PASS(obj) :: SetQuality => obj_SetQuality
-  !! Set the quality of the mesh
+  !! Compute quality measures of the elements
   PROCEDURE, PUBLIC, PASS(obj) :: SetParam => obj_SetParam
   !! Set the parameters of the mesh
   PROCEDURE, PUBLIC, PASS(obj) :: SetFacetParam => obj_SetFacetParam
@@ -6564,31 +6564,53 @@ END INTERFACE
 
 !> author: Vikas Sharma, Ph. D.
 ! date: 2024-01-27
-! summary: Set the quality of the mesh
+! summary: Compute quality measures of the elements
 !
-! Intended to compute quality measures of the mesh elements.
+! Computes quality measures of the elements, such as angles, edge ratio
+! and aspect ratio. Each measure is a member of `QualityMeasure` in
+! `BaseType`. The values come from `ElementQuality` in easifemBase, which
+! uses only the vertices of an element.
+!
+! The routine stores the values in the mesh. It returns the largest and the
+! smallest value of each measure over the active elements. If the mesh has
+! no active elements, both are 0.
 !
 ! @note
-! This routine is not implemented. In debug builds it raises an error.
-! In other builds it does nothing, and it leaves `max_measures` and
-! `min_measures` unset.
+! A measure that `ElementQuality` does not support for an element shape is
+! 0, for example `RadiusRatio` of a quadrangle. A line of positive length
+! has the value 1 for all measures.
 ! @endnote
+!
+! @warning
+! `ScaledJacobian` is not available for triangles. In debug mode the
+! routine raises an error. It also raises an error if `max_measures` or
+! `min_measures` is smaller than `measures`.
+! @endwarning
+!
+! Changes:
+!   - 2026-12-23: The routine is implemented. The arguments `nodeCoord` and
+!     `local_nptrs` are removed, because the mesh has the coordinates.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMesh/examples/SetQuality_test_1.F90)
+!   quadrangles
+! - [test 2](|classes|AbstractMesh/examples/SetQuality_test_2.F90)
+!   triangles, tetrahedra and prisms
+!
+! See also: [[AbstractDomain_:SetQuality]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetQuality(obj, measures, max_measures, &
-                                   min_measures, nodeCoord, local_nptrs)
+                                   min_measures)
     CLASS(AbstractMesh_), INTENT(INOUT) :: obj
     !! mesh object
     INTEGER(I4B), INTENT(IN) :: measures(:)
-    !! quality measures to compute
+    !! quality measures to compute, members of `QualityMeasure`
     REAL(DFP), INTENT(OUT) :: max_measures(:)
-    !! maximum value of each measure
+    !! largest value of each measure
     REAL(DFP), INTENT(OUT) :: min_measures(:)
-    !! minimum value of each measure
-    REAL(DFP), INTENT(IN) :: nodeCoord(:, :)
-    !! node coordinates in `xiJ` format
-    INTEGER(I4B), INTENT(IN) :: local_nptrs(:)
-    !! map from a global node number to a column of `nodeCoord`
+    !! smallest value of each measure
   END SUBROUTINE obj_SetQuality
 END INTERFACE
 

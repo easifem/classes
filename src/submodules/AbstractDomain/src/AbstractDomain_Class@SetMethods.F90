@@ -435,6 +435,44 @@ MODULE PROCEDURE obj_SetNodeCoord
 END PROCEDURE obj_SetNodeCoord
 
 !----------------------------------------------------------------------------
+!                                                                 SetQuality
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_SetQuality
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_SetQuality()"
+LOGICAL(LGT) :: isok
+#endif
+
+CLASS(AbstractMesh_), POINTER :: meshptr
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+CALL AssertError1(obj%isInit, myName, "obj is not initiated.")
+#endif
+
+meshptr => obj%GetMeshPointer(dim=dim)
+
+#ifdef DEBUG_VER
+isok = ASSOCIATED(meshptr)
+CALL AssertError1(isok, myName, "The domain has no mesh of dimension dim.")
+#endif
+
+CALL meshptr%SetQuality(measures=measures, max_measures=max_measures, &
+                        min_measures=min_measures)
+meshptr => NULL()
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_SetQuality
+
+!----------------------------------------------------------------------------
 !
 !----------------------------------------------------------------------------
 
