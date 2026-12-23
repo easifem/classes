@@ -29,9 +29,9 @@ CONTAINS
 !                                                                 Export
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE xmlTag_export
+MODULE PROCEDURE obj_Export
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "xmlTag_export()"
+  CHARACTER(*), PARAMETER :: myName = "obj_Export()"
 #endif
   CHARACTER( LEN=16 ) :: sint
   INTEGER( I4B ) :: i,ierr,nspace
@@ -67,7 +67,7 @@ MODULE PROCEDURE xmlTag_export
       WRITE(unitNo,FMT=trim(fmt%chars()),IOSTAT=ierr) trim(tmpTag%chars())
       !children
       DO i=1,SIZE(obj%children)
-        CALL obj%children(i)%export(unitNo,nspace/2+1)
+        CALL obj%children(i)%Export(unitNo,nspace/2+1)
       ENDDO
       !end tag
       tmpTag='</'//obj%name//'>'
@@ -148,15 +148,15 @@ MODULE PROCEDURE xmlTag_export
                           '[END] ')
 #endif
 
-END PROCEDURE xmlTag_export
+END PROCEDURE obj_Export
 
 !----------------------------------------------------------------------------
 !                                                                 Display
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE xmlTag_Display
+MODULE PROCEDURE obj_Display
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "xmlTag_Display()"
+  CHARACTER(*), PARAMETER :: myName = "obj_Display()"
 #endif
   INTEGER(I4B) :: unitNo0
 
@@ -182,15 +182,15 @@ MODULE PROCEDURE xmlTag_Display
                           '[END] ')
 #endif
 
-END PROCEDURE xmlTag_Display
+END PROCEDURE obj_Display
 
 !----------------------------------------------------------------------------
 !                                                                     Write
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE xmltag_Write
+MODULE PROCEDURE obj_Write
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "xmltag_Write()"
+  CHARACTER(*), PARAMETER :: myName = "obj_Write()"
 #endif
   INTEGER( I4B ) :: iostat
   CHARACTER( LEN = 100 ) :: iomsg
@@ -208,7 +208,7 @@ MODULE PROCEDURE xmltag_Write
   END IF
   !>
   WRITE( unit=unitNo, fmt='(A)', iostat=iostat, iomsg=iomsg ) &
-    & obj%stringify(                        &
+    & obj%Stringify(                        &
     & isIndented=isIndented,                &
     & isContentIndented=isContentIndented,  &
     & onlyStart=onlyStart,                  &
@@ -227,7 +227,7 @@ MODULE PROCEDURE xmltag_Write
                           '[END] ')
 #endif
 
-END PROCEDURE xmltag_Write
+END PROCEDURE obj_Write
 
 !----------------------------------------------------------------------------
 !

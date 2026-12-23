@@ -29,18 +29,18 @@ CONTAINS
 !                                                                  setParent
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE xmlTag_setParent
+MODULE PROCEDURE obj_SetParent
   NULLIFY(obj%parent)
   obj%parent => parent
-END PROCEDURE xmlTag_setParent
+END PROCEDURE obj_SetParent
 
 !----------------------------------------------------------------------------
 !                                                                    setName
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE xmlTag_setName
+MODULE PROCEDURE obj_SetName
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "xmlTag_setName()"
+  CHARACTER(*), PARAMETER :: myName = "obj_SetName()"
 #endif
 
 #ifdef DEBUG_VER
@@ -55,13 +55,13 @@ MODULE PROCEDURE xmlTag_setName
                           '[END] ')
 #endif
 
-END PROCEDURE xmlTag_setName
+END PROCEDURE obj_SetName
 
 !----------------------------------------------------------------------------
 !                                                                 setContent
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE xmlTag_setContent
+MODULE PROCEDURE obj_SetContent
   LOGICAL( LGT ) :: isContentIndented0
   isContentIndented0=INPUT( Default=.FALSE., option=isContentIndented )
   IF( isContentIndented0 ) THEN
@@ -70,15 +70,15 @@ MODULE PROCEDURE xmlTag_setContent
   else
     obj%content = content
   endif
-END PROCEDURE xmlTag_setContent
+END PROCEDURE obj_SetContent
 
 !----------------------------------------------------------------------------
 !                                                                 setChildren
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE xmlTag_setChildren
+MODULE PROCEDURE obj_SetChildren
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "xmlTag_setChildren()"
+  CHARACTER(*), PARAMETER :: myName = "obj_SetChildren()"
 #endif
   INTEGER( I4B ) :: i, nChildren
   TYPE(XMLTag_), POINTER :: newChildren(:)
@@ -99,15 +99,15 @@ MODULE PROCEDURE xmlTag_setChildren
     END DO
   END IF
   !if thisXMLE already has children, clear and deallocate them first
-  IF(obj%hasChildren()) THEN
+  IF(obj%HasChildren()) THEN
     DO i=SIZE(obj%children),1,-1
-      CALL obj%children(i)%Deallocate()
+      CALL obj%children(i)%DEALLOCATE()
     END DO
     DEALLOCATE(obj%children)
   END IF
   !>
   obj%children => newChildren
-  SELECT TYPE(obj); TYPE IS( xmlTag_ )
+  SELECT TYPE(obj); TYPE IS( XMLTag_ )
     DO i=1,nChildren
       obj%children(i)%parent => obj
     END DO
@@ -118,7 +118,7 @@ MODULE PROCEDURE xmlTag_setChildren
                           '[END] ')
 #endif
 
-END PROCEDURE xmlTag_setChildren
+END PROCEDURE obj_SetChildren
 
 !----------------------------------------------------------------------------
 !                                                                    CopyTag
@@ -179,9 +179,9 @@ END SUBROUTINE CopyTag
 !                                                            setAttribute
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE xmlTag_setAttribute
+MODULE PROCEDURE obj_SetAttribute
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "xmlTag_setAttribute()"
+  CHARACTER(*), PARAMETER :: myName = "obj_SetAttribute()"
 #endif
   INTEGER( I4B ) :: i
   TYPE( String ), ALLOCATABLE :: tmpNames(:),tmpVals(:)
@@ -236,15 +236,15 @@ MODULE PROCEDURE xmlTag_setAttribute
                           '[END] ')
 #endif
 
-END PROCEDURE xmlTag_setAttribute
+END PROCEDURE obj_SetAttribute
 
 !----------------------------------------------------------------------------
 !                                                             setAttributes
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE xmlTag_setAttributes
+MODULE PROCEDURE obj_SetAttributes
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "xmlTag_setAttributes()"
+  CHARACTER(*), PARAMETER :: myName = "obj_SetAttributes()"
 #endif
   INTEGER( I4B ) :: ii
 
@@ -254,7 +254,7 @@ MODULE PROCEDURE xmlTag_setAttributes
 #endif
 
   DO ii = 1, SIZE( names )
-    CALL obj%setAttribute( name=names( ii ), value=values( ii ) )
+    CALL obj%SetAttribute( name=names( ii ), value=values( ii ) )
   END DO
 
 #ifdef DEBUG_VER
@@ -262,15 +262,15 @@ MODULE PROCEDURE xmlTag_setAttributes
                           '[END] ')
 #endif
 
-END PROCEDURE xmlTag_setAttributes
+END PROCEDURE obj_SetAttributes
 
 !----------------------------------------------------------------------------
 !                                                                      set
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE xmlTag_set
+MODULE PROCEDURE obj_Set
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "xmlTag_set()"
+  CHARACTER(*), PARAMETER :: myName = "obj_Set()"
 #endif
 
 #ifdef DEBUG_VER
@@ -278,24 +278,24 @@ MODULE PROCEDURE xmlTag_set
                           '[START] ')
 #endif
 
-  IF( PRESENT( name ) ) CALL obj%setName( name )
+  IF( PRESENT( name ) ) CALL obj%SetName( name )
   IF( PRESENT( attrName ) .AND. PRESENT( attrValue ) ) THEN
-    CALL obj%setAttribute( name=attrName, value=attrValue )
+    CALL obj%SetAttribute( name=attrName, value=attrValue )
   END IF
   IF( PRESENT( attrNames ) .AND. PRESENT( attrValues ) ) THEN
-    CALL obj%setAttributes( names=attrNames, values=attrValues )
+    CALL obj%SetAttributes( names=attrNames, values=attrValues )
   END IF
-  IF( PRESENT( parent ) ) CALL obj%setParent( parent )
-  IF( PRESENT( children ) ) CALL obj%setChildren( children )
+  IF( PRESENT( parent ) ) CALL obj%SetParent( parent )
+  IF( PRESENT( children ) ) CALL obj%SetChildren( children )
   IF( PRESENT( indent ) ) obj%Indent = indent
   IF( PRESENT( isSelfClosing ) ) obj%isSelfClosing = isSelfClosing
-  IF( PRESENT( content ) ) CALL obj%setContent( content, isContentIndented )
+  IF( PRESENT( content ) ) CALL obj%SetContent( content, isContentIndented )
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                           '[END] ')
 #endif
 
-END PROCEDURE xmlTag_set
+END PROCEDURE obj_Set
 
 END SUBMODULE SetMethods

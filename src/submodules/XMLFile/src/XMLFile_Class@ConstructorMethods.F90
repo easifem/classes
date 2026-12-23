@@ -29,9 +29,9 @@ CONTAINS
 !                                                                 Initiate
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE xmlFile_Initiate
+MODULE PROCEDURE obj_Initiate
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "xmlFile_Initiate()"
+CHARACTER(*), PARAMETER :: myName = "obj_Initiate()"
 #endif
 TYPE(String) :: fpath, fname, fext, mode_in, file_
 LOGICAL(LGT) :: exists
@@ -102,7 +102,7 @@ CASE ("OVERWRITE")
   INQUIRE (FILE=filename, EXIST=exists)
   IF (exists) THEN
     CALL obj%setWriteStat(.TRUE.)
-    CALL obj%setOverwriteStat(.TRUE.)
+    CALL obj%SetOverwriteStat(.TRUE.)
     CALL obj%setReadStat(.TRUE.)
 #ifdef DEBUG_VER
   ELSE
@@ -114,8 +114,8 @@ CASE ("OVERWRITE")
 CASE ("NEW")
   CALL obj%setWriteStat(.TRUE.)
   CALL obj%setReadStat(.TRUE.)
-  CALL obj%setNewStat(.TRUE.)
-  CALL obj%setOverwriteStat(.TRUE.)
+  CALL obj%SetNewStat(.TRUE.)
+  CALL obj%SetOverwriteStat(.TRUE.)
 CASE DEFAULT
 #ifdef DEBUG_VER
   CALL e%RaiseError(modName//'::'//myName//" - "// &
@@ -131,15 +131,15 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 
-END PROCEDURE xmlFile_Initiate
+END PROCEDURE obj_Initiate
 
 !----------------------------------------------------------------------------
 !                                                           Deallocate
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE xmlFile_Deallocate
+MODULE PROCEDURE obj_Deallocate
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "xmlFile_Deallocate()"
+CHARACTER(*), PARAMETER :: myName = "obj_Deallocate()"
 #endif
 LOGICAL(LGT) :: bool
 
@@ -162,7 +162,7 @@ IF (obj%isInitiated) THEN
     bool = .FALSE.
   END IF
   IF (bool) THEN
-    CALL obj%delete()
+    CALL obj%Delete()
   ELSE
     CALL obj%CLOSE()
   END IF
@@ -184,15 +184,15 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 
-END PROCEDURE xmlFile_Deallocate
+END PROCEDURE obj_Deallocate
 
 !----------------------------------------------------------------------------
 !                                                                     Final
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE xmlFile_Final
+MODULE PROCEDURE obj_Final
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "xmlFile_Final()"
+CHARACTER(*), PARAMETER :: myName = "obj_Final()"
 #endif
 
 #ifdef DEBUG_VER
@@ -207,15 +207,15 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 
-END PROCEDURE xmlFile_Final
+END PROCEDURE obj_Final
 
 !----------------------------------------------------------------------------
 !                                                                       Open
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE xmlFile_Open
+MODULE PROCEDURE obj_Open
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "xmlFile_Open()"
+CHARACTER(*), PARAMETER :: myName = "obj_Open()"
 #endif
 CHARACTER(7) :: statusvar
 CHARACTER(10) :: accessvar
@@ -272,7 +272,7 @@ END IF
 !
 ! FORM clause value
 !
-IF (obj%isFormatted()) THEN
+IF (obj%IsFormatted()) THEN
   formvar = 'FORMATTED'
 ELSE
   formvar = 'UNFORMATTED'
@@ -310,15 +310,15 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 
-END PROCEDURE xmlFile_Open
+END PROCEDURE obj_Open
 
 !----------------------------------------------------------------------------
 !                                                                      Close
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE xmlFile_Close
+MODULE PROCEDURE obj_Close
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "xmlFile_Close()"
+CHARACTER(*), PARAMETER :: myName = "obj_Close()"
 #endif
 INTEGER(I4B) :: ierr
 
@@ -345,15 +345,15 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 
-END PROCEDURE xmlFile_Close
+END PROCEDURE obj_Close
 
 !----------------------------------------------------------------------------
 !                                                                    Delete
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE xmlFile_Delete
+MODULE PROCEDURE obj_Delete
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "xmlFile_Delete()"
+CHARACTER(*), PARAMETER :: myName = "obj_Delete()"
 #endif
 INTEGER(I4B) :: ierr
 
@@ -382,6 +382,6 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 
-END PROCEDURE xmlFile_Delete
+END PROCEDURE obj_Delete
 
 END SUBMODULE ConstructorMethods

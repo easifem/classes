@@ -23,10 +23,12 @@ USE XMLTag_Class
 USE ExceptionHandler_Class, ONLY: e
 IMPLICIT NONE
 PRIVATE
-!!
-!!
-!!
-PUBLIC :: xmlTag_
+
+PUBLIC :: XMLTag_
+PUBLIC :: XMLFile_
+PUBLIC :: XMLFilePointer_
+PUBLIC :: XMLFileDeallocate
+PUBLIC :: XMLFileClose
 
 !----------------------------------------------------------------------------
 !                                                              XMLFile_
@@ -75,28 +77,39 @@ TYPE, EXTENDS(AbstractFile_) :: XMLFile_
   TYPE(XMLTag_), PUBLIC, POINTER :: root => NULL()
     !! The root XML element of the file
 CONTAINS
-  PRIVATE
-  PROCEDURE, PUBLIC, PASS(obj) :: Initiate => xmlFile_Initiate
-  PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => xmlFile_Deallocate
-  FINAL :: xmlFile_Final
-  PROCEDURE, PUBLIC, PASS(obj) :: OPEN => xmlFile_Open
-  PROCEDURE, PUBLIC, PASS(obj) :: CLOSE => xmlFile_Close
-  PROCEDURE, PUBLIC, PASS(obj) :: Delete => xmlFile_Delete
-  PROCEDURE, PUBLIC, PASS(obj) :: IMPORT => xmlFile_Import
-  PROCEDURE, PUBLIC, PASS(obj) :: Export => xmlFile_Export
-  PROCEDURE, PUBLIC, PASS(Obj) :: setNewStat => xmlFile_setNewStat
-  PROCEDURE, PUBLIC, PASS(Obj) :: setOverwriteStat => &
-    xmlFile_setOverwriteStat
-  PROCEDURE, PUBLIC, PASS(Obj) :: isNew => xmlFile_isNew
-  PROCEDURE, PUBLIC, PASS(obj) :: isOverwrite => xmlFile_isOverwrite
-  PROCEDURE, PUBLIC, PASS(Obj) :: isFormatted => xmlFile_isFormatted
-  PROCEDURE, PUBLIC, PASS(obj) :: parseXMLDeclaration => &
-    xmlFile_parseXMLDeclaration
-  PROCEDURE, PUBLIC, PASS(obj) :: BuildCache => xmlFile_BuildCache
-  PROCEDURE, PUBLIC, PASS(obj) :: Display => xmlFile_Display
+  PROCEDURE, PUBLIC, PASS(obj) :: Initiate => obj_Initiate
+  !! Set the file name and the access mode
+  PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => obj_Deallocate
+  !! Free the tag tree, and close or delete the file
+  FINAL :: obj_Final
+  PROCEDURE, PUBLIC, PASS(obj) :: OPEN => obj_Open
+  !! Open the file
+  PROCEDURE, PUBLIC, PASS(obj) :: CLOSE => obj_Close
+  !! Close the file
+  PROCEDURE, PUBLIC, PASS(obj) :: Delete => obj_Delete
+  !! Close the file and delete it from the disk
+  PROCEDURE, PUBLIC, PASS(obj) :: IMPORT => obj_Import
+  !! Read the file into the tag tree `root`
+  PROCEDURE, PUBLIC, PASS(obj) :: Export => obj_Export
+  !! Write the tag tree to a file
+  PROCEDURE, PUBLIC, PASS(obj) :: SetNewStat => obj_SetNewStat
+  !! Set whether the file is new
+  PROCEDURE, PUBLIC, PASS(obj) :: SetOverwriteStat => obj_SetOverwriteStat
+  !! Set whether an existing file may be overwritten
+  PROCEDURE, PUBLIC, PASS(obj) :: IsNew => obj_IsNew
+  !! Return `.TRUE.` if the file is new
+  PROCEDURE, PUBLIC, PASS(obj) :: IsOverwrite => obj_IsOverwrite
+  !! Return `.TRUE.` if the file may be overwritten
+  PROCEDURE, PUBLIC, PASS(obj) :: IsFormatted => obj_IsFormatted
+  !! Return `.TRUE.`, an XML file is always formatted
+  PROCEDURE, PUBLIC, PASS(obj) :: ParseXMLDeclaration => &
+    obj_ParseXMLDeclaration
+  !! Read the XML declaration of the open file
+  PROCEDURE, PUBLIC, PASS(obj) :: BuildCache => obj_BuildCache
+  !! Read the whole open file into an array of characters
+  PROCEDURE, PUBLIC, PASS(obj) :: Display => obj_Display
+  !! Print the state and the content of the object
 END TYPE XMLFile_
-
-PUBLIC :: XMLFile_
 
 !----------------------------------------------------------------------------
 !                                                        XMLFilePointer_
@@ -105,8 +118,6 @@ PUBLIC :: XMLFile_
 TYPE :: XMLFilePointer_
   CLASS(XMLFile_), POINTER :: ptr => NULL()
 END TYPE XMLFilePointer_
-
-PUBLIC :: XMLFilePointer_
 
 !----------------------------------------------------------------------------
 !                                              Initiate@ConstructorMethods
@@ -142,17 +153,17 @@ PUBLIC :: XMLFilePointer_
 ! - [test 1](|classes|XMLFile/examples/Initiate_test_1.F90)
 ! - [test 2](|classes|XMLFile/examples/Initiate_test_2.F90)
 !
-! See also: [[xmlFile_Open]], [[xmlFile_Import]]
+! See also: [[obj_Open]], [[obj_Import]]
 
 INTERFACE
-  MODULE SUBROUTINE xmlFile_Initiate(obj, filename, mode)
-    CLASS(xmlFile_), INTENT(INOUT) :: obj
+  MODULE SUBROUTINE obj_Initiate(obj, filename, mode)
+    CLASS(XMLFile_), INTENT(INOUT) :: obj
     !! the XML file object
     CHARACTER(*), INTENT(IN) :: filename
     !! full name of the file, with its path and extension
     CHARACTER(*), INTENT(IN) :: mode
     !! access mode: `"READ"`, `"WRITE"`, `"NEW"` or `"OVERWRITE"`
-  END SUBROUTINE xmlFile_Initiate
+  END SUBROUTINE obj_Initiate
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -176,6 +187,9 @@ END INTERFACE
 ! With `delete` set to `.TRUE.`, you lose the file.
 ! @endwarning
 !
+! A class that extends `XMLFile_` can call this routine through the
+! generic name `XMLFileDeallocate`.
+!
 ! Changes:
 !   - 2026-12-15: resets `standalone` and `style_sheet` too
 !   - 2026-12-15: resets an object that is not initiated
@@ -186,18 +200,16 @@ END INTERFACE
 ! - [test 2](|classes|XMLFile/examples/Deallocate_test_2.F90)
 ! - [test 3](|classes|XMLFile/examples/Deallocate_test_3.F90)
 !
-! See also: [[xmlFile_Close]], [[xmlFile_Delete]]
+! See also: [[obj_Close]], [[obj_Delete]]
 
-INTERFACE
-  MODULE SUBROUTINE xmlFile_Deallocate(obj, delete)
-    CLASS(xmlFile_), INTENT(INOUT) :: obj
+INTERFACE XMLFileDeallocate
+  MODULE SUBROUTINE obj_Deallocate(obj, delete)
+    CLASS(XMLFile_), INTENT(INOUT) :: obj
     !! the XML file object
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: delete
     !! if `.TRUE.`, the routine deletes the file; default `.FALSE.`
-  END SUBROUTINE xmlFile_Deallocate
-END INTERFACE
-
-PUBLIC :: xmlFile_Deallocate
+  END SUBROUTINE obj_Deallocate
+END INTERFACE XMLFileDeallocate
 
 !----------------------------------------------------------------------------
 !                                                  Final@ConstructorMethods
@@ -210,13 +222,13 @@ PUBLIC :: xmlFile_Deallocate
 ! The compiler calls this routine when an `XMLFile_` object goes out
 ! of scope. It calls `Deallocate`. This closes the file and keeps it.
 !
-! See also: [[xmlFile_Deallocate]]
+! See also: [[obj_Deallocate]]
 
 INTERFACE
-  MODULE SUBROUTINE xmlFile_Final(obj)
-    TYPE(xmlFile_), INTENT(INOUT) :: obj
+  MODULE SUBROUTINE obj_Final(obj)
+    TYPE(XMLFile_), INTENT(INOUT) :: obj
     !! the XML file object
-  END SUBROUTINE xmlFile_Final
+  END SUBROUTINE obj_Final
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -248,13 +260,13 @@ END INTERFACE
 !
 ! - [test 1](|classes|XMLFile/examples/Open_test_1.F90)
 !
-! See also: [[xmlFile_Initiate]], [[xmlFile_Close]]
+! See also: [[obj_Initiate]], [[obj_Close]]
 
 INTERFACE
-  MODULE SUBROUTINE xmlFile_Open(obj)
-    CLASS(xmlFile_), INTENT(INOUT) :: obj
+  MODULE SUBROUTINE obj_Open(obj)
+    CLASS(XMLFile_), INTENT(INOUT) :: obj
     !! the XML file object, already initiated
-  END SUBROUTINE xmlFile_Open
+  END SUBROUTINE obj_Open
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -268,20 +280,21 @@ END INTERFACE
 ! If the file is not open, the routine does nothing.
 ! The data in `root` stays in memory.
 !
+! A class that extends `XMLFile_` can call this routine through the
+! generic name `XMLFileClose`.
+!
 ! Examples
 !
 ! - [test 1](|classes|XMLFile/examples/Open_test_1.F90)
 !
-! See also: [[xmlFile_Open]], [[xmlFile_Deallocate]]
+! See also: [[obj_Open]], [[obj_Deallocate]]
 
-INTERFACE
-  MODULE SUBROUTINE xmlFile_Close(obj)
-    CLASS(xmlFile_), INTENT(INOUT) :: obj
+INTERFACE XMLFileClose
+  MODULE SUBROUTINE obj_Close(obj)
+    CLASS(XMLFile_), INTENT(INOUT) :: obj
     !! the XML file object
-  END SUBROUTINE xmlFile_Close
-END INTERFACE
-
-PUBLIC :: XMLFile_Close
+  END SUBROUTINE obj_Close
+END INTERFACE XMLFileClose
 
 !----------------------------------------------------------------------------
 !                                                   Delete@ConstructorMethods
@@ -302,13 +315,13 @@ PUBLIC :: XMLFile_Close
 !
 ! - [test 1](|classes|XMLFile/examples/Delete_test_1.F90)
 !
-! See also: [[xmlFile_Close]], [[xmlFile_Deallocate]]
+! See also: [[obj_Close]], [[obj_Deallocate]]
 
 INTERFACE
-  MODULE SUBROUTINE xmlFile_Delete(obj)
-    CLASS(xmlFile_), INTENT(INOUT) :: obj
+  MODULE SUBROUTINE obj_Delete(obj)
+    CLASS(XMLFile_), INTENT(INOUT) :: obj
     !! the XML file object
-  END SUBROUTINE xmlFile_Delete
+  END SUBROUTINE obj_Delete
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -337,15 +350,15 @@ END INTERFACE
 ! - [test 1](|classes|XMLFile/examples/Export_test_1.F90)
 ! - [test 2](|classes|XMLFile/examples/Export_test_2.F90)
 !
-! See also: [[xmlFile_Import]]
+! See also: [[obj_Import]]
 
 INTERFACE
-  MODULE SUBROUTINE xmlFile_Export(obj, filename)
-    CLASS(xmlFile_), INTENT(IN) :: obj
+  MODULE SUBROUTINE obj_Export(obj, filename)
+    CLASS(XMLFile_), INTENT(IN) :: obj
     !! the XML file object that holds the tree
     CHARACTER(*), INTENT(IN) :: filename
     !! full name of the file to write
-  END SUBROUTINE xmlFile_Export
+  END SUBROUTINE obj_Export
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -371,14 +384,14 @@ END INTERFACE
 ! - [test 3](|classes|XMLFile/examples/Display_test_3.F90)
 
 INTERFACE
-  MODULE SUBROUTINE xmlFile_Display(obj, msg, unitNo)
+  MODULE SUBROUTINE obj_Display(obj, msg, unitNo)
     CLASS(XMLFile_), INTENT(IN) :: obj
     !! the XML file object
     CHARACTER(*), INTENT(IN) :: msg
     !! text printed at the start of the first line
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitNo
     !! unit number to print to; default is the screen
-  END SUBROUTINE xmlFile_Display
+  END SUBROUTINE obj_Display
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -432,15 +445,15 @@ END INTERFACE
 ! - [test 6](|classes|XMLFile/examples/Import_test_6.F90)
 !   with an exported file
 !
-! See also: [[xmlFile_Export]], [[xmlFile_Initiate]]
+! See also: [[obj_Export]], [[obj_Initiate]]
 
 INTERFACE
-  MODULE SUBROUTINE xmlFile_Import(obj, filename)
-    CLASS(xmlFile_), INTENT(INOUT) :: obj
+  MODULE SUBROUTINE obj_Import(obj, filename)
+    CLASS(XMLFile_), INTENT(INOUT) :: obj
     !! the XML file object
     CHARACTER(*), OPTIONAL, INTENT(IN) :: filename
     !! full name of the file; required when `obj` is not initiated
-  END SUBROUTINE xmlFile_Import
+  END SUBROUTINE obj_Import
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -471,7 +484,7 @@ END INTERFACE
 ! - An attribute is unknown, or the number of attributes is wrong.
 !
 ! @note
-! The file must be open, and it stays open. [[xmlFile_Open]] reads every
+! The file must be open, and it stays open. [[obj_Open]] reads every
 ! file as `UTF-8`. This also works for `US-ASCII`, which is a subset of
 ! `UTF-8`.
 ! @endnote
@@ -487,13 +500,13 @@ END INTERFACE
 ! - [test 2](|classes|XMLFile/examples/ParseXMLDeclaration_test_2.F90)
 ! - [test 3](|classes|XMLFile/examples/ParseXMLDeclaration_test_3.F90)
 !
-! See also: [[xmlFile_Import]], [[xmlFile_Export]]
+! See also: [[obj_Import]], [[obj_Export]]
 
 INTERFACE
-  MODULE SUBROUTINE xmlFile_parseXMLDeclaration(obj)
+  MODULE SUBROUTINE obj_ParseXMLDeclaration(obj)
     CLASS(XMLFile_), INTENT(INOUT) :: obj
     !! the XML file object, already open
-  END SUBROUTINE xmlFile_parseXMLDeclaration
+  END SUBROUTINE obj_ParseXMLDeclaration
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -522,17 +535,17 @@ END INTERFACE
 !
 ! - [test 1](|classes|XMLFile/examples/BuildCache_test_1.F90)
 !
-! See also: [[xmlFile_Import]]
+! See also: [[obj_Import]]
 
 INTERFACE
-  MODULE SUBROUTINE xmlFile_BuildCache(obj, nchars, fileCache)
+  MODULE SUBROUTINE obj_BuildCache(obj, nchars, fileCache)
     CLASS(XMLFile_), INTENT(INOUT) :: obj
     !! the XML file object, already open
     INTEGER(I4B), INTENT(OUT) :: nchars
     !! number of characters in the cache; `-1` if the file is empty
     CHARACTER(1), ALLOCATABLE, INTENT(INOUT) :: fileCache(:)
     !! the characters of the file, `SIZE(fileCache) = nchars`
-  END SUBROUTINE xmlFile_BuildCache
+  END SUBROUTINE obj_BuildCache
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -543,22 +556,22 @@ END INTERFACE
 ! date: 2021-06-06
 ! summary: Sets whether the XML file is new.
 !
-! A new file does not exist yet. [[xmlFile_Open]] creates it.
+! A new file does not exist yet. [[obj_Open]] creates it.
 ! A file that is not new must exist when you open it.
 !
 ! Examples
 !
 ! - [test 1](|classes|XMLFile/examples/SetNewStat_test_1.F90)
 !
-! See also: [[xmlFile_isNew]], [[xmlFile_setOverwriteStat]]
+! See also: [[obj_IsNew]], [[obj_SetOverwriteStat]]
 
 INTERFACE
-  MODULE SUBROUTINE xmlFile_setNewStat(obj, bool)
+  MODULE SUBROUTINE obj_SetNewStat(obj, bool)
     CLASS(XMLFile_), INTENT(INOUT) :: obj
     !! the XML file object
     LOGICAL(LGT), INTENT(IN) :: bool
     !! `.TRUE.` if the file is new
-  END SUBROUTINE xmlFile_setNewStat
+  END SUBROUTINE obj_SetNewStat
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -570,22 +583,22 @@ END INTERFACE
 ! summary: Sets whether an existing file may be overwritten.
 !
 ! The flag matters for a new file alone. If it is `.TRUE.`,
-! [[xmlFile_Open]] replaces an existing file of the same name.
+! [[obj_Open]] replaces an existing file of the same name.
 ! Otherwise it creates the file.
 !
 ! Examples
 !
 ! - [test 1](|classes|XMLFile/examples/SetOverwriteStat_test_1.F90)
 !
-! See also: [[xmlFile_isOverwrite]], [[xmlFile_setNewStat]]
+! See also: [[obj_IsOverwrite]], [[obj_SetNewStat]]
 
 INTERFACE
-  MODULE SUBROUTINE xmlFile_setOverwriteStat(obj, bool)
+  MODULE SUBROUTINE obj_SetOverwriteStat(obj, bool)
     CLASS(XMLFile_), INTENT(INOUT) :: obj
     !! the XML file object
     LOGICAL(LGT), INTENT(IN) :: bool
     !! `.TRUE.` if the file may be overwritten
-  END SUBROUTINE xmlFile_setOverwriteStat
+  END SUBROUTINE obj_SetOverwriteStat
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -603,15 +616,15 @@ END INTERFACE
 !
 ! - [test 1](|classes|XMLFile/examples/SetNewStat_test_1.F90)
 !
-! See also: [[xmlFile_setNewStat]]
+! See also: [[obj_SetNewStat]]
 
 INTERFACE
-  MODULE PURE FUNCTION xmlFile_isNew(obj) RESULT(Ans)
+  MODULE PURE FUNCTION obj_IsNew(obj) RESULT(Ans)
     CLASS(XMLFile_), INTENT(IN) :: obj
     !! the XML file object
     LOGICAL(LGT) :: ans
     !! `.TRUE.` if the file is new
-  END FUNCTION xmlFile_isNew
+  END FUNCTION obj_IsNew
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -629,15 +642,15 @@ END INTERFACE
 !
 ! - [test 1](|classes|XMLFile/examples/SetOverwriteStat_test_1.F90)
 !
-! See also: [[xmlFile_setOverwriteStat]]
+! See also: [[obj_SetOverwriteStat]]
 
 INTERFACE
-  MODULE PURE FUNCTION xmlFile_isOverwrite(obj) RESULT(Ans)
+  MODULE PURE FUNCTION obj_IsOverwrite(obj) RESULT(Ans)
     CLASS(XMLFile_), INTENT(IN) :: obj
     !! the XML file object
     LOGICAL(LGT) :: ans
     !! `.TRUE.` if the file may be overwritten
-  END FUNCTION xmlFile_isOverwrite
+  END FUNCTION obj_IsOverwrite
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -658,12 +671,12 @@ END INTERFACE
 ! - [test 1](|classes|XMLFile/examples/Initiate_test_1.F90)
 
 INTERFACE
-  MODULE PURE FUNCTION xmlFile_isFormatted(obj) RESULT(ans)
+  MODULE PURE FUNCTION obj_IsFormatted(obj) RESULT(ans)
     CLASS(XMLFile_), INTENT(IN) :: obj
     !! the XML file object
     LOGICAL(LGT) :: ans
     !! always `.TRUE.`
-  END FUNCTION xmlFile_isFormatted
+  END FUNCTION obj_IsFormatted
 END INTERFACE
 
 !----------------------------------------------------------------------------

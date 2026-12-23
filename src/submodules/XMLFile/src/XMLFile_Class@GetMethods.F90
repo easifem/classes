@@ -24,24 +24,24 @@ CONTAINS
 !                                                                 setNewStat
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE xmlFile_isNew
+MODULE PROCEDURE obj_IsNew
   ans = obj%newstat
-END PROCEDURE xmlFile_isNew
+END PROCEDURE obj_IsNew
 
 !----------------------------------------------------------------------------
 !                                                               isOverWrite
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE xmlFile_isOverwrite
+MODULE PROCEDURE obj_IsOverwrite
   ans = obj%overwriteStat
-END PROCEDURE xmlFile_isOverwrite
+END PROCEDURE obj_IsOverwrite
 
 !----------------------------------------------------------------------------
 !                                                               isFormatted
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE xmlFile_isFormatted
+MODULE PROCEDURE obj_IsFormatted
   ans = .TRUE.
-END PROCEDURE xmlFile_isFormatted
+END PROCEDURE obj_IsFormatted
 
 END SUBMODULE GetMethods
