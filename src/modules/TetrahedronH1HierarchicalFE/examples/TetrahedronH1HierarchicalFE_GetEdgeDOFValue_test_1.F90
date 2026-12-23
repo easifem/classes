@@ -108,6 +108,7 @@ CALL OK(UnitConstant(), "orders 2 to 5: unit constant gives zeros")
 
 CALL obj%DEALLOCATE()
 CALL func%DEALLOCATE()
+IF (ALLOCATED(msg)) DEALLOCATE (msg)
 
 CONTAINS
 

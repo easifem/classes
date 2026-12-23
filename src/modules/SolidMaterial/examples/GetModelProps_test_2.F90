@@ -38,4 +38,5 @@ CALL OK(nrow .EQ. 2 .AND. ncol .EQ. 3 .AND. nbad .EQ. 0, &
 CALL OK(ALL(ABS(ans(2, :) - 40.0_DFP * (1.0_DFP + xij(1, :))) .LT. tol), &
         "GetModelProps: numArgs = 4, G = 40 (1 + x), dummy t = 0")
 CALL obj%DEALLOCATE()
+IF (ALLOCATED(msg)) DEALLOCATE (msg)
 END PROGRAM main

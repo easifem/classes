@@ -67,4 +67,8 @@ PROGRAM main
   CALL OK(ALL(SHAPE(mslab) .EQ. [3, 2]), "slab of Write data: shape")
   CALL OK(ALL(ABS(mslab - m(:, 2:3)) .LT. tol), "slab of Write data")
   CALL obj%DEALLOCATE()
+  IF (ALLOCATED(ivec)) DEALLOCATE (ivec)
+  IF (ALLOCATED(conn)) DEALLOCATE (conn)
+  IF (ALLOCATED(types)) DEALLOCATE (types)
+  IF (ALLOCATED(mslab)) DEALLOCATE (mslab)
 END PROGRAM main

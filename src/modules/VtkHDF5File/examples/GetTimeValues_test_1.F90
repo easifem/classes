@@ -73,4 +73,5 @@ CALL OK(SIZE(times) .EQ. 3, "GetTimeValues: size")
 CALL OK(MAXVAL(ABS(times - [0.5_DFP, 1.0_DFP, 1.5_DFP])) .LT. tol, &
         "GetTimeValues: values")
 CALL obj%DEALLOCATE()
+IF (ALLOCATED(times)) DEALLOCATE (times)
 END PROGRAM main

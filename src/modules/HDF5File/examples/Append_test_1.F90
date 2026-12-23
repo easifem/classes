@@ -78,4 +78,8 @@ PROGRAM main
   CALL obj%ReadSlab("/field", 4, 1, xij)
   CALL OK(ALL(ABS(xij - 5.0_DFP) .LT. tol), "time steps: last step")
   CALL obj%DEALLOCATE()
+  IF (ALLOCATED(vals)) DEALLOCATE (vals)
+  IF (ALLOCATED(xij)) DEALLOCATE (xij)
+  IF (ALLOCATED(field)) DEALLOCATE (field)
+  IF (ALLOCATED(cdims)) DEALLOCATE (cdims)
 END PROGRAM main

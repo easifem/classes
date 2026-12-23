@@ -69,5 +69,7 @@ BLOCK
 END BLOCK
 
 CALL e%SetStopOnError(math%yes)
+IF (ALLOCATED(noCoeff)) DEALLOCATE (noCoeff)
+IF (ALLOCATED(noDegree)) DEALLOCATE (noDegree)
 
 END PROGRAM main

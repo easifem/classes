@@ -113,6 +113,11 @@ CALL vgeofedof%DEALLOCATE()
 CALL wfedof%DEALLOCATE()
 CALL wgeofedof%DEALLOCATE()
 CALL dom%DEALLOCATE()
+IF (ALLOCATED(points)) DEALLOCATE (points)
+IF (ALLOCATED(values)) DEALLOCATE (values)
+IF (ALLOCATED(connectivity)) DEALLOCATE (connectivity)
+IF (ALLOCATED(offsets)) DEALLOCATE (offsets)
+IF (ALLOCATED(types)) DEALLOCATE (types)
 
 CONTAINS
 

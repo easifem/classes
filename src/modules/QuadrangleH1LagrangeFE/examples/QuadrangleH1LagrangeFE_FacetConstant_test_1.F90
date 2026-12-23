@@ -59,4 +59,5 @@ CALL obj%GetFacetDOFValue(elemsd=shapes, facetElemsd=facets, &
 CALL OK(ALL(ABS(ans - 1.0_DFP) .LT. 1.0E-10_DFP), "Unit constant projected")
 CALL obj%DEALLOCATE()
 CALL geometry%DEALLOCATE()
+IF (ALLOCATED(samples)) DEALLOCATE (samples)
 END PROGRAM main

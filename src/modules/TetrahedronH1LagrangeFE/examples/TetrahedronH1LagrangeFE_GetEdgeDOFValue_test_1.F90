@@ -82,6 +82,7 @@ DO p = 1, 3
 END DO
 
 CALL func%DEALLOCATE()
+IF (ALLOCATED(msg)) DEALLOCATE (msg)
 
 CONTAINS
 

@@ -77,6 +77,8 @@ BLOCK
   CALL obj%DEALLOCATE(delete=math%yes)
 END BLOCK
 
+IF (ALLOCATED(aval)) DEALLOCATE (aval)
+
 CONTAINS
 
 ! Return the value of an attribute of the ImageData tag, without the

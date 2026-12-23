@@ -45,6 +45,7 @@ CALL dom%Initiate(domain=domain, totalElements=2)
 CALL test1
 
 CALL dom%DEALLOCATE()
+IF (ALLOCATED(order)) DEALLOCATE (order)
 
 CONTAINS
 

@@ -56,5 +56,6 @@ END BLOCK
 
 node => NULL()
 DEALLOCATE (table)
+IF (ALLOCATED(names)) DEALLOCATE (names)
 
 END PROGRAM main

@@ -85,6 +85,7 @@ END BLOCK
 CALL SolidMaterialDeallocate(obj)
 node => NULL()
 DEALLOCATE (table)
+IF (ALLOCATED(names)) DEALLOCATE (names)
 
 CONTAINS
 
