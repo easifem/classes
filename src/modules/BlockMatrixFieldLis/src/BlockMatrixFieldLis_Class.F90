@@ -24,9 +24,9 @@ USE FEDOF_Class, ONLY: FEDOF_
 USE FEDOF_Class, ONLY: FEDOFPointer_
 USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: I4B
-USE GlobalData, ONLY: INT64
 USE GlobalData, ONLY: LGT
 USE HDF5File_Class, ONLY: HDF5File_
+USE lis, ONLY: LIS_MATRIX
 IMPLICIT NONE
 PRIVATE
 
@@ -81,7 +81,7 @@ TYPE, EXTENDS(BlockMatrixField_) :: BlockMatrixFieldLis_
   !! first row of the LIS submatrix on this process (MPI)
   INTEGER(I4B) :: submat_ie = 0_I4B
   !! last row plus one of the LIS submatrix on this process (MPI)
-  INTEGER(INT64) :: submat_lis_ptr = 0_INT64
+  TYPE(LIS_MATRIX) :: submat_lis_ptr
   !! pointer to the LIS submatrix, returned by the LIS library
 
 CONTAINS
@@ -271,7 +271,7 @@ INTERFACE
     !! zero-based row pointers
     INTEGER(I4B), ALLOCATABLE, INTENT(INOUT) :: ja(:)
     !! zero-based column indices
-    INTEGER(INT64), INTENT(INOUT) :: lis_ptr
+    TYPE(LIS_MATRIX), INTENT(INOUT) :: lis_ptr
     !! pointer to the LIS matrix
     INTEGER(I4B), INTENT(INOUT) :: is
     !! first row on this process
@@ -288,8 +288,8 @@ END INTERFACE
 ! date: 2026-12-20
 ! summary: Free a LIS matrix
 !
-! This routine frees the LIS matrix and sets `lis_ptr` to zero. It does
-! nothing if `lis_ptr` is zero. It does not free the CSR arrays.
+! This routine frees the LIS matrix and sets `lis_ptr` to null. It does
+! nothing if `lis_ptr` is null. It does not free the CSR arrays.
 !
 ! This routine is for internal use.
 !
@@ -297,7 +297,7 @@ END INTERFACE
 
 INTERFACE
   MODULE SUBROUTINE FreeLisMatrix(lis_ptr)
-    INTEGER(INT64), INTENT(INOUT) :: lis_ptr
+    TYPE(LIS_MATRIX), INTENT(INOUT) :: lis_ptr
     !! pointer to the LIS matrix, zero on return
   END SUBROUTINE FreeLisMatrix
 END INTERFACE

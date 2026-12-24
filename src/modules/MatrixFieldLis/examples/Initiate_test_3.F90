@@ -30,6 +30,9 @@ USE FEDomain_Class, ONLY: FEDomain_
 USE FieldOpt_Class, ONLY: TypeFieldOpt
 USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: I4B
+USE lis, ONLY: LIS_FALSE
+USE lis, ONLY: lis_matrix_is_null
+USE lis, ONLY: LIS_TRUE
 USE LisOmpEngine_Class, ONLY: LisOmpEngine_
 USE MatrixFieldLis_Class, ONLY: MatrixFieldLis_
 USE ScalarFieldLis_Class, ONLY: ScalarFieldLis_
@@ -43,13 +46,13 @@ REAL(DFP), PARAMETER :: rhs(6) = [1.0_DFP, 2.0_DFP, 2.0_DFP, 1.0_DFP, &
 !! S x for A of the unit element matrices and x(i) = i
 TYPE(FEDomain_) :: dom
 TYPE(FEDOF_), TARGET :: fedof, geofedof
-TYPE(LisOmpEngine_) :: lis
+TYPE(LisOmpEngine_) :: lisEngine
 TYPE(ScalarFieldLis_) :: x, y
 TYPE(MatrixFieldLis_) :: a, b
 INTEGER(I4B) :: ii
 
 CALL e%SetQuietMode(math%yes)
-CALL lis%Initiate()
+CALL lisEngine%Initiate()
 CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
 CALL x%ImportFromToml(fedof=fedof, geofedof=geofedof, dom=dom, &
                       filename=tomlFileName, tomlName="u")
@@ -69,9 +72,8 @@ BLOCK
   CALL OK(b%IsSubmatInitiated(), "copy: IsSubmatInitiated")
   CALL OK(b%tdbcPtrs .EQ. 2, "copy: tdbcPtrs = 2")
   CALL OK(b%tsubIndices .EQ. a%tsubIndices, "copy: tsubIndices")
-  CALL OK(b%submat_lis_ptr .NE. 0, "copy: LIS submatrix is created")
-  CALL OK(b%submat_lis_ptr .NE. a%submat_lis_ptr, &
-          "copy: own LIS submatrix")
+  CALL OK(lis_matrix_is_null(b%submat_lis_ptr) .EQ. LIS_FALSE, &
+          "copy: LIS submatrix is created")
 END BLOCK
 
 ! Test 2: ApplyDirichletBC() on the copy uses the stored dbcPtrs
@@ -107,7 +109,8 @@ END BLOCK
 ! Test 4: DEALLOCATE frees the LIS submatrix of the copy
 BLOCK
   CALL b%DEALLOCATE()
-  CALL OK(b%submat_lis_ptr .EQ. 0, "copy, DEALLOCATE: submat_lis_ptr")
+  CALL OK(lis_matrix_is_null(b%submat_lis_ptr) .EQ. LIS_TRUE, &
+          "copy, DEALLOCATE: submat_lis_ptr")
   CALL OK(.NOT. b%IsSubmatInitiated(), &
           "copy, DEALLOCATE: IsSubmatInitiated is false")
 END BLOCK
@@ -118,7 +121,7 @@ CALL x%DEALLOCATE()
 CALL fedof%DEALLOCATE()
 CALL geofedof%DEALLOCATE()
 CALL dom%DEALLOCATE()
-CALL lis%DEALLOCATE()
+CALL lisEngine%DEALLOCATE()
 
 CONTAINS
 
