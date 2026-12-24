@@ -31,9 +31,12 @@ USE MappingUtility, ONLY: FromBiUnitQuadrangle2Quadrangle_
 USE QuadrangleInterpolationUtility, ONLY: FacetConnectivity_Quadrangle
 USE QuadrangleInterpolationUtility, ONLY: QuadratureNumber_Quadrangle
 USE QuadrangleInterpolationUtility, ONLY: QuadraturePoint_Quadrangle_
+USE QuadraturePoint_Method, ONLY: GetPoints
+USE QuadraturePoint_Method, ONLY: GetQuadraturePoints_
 USE QuadraturePoint_Method, ONLY: GetQuadratureWeights_
 USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints
-USE ReallocateUtility, ONLY: Reallocate
+USE QuadraturePoint_Method, ONLY: QuadPoint_Initiate => Initiate
+USE QuadraturePoint_Method, ONLY: QuadPoint_Set => Set
 USE ReferenceElement_Method, ONLY: RefCoord_
 USE TetrahedronInterpolationUtility, ONLY: FacetConnectivity_Tetrahedron
 USE TetrahedronInterpolationUtility, ONLY: QuadratureNumber_Tetrahedron
@@ -186,8 +189,7 @@ CALL AssertError1(isok, myName, &
                   "obj%xidim is zero.")
 #endif
 
-nrow = obj%xidim + 1
-CALL Reallocate(quad%points, nrow, nips(1))
+CALL QuadPoint_Initiate(obj=quad, tXi=obj%xidim, tpoints=nips(1))
 
 xij = GetVertexCoord(obj, TypeElemNameOpt%line)
 
@@ -196,8 +198,6 @@ CALL QuadraturePoint_Line_( &
   xij=xij(1:obj%xidim, 1:2), alpha=obj%alpha(1), &
   beta=obj%beta(1), lambda=obj%lambda(1), ans=quad%points, &
   nrow=nrow, ncol=ncol)
-
-quad%txi = obj%xidim
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -215,7 +215,7 @@ CHARACTER(*), PARAMETER :: myName = "Line_GetFacetQuadraturePoints()"
 LOGICAL(LGT) :: isok
 #endif
 
-INTEGER(I4B) :: nrow
+REAL(DFP), PARAMETER :: origin(1, 1) = 0.0_DFP
 REAL(DFP) :: xij(3, 8)
 
 #ifdef DEBUG_VER
@@ -233,19 +233,12 @@ CALL AssertError1(isok, myName, &
                   "localFaceNumber should be 1 or 2.")
 #endif
 
-nrow = obj%xidim + 1
-CALL Reallocate(quad%points, nrow, 1)
-CALL Reallocate(facetQuad%points, 2, 1)
-quad%txi = obj%xidim
-facetQuad%txi = 1
-
 ! The facet is an end point of the line, so the rule has one point
 xij = GetVertexCoord(obj, TypeElemNameOpt%line)
-quad%points(1:obj%xidim, 1) = xij(1:obj%xidim, localFaceNumber)
-quad%points(nrow, 1) = 1.0_DFP
-
-facetQuad%points(1, 1) = 0.0_DFP
-facetQuad%points(2, 1) = 1.0_DFP
+CALL QuadPoint_Set( &
+  obj=quad, weights=[1.0_DFP], &
+  points=xij(1:obj%xidim, localFaceNumber:localFaceNumber))
+CALL QuadPoint_Set(obj=facetQuad, weights=[1.0_DFP], points=origin)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -292,8 +285,7 @@ CALL AssertError1(isok, myName, &
                   "obj%xidim is zero")
 #endif
 
-nrow = obj%xidim + 1
-CALL Reallocate(quad%points, nrow, nips(1))
+CALL QuadPoint_Initiate(obj=quad, tXi=obj%xidim, tpoints=nips(1))
 
 xij = GetVertexCoord(obj, TypeElemNameOpt%triangle)
 
@@ -301,8 +293,6 @@ xij = GetVertexCoord(obj, TypeElemNameOpt%triangle)
 CALL QuadraturePoint_Triangle_( &
   nips=nips, quadType=obj%quadratureType(1), refTriangle=obj%refelemDomain, &
   xij=xij(1:obj%xidim, 1:3), ans=quad%points, nrow=nrow, ncol=ncol)
-
-quad%txi = obj%xidim
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -350,11 +340,8 @@ CALL AssertError1(isok, myName, &
                   "obj%xidim is zero.")
 #endif
 
-nrow = obj%xidim + 1
-CALL Reallocate(quad%points, nrow, nips(1))
-CALL Reallocate(facetQuad%points, 2, nips(1))
-quad%txi = obj%xidim
-facetQuad%txi = 1
+CALL QuadPoint_Initiate(obj=quad, tXi=obj%xidim, tpoints=nips(1))
+CALL QuadPoint_Initiate(obj=facetQuad, tXi=1_I4B, tpoints=nips(1))
 
 !! Get quadrature points on [-1, 1]
 CALL QuadraturePoint_Line_( &
@@ -369,7 +356,7 @@ x2(1:obj%xidim) = xij(1:obj%xidim, facecon(2, localFaceNumber))
 
 ! Map quadrature points from[-1, 1] to the face of quadrangle
 CALL FromBiUnitLine2Segment_( &
-  xin=facetQuad%points(1, 1:nips(1)), x1=x1(1:obj%xidim), &
+  xin=GetPoints(facetQuad, dim=1), x1=x1(1:obj%xidim), &
   x2=x2(1:obj%xidim), ans=quad%points, nrow=nrow, ncol=ncol)
 
 ! Get weights from faceQuad to quad
@@ -414,24 +401,22 @@ xij = GetVertexCoord(obj, TypeElemNameOpt%tetrahedron)
 
 IF (obj%isOrder) THEN
   ! The tensor product rule above degree 21 needs more columns
-  CALL Reallocate(quad%points, nsd + 1, &
-                  QuadratureNumber_Tetrahedron(order=obj%order(1), &
-                                         quadType=obj%quadratureType(1)))
+  ncol = QuadratureNumber_Tetrahedron(order=obj%order(1), &
+                                      quadType=obj%quadratureType(1))
+  CALL QuadPoint_Initiate(obj=quad, tXi=nsd, tpoints=ncol)
 
   CALL QuadraturePoint_Tetrahedron_( &
     order=obj%order(1), quadType=obj%quadratureType(1), &
     refTetrahedron=obj%refelemDomain, xij=xij(1:nsd, 1:4), &
     ans=quad%points, nrow=nrow, ncol=ncol)
 ELSE
-  CALL Reallocate(quad%points, nsd + 1, obj%nips(1))
+  CALL QuadPoint_Initiate(obj=quad, tXi=nsd, tpoints=obj%nips(1))
 
   CALL QuadraturePoint_Tetrahedron_( &
     nips=obj%nips(1:1), quadType=obj%quadratureType(1), &
     refTetrahedron=obj%refelemDomain, xij=xij(1:nsd, 1:4), &
     ans=quad%points, nrow=nrow, ncol=ncol)
 END IF
-
-quad%txi = nsd
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -450,9 +435,9 @@ LOGICAL(LGT) :: isok
 #endif
 
 INTEGER(I4B), PARAMETER :: nsd = 3
-INTEGER(I4B) :: nips(1), nrow, ncol, faceCon(3, 4), ii, jj
+INTEGER(I4B) :: nips(1), nrow, ncol, faceCon(3, 4), tsize
 REAL(DFP) :: xij(3, 8), faceXij(3, 3)
-REAL(DFP), ALLOCATABLE :: lambda(:, :)
+REAL(DFP), ALLOCATABLE :: lambda(:, :), xi(:, :), ws(:)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -480,12 +465,11 @@ IF (obj%isOrder) THEN
 END IF
 
 ! Points and weights on the reference triangle
-CALL Reallocate(facetQuad%points, 3, nips(1))
+CALL QuadPoint_Initiate(obj=facetQuad, tXi=2_I4B, tpoints=nips(1))
 CALL QuadraturePoint_Triangle_( &
   nips=nips, quadType=obj%quadratureType(1), &
   refTriangle=obj%refelemDomain, ans=facetQuad%points, nrow=nrow, &
   ncol=ncol)
-facetQuad%txi = 2
 
 ! Vertices of the face, in the order of the Lagrange basis
 xij = GetVertexCoord(obj, TypeElemNameOpt%tetrahedron)
@@ -494,19 +478,15 @@ faceCon = FacetConnectivity_Tetrahedron(baseInterpol="LAGRANGE", &
 faceXij = xij(1:nsd, faceCon(1:3, localFaceNumber))
 
 ! Map the points with the barycentric coordinates of the triangle
-ALLOCATE (lambda(3, ncol))
+! The rule sets the first ncol points. It can set fewer than nips.
+ALLOCATE (lambda(3, ncol), xi(2, nips(1)), ws(nips(1)))
+CALL GetQuadraturePoints_(obj=facetQuad, points=xi, nrow=nrow, ncol=tsize)
+CALL GetQuadratureWeights_(obj=facetQuad, weights=ws, tsize=tsize)
 CALL BarycentricCoordTriangle_( &
-  xin=facetQuad%points(1:2, 1:ncol), refTriangle=obj%refelemDomain, &
-  ans=lambda)
+  xin=xi(1:2, 1:ncol), refTriangle=obj%refelemDomain, ans=lambda)
 
-CALL Reallocate(quad%points, nsd + 1, ncol)
-DO jj = 1, ncol
-  DO ii = 1, nsd
-    quad%points(ii, jj) = DOT_PRODUCT(faceXij(ii, 1:3), lambda(1:3, jj))
-  END DO
-  quad%points(nsd + 1, jj) = facetQuad%points(3, jj)
-END DO
-quad%txi = nsd
+CALL QuadPoint_Set(obj=quad, points=MATMUL(faceXij, lambda), &
+                   weights=ws(1:ncol))
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -554,11 +534,8 @@ CALL AssertError1(isok, myName, &
                   "obj%xidim is zero.")
 #endif
 
-nrow = obj%xidim + 1
-CALL Reallocate(quad%points, nrow, nips(1))
-CALL Reallocate(facetQuad%points, 2, nips(1))
-quad%txi = obj%xidim
-facetQuad%txi = 1
+CALL QuadPoint_Initiate(obj=quad, tXi=obj%xidim, tpoints=nips(1))
+CALL QuadPoint_Initiate(obj=facetQuad, tXi=1_I4B, tpoints=nips(1))
 
 !! Get quadrature points on [-1, 1]
 CALL QuadraturePoint_Line_( &
@@ -573,7 +550,7 @@ x2(1:obj%xidim) = xij(1:obj%xidim, facecon(2, localFaceNumber))
 
 ! Map quadrature points from[-1, 1] to the face of quadrangle
 CALL FromBiUnitLine2Segment_( &
-  xin=facetQuad%points(1, 1:nips(1)), x1=x1(1:obj%xidim), &
+  xin=GetPoints(facetQuad, dim=1), x1=x1(1:obj%xidim), &
   x2=x2(1:obj%xidim), ans=quad%points, nrow=nrow, ncol=ncol)
 
 ! Get weights from faceQuad to quad
@@ -626,8 +603,8 @@ CALL AssertError1(isok, myName, &
                   "obj%xidim is zero.")
 #endif
 
-nrow = obj%xidim + 1
-CALL Reallocate(quad%points, nrow, nips(1) * nips(2))
+CALL QuadPoint_Initiate(obj=quad, tXi=obj%xidim, &
+                        tpoints=nips(1) * nips(2))
 
 xij = GetVertexCoord(obj, TypeElemNameOpt%quadrangle)
 
@@ -640,8 +617,6 @@ CALL QuadraturePoint_Quadrangle_( &
   beta1=obj%beta(1), lambda1=obj%lambda(1), alpha2=obj%alpha(2), &
   beta2=obj%beta(2), lambda2=obj%lambda(2), ans=quad%points, &
   nrow=nrow, ncol=ncol)
-
-quad%txi = obj%xidim
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -685,7 +660,7 @@ IF (obj%isOrder) THEN
          quadType3=obj%quadratureType(3))
 END IF
 
-CALL Reallocate(quad%points, nsd + 1, PRODUCT(nips))
+CALL QuadPoint_Initiate(obj=quad, tXi=nsd, tpoints=PRODUCT(nips))
 
 xij = GetVertexCoord(obj, TypeElemNameOpt%hexahedron)
 
@@ -697,8 +672,6 @@ CALL QuadraturePoint_Hexahedron_( &
   lambda1=obj%lambda(1), alpha2=obj%alpha(2), beta2=obj%beta(2), &
   lambda2=obj%lambda(2), alpha3=obj%alpha(3), beta3=obj%beta(3), &
   lambda3=obj%lambda(3), ans=quad%points, nrow=nrow, ncol=ncol)
-
-quad%txi = nsd
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -755,7 +728,8 @@ IF (obj%isOrder) THEN
 END IF
 
 ! Points and weights on the reference quadrangle
-CALL Reallocate(facetQuad%points, 3, nips(1) * nips(2))
+CALL QuadPoint_Initiate(obj=facetQuad, tXi=2_I4B, &
+                        tpoints=nips(1) * nips(2))
 CALL QuadraturePoint_Quadrangle_( &
   nipsx=nips(1:1), nipsy=nips(2:2), quadType1=obj%quadratureType(ax(1)), &
   quadType2=obj%quadratureType(ax(2)), refQuadrangle=obj%refelemDomain, &
@@ -763,7 +737,6 @@ CALL QuadraturePoint_Quadrangle_( &
   lambda1=obj%lambda(ax(1)), alpha2=obj%alpha(ax(2)), &
   beta2=obj%beta(ax(2)), lambda2=obj%lambda(ax(2)), &
   ans=facetQuad%points, nrow=nrow, ncol=ncol)
-facetQuad%txi = 2
 
 ! Vertices of the face, in the order of the Lagrange basis
 xij = GetVertexCoord(obj, TypeElemNameOpt%hexahedron)
@@ -773,18 +746,18 @@ faceXij = xij(1:nsd, faceCon(1:4, localFaceNumber))
 
 ! The bilinear map starts from the biunit square
 ALLOCATE (xi(2, ncol))
-xi = facetQuad%points(1:2, 1:ncol)
+xi = GetPoints(facetQuad)
 IF ((obj%refelemDomain .EQ. "U") .OR. (obj%refelemDomain .EQ. "u")) THEN
   xi = 2.0_DFP * xi - 1.0_DFP
 END IF
 
-CALL Reallocate(quad%points, nsd + 1, ncol)
+CALL QuadPoint_Initiate(obj=quad, tXi=nsd, tpoints=ncol)
 CALL FromBiUnitQuadrangle2Quadrangle_( &
   xin=xi, x1=faceXij(1:nsd, 1), x2=faceXij(1:nsd, 2), &
   x3=faceXij(1:nsd, 3), x4=faceXij(1:nsd, 4), ans=quad%points, &
   nrow=nrow, ncol=ncol)
-quad%points(nsd + 1, 1:ncol) = facetQuad%points(3, 1:ncol)
-quad%txi = nsd
+CALL GetQuadratureWeights_( &
+  obj=facetQuad, weights=quad%points(nsd + 1, :), tsize=ncol)
 
 DEALLOCATE (xi)
 

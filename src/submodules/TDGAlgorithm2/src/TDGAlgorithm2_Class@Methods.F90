@@ -33,7 +33,11 @@ USE InputUtility, ONLY: Input
 USE Lapack_Method, ONLY: GetInvMat
 USE MassMatrix_Method, ONLY: MassMatrix_
 USE ProductUtility, ONLY: OuterProd_
+USE QuadraturePoint_Method, ONLY: GetPoints
+USE QuadraturePoint_Method, ONLY: GetQuadratureWeights_
+USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints
 USE QuadraturePoint_Method, ONLY: QuadPoint_Initiate => Initiate
+USE QuadraturePoint_Method, ONLY: QuadPoint_Set => Set
 USE QuadraturePoint_Method, ONLY: Quad_Size => SIZE
 USE QuadraturePoint_Method, ONLY: Quad_Display => Display
 USE ReallocateUtility, ONLY: Reallocate
@@ -279,7 +283,7 @@ SUBROUTINE GetBt(obj, elemsd, facetElemsd, fe)
   INTEGER(I4B) :: nrow, ncol, ii, jj, kk, quadOrder, subsetNipt
   REAL(DFP) :: tmpBt(obj%nrow, elemsd%nips), subsetRefTime(1, 2), &
                scale, t1, t2
-  REAL(DFP), ALLOCATABLE :: quadPoints(:, :), linearN(:, :), &
+  REAL(DFP), ALLOCATABLE :: subsetWs(:), linearN(:, :), &
                             linearDNdXi(:, :, :)
   TYPE(ElemShapeData_) :: linearElemsd, subsetElemsd
   TYPE(QuadraturePoint_) :: subsetQuad
@@ -325,8 +329,10 @@ SUBROUTINE GetBt(obj, elemsd, facetElemsd, fe)
   linearDNdXi = linearElemsd%dNdXi
 
   subsetRefTime(1, 1) = -math%one
-  quadPoints = subsetQuad%points
-  subsetNipt = SIZE(quadPoints, 2)
+  subsetNipt = GetTotalQuadraturePoints(obj=subsetQuad)
+  ALLOCATE (subsetWs(subsetNipt))
+  CALL GetQuadratureWeights_(obj=subsetQuad, weights=subsetWs, &
+                             tsize=subsetNipt)
 
   t1 = facetElemsd%coord(1, 1)
   t2 = facetElemsd%coord(1, 2)
@@ -339,9 +345,9 @@ SUBROUTINE GetBt(obj, elemsd, facetElemsd, fe)
 
     CALL Elemsd_Set(obj=linearElemsd, val=subsetRefTime, N=linearN, &
                     dNdXi=linearDNdXi)
-    quadPoints(1, 1:subsetNipt) = linearElemsd%coord(1, 1:subsetNipt)
-    CALL QuadPoint_Initiate(obj=subsetQuad, &
-                            points=quadPoints(:, 1:subsetNipt))
+    CALL QuadPoint_Set(obj=subsetQuad, &
+                       points=linearElemsd%coord(1:1, 1:subsetNipt), &
+                       weights=subsetWs)
 
     CALL fe%GetLocalElemShapeData(subsetElemsd, subsetQuad)
 
@@ -379,7 +385,7 @@ LOGICAL(LGT) :: isok
 
 INTEGER(I4B) :: ii, nq
 REAL(DFP) :: half
-REAL(DFP), ALLOCATABLE :: points(:, :), subPoints(:, :)
+REAL(DFP), ALLOCATABLE :: points(:, :), x0(:, :), ws0(:)
 TYPE(QuadraturePoint_) :: quad
 TYPE(ElemShapeData_) :: refElemsd
 
@@ -411,20 +417,20 @@ ans(1:nrow, 1:ncol) = obj%alpha * MATMUL(obj%wmt(1:nrow, 1:nrow), &
 IF (.NOT. (obj%alpha .APPROXEQ. math%one)) THEN
   ! quadrature of fe, mapped from [-1, 1] to [-1, xi(ii)]
   CALL fe%GetQuadraturePoints(quad)
-  points = quad%points
-  nq = SIZE(points, 2)
-  ALLOCATE (subPoints(2, nq))
+  nq = GetTotalQuadraturePoints(obj=quad)
+  ALLOCATE (x0(1, nq), ws0(nq))
+  x0 = GetPoints(quad)
+  CALL GetQuadratureWeights_(obj=quad, weights=ws0, tsize=nq)
 
   DO ii = 1, ncol
     half = math%half * (math%one + xi(ii))
-    subPoints(1, 1:nq) = -math%one + half * (math%one + points(1, 1:nq))
-    subPoints(2, 1:nq) = half * points(2, 1:nq)
-    CALL QuadPoint_Initiate(obj=quad, points=subPoints)
+    CALL QuadPoint_Set(obj=quad, weights=half * ws0, &
+                       points=-math%one + half * (math%one + x0))
     CALL fe%GetLocalElemShapeData(refElemsd, quad)
     ! dt/2 maps reference time to global time
     ans(1:nrow, ii) = ans(1:nrow, ii) + (math%one - obj%alpha) &
                       * math%half * dt &
-                      * MATMUL(refElemsd%N(1:nrow, 1:nq), subPoints(2, 1:nq))
+                      * MATMUL(refElemsd%N(1:nrow, 1:nq), half * ws0)
   END DO
 END IF
 

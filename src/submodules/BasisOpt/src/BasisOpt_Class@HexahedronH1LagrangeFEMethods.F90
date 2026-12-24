@@ -29,8 +29,10 @@ USE LineInterpolationUtility, ONLY: LagrangeGradientEvalAll_Line_
 USE LineInterpolationUtility, ONLY: QuadratureNumber_Line
 USE LineInterpolationUtility, ONLY: QuadraturePoint_Line_
 USE QuadrangleInterpolationUtility, ONLY: IJ2VEFC_Quadrangle_AntiClockwise
+USE QuadraturePoint_Method, ONLY: GetPoints
 USE QuadraturePoint_Method, ONLY: GetQuadratureWeights_
 USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints
+USE QuadraturePoint_Method, ONLY: QuadPoint_Initiate => Initiate
 USE ReallocateUtility, ONLY: Reallocate
 USE ReverseUtility, ONLY: Reverse
 IMPLICIT NONE
@@ -105,7 +107,7 @@ IF (ALL(ord .EQ. 0)) THEN
   RETURN
 END IF
 
-CALL GetCellShapes(obj=obj, x=quad%points(1:3, 1:nips), p=ord(1), &
+CALL GetCellShapes(obj=obj, x=GetPoints(quad), p=ord(1), &
                    q=ord(2), r=ord(3), nips=nips, elemsd=elemsd)
 
 #ifdef DEBUG_VER
@@ -176,9 +178,9 @@ ALLOCATE (na(nips, a + 1), dna(nips, a + 1), nb(nips, b + 1), &
           dnb(nips, b + 1), lattice(2, tdof))
 
 CALL GetLineShapes(obj=obj, order=a, idir=faceAxis(1, localFaceNumber), &
-                   x=facetQuad%points(1, 1:nips), lo=lo, hi=hi, n=na, dn=dna)
+                   x=GetPoints(facetQuad, dim=1), lo=lo, hi=hi, n=na, dn=dna)
 CALL GetLineShapes(obj=obj, order=b, idir=faceAxis(2, localFaceNumber), &
-                   x=facetQuad%points(2, 1:nips), lo=lo, hi=hi, n=nb, dn=dnb)
+                   x=GetPoints(facetQuad, dim=2), lo=lo, hi=hi, n=nb, dn=dnb)
 
 CALL GetFaceLattice(p=a, q=b, lattice=lattice)
 
@@ -402,7 +404,7 @@ INTEGER(I4B) :: ax, ord(3), order, tdof, nips, nsd, jj, nrow, ncol, &
                 qorder(3), qtype(3), qnips(3)
 REAL(DFP) :: lo, hi, t, js, lineCoord(1, 2), qalpha(3), qbeta(3), &
              qlambda(3)
-REAL(DFP), ALLOCATABLE :: n(:, :), dn(:, :)
+REAL(DFP), ALLOCATABLE :: n(:, :), dn(:, :), x(:)
 LOGICAL(LGT) :: isok, isOrder
 
 #ifdef DEBUG_VER
@@ -453,12 +455,11 @@ lo = obj%refelemCoord(1, 1)
 hi = obj%refelemCoord(1, 2)
 lineCoord(1, 1:2) = [lo, hi]
 
-CALL Reallocate(quad%points, 2, nips)
+CALL QuadPoint_Initiate(obj=quad, tXi=1_I4B, tpoints=nips)
 CALL QuadraturePoint_Line_( &
   nips=[nips], quadType=qtype(ax), layout="INCREASING", xij=lineCoord, &
   alpha=qalpha(ax), beta=qbeta(ax), lambda=qlambda(ax), ans=quad%points, &
   nrow=nrow, ncol=ncol)
-quad%txi = 1
 
 tdof = order + 1
 nsd = obj%nsd
@@ -467,7 +468,8 @@ CALL Elemsd_Allocate(obj=elemsd, nsd=nsd, xidim=1_I4B, nns=tdof, nips=nips)
 CALL GetQuadratureWeights_(obj=quad, weights=elemsd%ws, tsize=nips)
 
 ALLOCATE (n(nips, tdof), dn(nips, tdof))
-CALL GetLineShapes(obj=obj, order=order, idir=ax, x=quad%points(1, 1:nips), &
+x = GetPoints(quad, dim=1)
+CALL GetLineShapes(obj=obj, order=order, idir=ax, x=x, &
                    lo=lo, hi=hi, n=n, dn=dn)
 
 ! The line nodes are in increasing order. VEFC puts the two ends first.
@@ -492,7 +494,7 @@ END IF
 ! Map the points to the physical edge
 js = NORM2(xij(1:nsd, 2) - xij(1:nsd, 1)) / (hi - lo)
 DO jj = 1, nips
-  t = (quad%points(1, jj) - lo) / (hi - lo)
+  t = (x(jj) - lo) / (hi - lo)
   elemsd%coord(1:nsd, jj) = (1.0_DFP - t) * xij(1:nsd, 1) + t * xij(1:nsd, 2)
   elemsd%js(jj) = js
 END DO

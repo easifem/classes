@@ -21,8 +21,10 @@ USE ElemshapeData_Method, ONLY: Elemsd_Set => Set
 USE ElemshapeData_Method, ONLY: Elemsd_SetNormal => SetNormal
 USE LineInterpolationUtility, ONLY: HeirarchicalBasis_Line_
 USE LineInterpolationUtility, ONLY: HeirarchicalBasisGradient_Line_
+USE QuadraturePoint_Method, ONLY: GetPoints
 USE QuadraturePoint_Method, ONLY: GetQuadratureWeights_
 USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints
+USE QuadraturePoint_Method, ONLY: GetXiDimension
 USE ReallocateUtility, ONLY: Reallocate
 USE SwapUtility, ONLY: SWAP_
 USE TriangleInterpolationUtility, ONLY: FacetConnectivity_Triangle
@@ -67,14 +69,14 @@ CALL Reallocate(obj%temp, nips, tdof, math%three_i, &
                 isExpand=math%yes, expandFactor=math%two_i)
 
 #ifdef DEBUG_VER
-isok = quad%txi .NE. math%zero_i
+isok = GetXiDimension(quad) .NE. math%zero_i
 CALL AssertError1(isok, myName, &
-                  "quad%txi is zero.")
+                  "the points in quad have no coordinates.")
 #endif
 
 CALL HeirarchicalBasis_Triangle_( &
   order=obj%cellOrder(1), pe1=obj%faceOrder(1, 1), pe2=obj%faceOrder(1, 2), &
-  pe3=obj%faceOrder(1, 3), xij=quad%points(1:quad%txi, 1:nips), &
+  pe3=obj%faceOrder(1, 3), xij=GetPoints(quad), &
   refTriangle=obj%refelemDomain, edgeOrient1=obj%faceOrient(1, 1), &
   edgeOrient2=obj%faceOrient(1, 2), edgeOrient3=obj%faceOrient(1, 3), &
   faceOrient=obj%cellOrient, ans=obj%temp(:, :, 1), &
@@ -95,7 +97,7 @@ CALL e%RaiseDebug(modName//'::'//myName//' - '// &
 #endif
 CALL HeirarchicalBasisGradient_Triangle_( &
   order=obj%cellOrder(1), pe1=obj%faceOrder(1, 1), pe2=obj%faceOrder(1, 2), &
-  pe3=obj%faceOrder(1, 3), xij=quad%points(1:quad%txi, 1:nips), &
+  pe3=obj%faceOrder(1, 3), xij=GetPoints(quad), &
   edgeOrient1=obj%faceOrient(1, 1), edgeOrient2=obj%faceOrient(1, 2), &
   edgeOrient3=obj%faceOrient(1, 3), faceOrient=obj%cellOrient, &
   refTriangle=obj%refelemDomain, ans=obj%temp, tsize1=indx(5), &
@@ -175,7 +177,7 @@ CALL Reallocate(obj%temp, nips, tdof, 3, isExpand=.TRUE., expandFactor=2_I4B)
 ! The facet quadrature points lie on [-1, 1].
 CALL HeirarchicalBasis_Line_( &
   order=obj%faceOrder(1, localFaceNumber), &
-  xij=facetQuad%points(1:facetQuad%txi, 1:nips), refLine="BIUNIT", &
+  xij=GetPoints(facetQuad), refLine="BIUNIT", &
   ans=obj%temp(:, :, 1), nrow=indx(3), ncol=indx(4), &
   orient=obj%faceOrient(1, localFaceNumber))
 
@@ -185,7 +187,7 @@ END DO
 
 CALL HeirarchicalBasisGradient_Line_( &
   order=obj%faceOrder(1, localFaceNumber), &
-  xij=facetQuad%points(1:facetQuad%txi, 1:nips), refLine="BIUNIT", &
+  xij=GetPoints(facetQuad), refLine="BIUNIT", &
   ans=obj%temp, dim1=indx(5), dim2=indx(6), dim3=indx(7), &
   orient=obj%faceOrient(1, localFaceNumber))
 

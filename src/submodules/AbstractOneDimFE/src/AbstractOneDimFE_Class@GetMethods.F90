@@ -20,6 +20,10 @@ USE ElemshapeData_Method, ONLY: HierarchicalElemShapeData
 USE ElemshapeData_Method, ONLY: Elemsd_Set => Set
 USE BaseType, ONLY: elemNameOpt => TypeElemNameOpt
 USE BaseType, ONLY: math => TypeMathOpt
+USE QuadraturePoint_Method, ONLY: GetPoints
+USE QuadraturePoint_Method, ONLY: GetQuadratureWeights_
+USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints
+USE QuadraturePoint_Method, ONLY: QuadraturePoint_Set => Set
 USE QuadraturePoint_Method, ONLY: QuadraturePoint_Initiate => Initiate
 USE QuadraturePoint_Method, ONLY: QuadraturePoint_Deallocate => DEALLOCATE
 USE Projection_Method, ONLY: GetL2ProjectionDOFValueFromQuadrature
@@ -373,9 +377,8 @@ END PROCEDURE obj_GetGlobalShapeIntegral_
 
 ! ans(j, i) = scale INT_{-1}^{xi_i} N_j d eta with xi_i = a x(i) + b.
 ! For each point, the quadrature of the element is mapped from [-1, 1]
-! to [-1, xi_i] in quad; quad0 keeps the points on [-1, 1]. Row 1 of
-! the points holds the coordinates, row 2 the weights. No array is
-! allocated, only the components of quad0, quad and elemsd.
+! to [-1, xi_i] in quad. The points and weights on [-1, 1] are in xi0 and
+! ws0, the mapped ones in xi and ws.
 SUBROUTINE ShapeIntegral(obj, x, a, b, scale, ans, nrow, ncol)
   CLASS(AbstractOneDimFE_), INTENT(INOUT) :: obj
   REAL(DFP), INTENT(IN) :: x(:), a, b, scale
@@ -389,23 +392,26 @@ SUBROUTINE ShapeIntegral(obj, x, a, b, scale, ans, nrow, ncol)
 
   INTEGER(I4B) :: ii, nq
   REAL(DFP) :: half
-  TYPE(QuadraturePoint_) :: quad0, quad
+  REAL(DFP), ALLOCATABLE :: xi0(:, :), xi(:, :), ws0(:), ws(:)
+  TYPE(QuadraturePoint_) :: quad
   TYPE(ElemShapeData_) :: elemsd
 
   nrow = 0
   ncol = SIZE(x)
 
-  CALL obj%GetQuadraturePoints(quad=quad0)
   CALL obj%GetQuadraturePoints(quad=quad)
-  nq = SIZE(quad0%points, 2)
+  nq = GetTotalQuadraturePoints(obj=quad)
+  ALLOCATE (xi0(1, nq), xi(1, nq), ws0(nq), ws(nq))
+  xi0 = GetPoints(quad)
+  CALL GetQuadratureWeights_(obj=quad, weights=ws0, tsize=nq)
 
   DO ii = 1, ncol
     ! the Jacobian (1 + xi_i)/2 of the map to [-1, xi_i] scales the
     ! weights
     half = math%half * (math%one + a * x(ii) + b)
-    quad%points(1, 1:nq) = -math%one &
-                           + half * (math%one + quad0%points(1, 1:nq))
-    quad%points(2, 1:nq) = half * quad0%points(2, 1:nq)
+    xi = -math%one + half * (math%one + xi0)
+    ws = half * ws0
+    CALL QuadraturePoint_Set(obj=quad, points=xi, weights=ws)
     CALL obj%GetLocalElemShapeData(elemsd=elemsd, quad=quad)
     nrow = elemsd%nns
 
@@ -415,8 +421,7 @@ SUBROUTINE ShapeIntegral(obj, x, a, b, scale, ans, nrow, ncol)
                       'ans needs at least as many rows as shape functions')
 #endif
 
-    ans(1:nrow, ii) = scale * MATMUL(elemsd%N(1:nrow, 1:nq), &
-                                     quad%points(2, 1:nq))
+    ans(1:nrow, ii) = scale * MATMUL(elemsd%N(1:nrow, 1:nq), ws)
   END DO
 END SUBROUTINE ShapeIntegral
 

@@ -20,6 +20,7 @@ USE ElemshapeData_Method, ONLY: Elemsd_Allocate => ALLOCATE
 USE ElemshapeData_Method, ONLY: Elemsd_Set => Set
 USE LineInterpolationUtility, ONLY: HeirarchicalBasis_Line_
 USE LineInterpolationUtility, ONLY: HeirarchicalBasisGradient_Line_
+USE QuadraturePoint_Method, ONLY: GetPoints
 USE QuadraturePoint_Method, ONLY: GetQuadratureWeights_
 USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints
 USE ReallocateUtility, ONLY: Reallocate
@@ -66,7 +67,7 @@ CALL GetQuadratureWeights_(obj=quad, weights=elemsd%ws, tsize=nips)
 CALL Reallocate(obj%temp, nips, tdof, 3, isExpand=.TRUE., expandFactor=2_I4B)
 
 CALL HeirarchicalBasis_Line_( &
-  order=obj%cellOrder(1), xij=quad%points(1:quad%txi, 1:nips), &
+  order=obj%cellOrder(1), xij=GetPoints(quad), &
   refLine=obj%refelemDomain, orient=obj%cellOrient(1), &
   ans=obj%temp(:, :, 1), nrow=indx(3), ncol=indx(4))
 
@@ -75,7 +76,7 @@ DO CONCURRENT(ii=1:indx(4), jj=1:indx(3))
 END DO
 
 CALL HeirarchicalBasisGradient_Line_( &
-  order=obj%cellOrder(1), xij=quad%points(1:quad%txi, 1:nips), &
+  order=obj%cellOrder(1), xij=GetPoints(quad), &
   refLine=obj%refelemDomain, orient=obj%cellOrient(1), &
   ans=obj%temp, dim1=indx(5), dim2=indx(6), dim3=indx(7))
 

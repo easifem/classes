@@ -25,6 +25,7 @@ USE QuadrangleInterpolationUtility, ONLY: FacetConnectivity_Quadrangle
 USE QuadrangleInterpolationUtility, ONLY: HeirarchicalBasis_Quadrangle_
 USE QuadrangleInterpolationUtility, ONLY: &
   HeirarchicalBasisGradient_Quadrangle_
+USE QuadraturePoint_Method, ONLY: GetPoints
 USE QuadraturePoint_Method, ONLY: GetQuadratureWeights_
 USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints
 USE ReallocateUtility, ONLY: Reallocate
@@ -71,7 +72,7 @@ CALL Reallocate(obj%temp, nips, tdof, 3, isExpand=.TRUE., expandFactor=2_I4B)
 CALL HeirarchicalBasis_Quadrangle_( &
   pb=obj%cellOrder(1), qb=obj%cellOrder(2), pe3=obj%faceOrder(1, 1), &
   pe4=obj%faceOrder(1, 3), qe1=obj%faceOrder(1, 4), qe2=obj%faceOrder(1, 2), &
-  xij=quad%points(1:quad%txi, 1:nips), &
+  xij=GetPoints(quad), &
   pe3Orient=obj%faceOrient(1, 1), pe4Orient=obj%faceOrient(1, 3), &
   qe1Orient=obj%faceOrient(1, 4), qe2Orient=obj%faceOrient(1, 2), &
   faceOrient=obj%cellOrient, ans=obj%temp(:, :, 1), nrow=indx(3), &
@@ -84,7 +85,7 @@ END DO
 CALL HeirarchicalBasisGradient_Quadrangle_( &
   pb=obj%cellOrder(1), qb=obj%cellOrder(2), pe3=obj%faceOrder(1, 1), &
   pe4=obj%faceOrder(1, 3), qe1=obj%faceOrder(1, 4), qe2=obj%faceOrder(1, 2), &
-  xij=quad%points(1:quad%txi, 1:nips), pe3Orient=obj%faceOrient(1, 1), &
+  xij=GetPoints(quad), pe3Orient=obj%faceOrient(1, 1), &
   pe4Orient=obj%faceOrient(1, 3), qe1Orient=obj%faceOrient(1, 4), &
   qe2Orient=obj%faceOrient(1, 2), faceOrient=obj%cellOrient, &
   ans=obj%temp, dim1=indx(5), dim2=indx(6), dim3=indx(7))
@@ -164,7 +165,7 @@ CALL Reallocate(obj%temp, nips, tdof, 3, isExpand=.TRUE., expandFactor=2_I4B)
 ! order, xij, refLine, orient, ans, nrow, ncol
 CALL HeirarchicalBasis_Line_( &
   order=obj%faceOrder(1, localFaceNumber), &
-  xij=facetQuad%points(1:facetQuad%txi, 1:nips), refLine=obj%refelemDomain, &
+  xij=GetPoints(facetQuad), refLine=obj%refelemDomain, &
   ans=obj%temp(:, :, 1), nrow=indx(3), ncol=indx(4), &
   orient=obj%faceOrient(1, localFaceNumber))
 
@@ -174,7 +175,7 @@ END DO
 
 CALL HeirarchicalBasisGradient_Line_( &
   order=obj%faceOrder(1, localFaceNumber), &
-  xij=facetQuad%points(1:facetQuad%txi, 1:nips), refLine=obj%refelemDomain, &
+  xij=GetPoints(facetQuad), refLine=obj%refelemDomain, &
   ans=obj%temp, dim1=indx(5), dim2=indx(6), dim3=indx(7), &
   orient=obj%faceOrient(1, localFaceNumber))
 
