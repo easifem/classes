@@ -22,10 +22,14 @@ USE BaseType, ONLY: math => TypeMathOpt
 USE Display_Method, ONLY: ToString
 USE LinSolver_Class, ONLY: LinSolverInitiate
 USE LinSolver_Class, ONLY: LinSolverDeallocate
+USE lis, ONLY: CHKERR
+USE lis, ONLY: LIS_FALSE
+USE lis, ONLY: lis_solver_create
+USE lis, ONLY: lis_solver_destroy
+USE lis, ONLY: lis_solver_is_null
+USE lis, ONLY: lis_solver_set_option
 USE String_Class, ONLY: String
 IMPLICIT NONE
-
-#include "lisf.h"
 
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: &
@@ -779,16 +783,15 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 CALL LinSolverInitiate(obj=obj)
 
-IF (obj%lis_solver .NE. 0_INT64) THEN
-  CALL lis_solver_destroy(obj%lis_solver, ierr)
-  obj%lis_solver = 0_INT64
+IF (lis_solver_is_null(obj%lis_solver) .EQ. LIS_FALSE) THEN
+  ierr = lis_solver_destroy(obj%lis_solver)
 
 #ifdef DEBUG_VER
   CALL CHKERR(ierr)
 #endif
 END IF
 
-CALL lis_solver_create(obj%lis_solver, ierr)
+ierr = lis_solver_create(obj%lis_solver)
 
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
@@ -892,7 +895,7 @@ CALL ConfigRelativeToRHS(obj=obj, opt=opt)
 precond = obj%opt%GetPreconditionOption()
 isPrecondition = precond .NE. TypePrecondOpt%NONE
 IF (.NOT. isPrecondition) THEN
-  CALL lis_solver_set_option(opt%chars(), obj%lis_solver, ierr)
+  ierr = lis_solver_set_option(opt%chars(), obj%lis_solver)
 
 #ifdef DEBUG_VER
   CALL CHKERR(ierr)
@@ -953,7 +956,7 @@ CASE DEFAULT
 
 END SELECT
 
-CALL lis_solver_set_option(opt%chars(), obj%lis_solver, ierr)
+ierr = lis_solver_set_option(opt%chars(), obj%lis_solver)
 
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
@@ -981,9 +984,8 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-IF (obj%lis_solver .NE. 0_INT64) THEN
-  CALL lis_solver_destroy(obj%lis_solver, ierr)
-  obj%lis_solver = 0_INT64
+IF (lis_solver_is_null(obj%lis_solver) .EQ. LIS_FALSE) THEN
+  ierr = lis_solver_destroy(obj%lis_solver)
 
 #ifdef DEBUG_VER
   CALL CHKERR(ierr)

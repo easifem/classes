@@ -63,8 +63,6 @@ obj%global_n = obj2%global_n
 obj%local_n = obj2%local_n
 obj%is = obj2%is
 obj%ie = obj2%ie
-! the LIS object belongs to obj2; a LIS child creates its own
-obj%lis_ptr = math%zero_i
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -134,7 +132,6 @@ obj%global_n = math%zero_i
 obj%local_n = math%zero_i
 obj%is = math%zero_i
 obj%ie = math%zero_i
-obj%lis_ptr = math%zero_i
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')

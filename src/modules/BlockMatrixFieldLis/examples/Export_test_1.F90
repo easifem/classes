@@ -21,6 +21,8 @@ USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: I4B
 USE GlobalData, ONLY: LGT
 USE HDF5File_Class, ONLY: HDF5File_
+USE lis, ONLY: LIS_FALSE
+USE lis, ONLY: lis_matrix_is_null
 USE LisOmpEngine_Class, ONLY: LisOmpEngine_
 USE ScalarFieldLis_Class, ONLY: ScalarFieldLis_
 USE Test_Method, ONLY: OK
@@ -29,7 +31,7 @@ IMPLICIT NONE
 CHARACTER(*), PARAMETER :: tomlFileName = "BlockMatrixFieldLis_test.toml"
 CHARACTER(*), PARAMETER :: filename = "./Export_test_1.h5"
 REAL(DFP), PARAMETER :: tol = 1.0E-12_DFP
-TYPE(LisOmpEngine_) :: lis
+TYPE(LisOmpEngine_) :: lisEngine
 TYPE(FEDomain_) :: dom
 TYPE(FEDOF_), TARGET :: fedof, geofedof
 TYPE(ScalarFieldLis_) :: u, w1, w2
@@ -38,7 +40,7 @@ TYPE(HDF5File_) :: h5
 INTEGER(I4B) :: ii
 
 CALL e%SetQuietMode(math%yes)
-CALL lis%Initiate()
+CALL lisEngine%Initiate()
 CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
 CALL u%ImportFromToml(fedof=fedof, geofedof=geofedof, dom=dom, &
                       filename=tomlFileName, tomlName="u")
@@ -80,7 +82,8 @@ BLOCK
   CALL OK(ALL(ABS(obj2%mat%A - obj%mat%A) .LT. tol), "Import: values")
   CALL OK(ALL(obj2%lis_ia .EQ. obj%lis_ia), "Import: lis_ia")
   CALL OK(ALL(obj2%lis_ja .EQ. obj%lis_ja), "Import: lis_ja")
-  CALL OK(obj2%lis_ptr .NE. 0, "Import: LIS matrix is created")
+  CALL OK(lis_matrix_is_null(obj2%lis_ptr) .EQ. LIS_FALSE, &
+          "Import: LIS matrix is created")
 END BLOCK
 
 ! Test 3: the imported LIS matrix gives the same product
@@ -108,5 +111,5 @@ CALL u%DEALLOCATE()
 CALL fedof%DEALLOCATE()
 CALL geofedof%DEALLOCATE()
 CALL dom%DEALLOCATE()
-CALL lis%DEALLOCATE()
+CALL lisEngine%DEALLOCATE()
 END PROGRAM main

@@ -18,9 +18,11 @@ SUBMODULE(BlockNodeFieldLis_Class) IOMethods
 USE AbstractNodeField_Class, ONLY: AbstractNodeFieldDisplay
 USE AbstractNodeField_Class, ONLY: AbstractNodeFieldExport
 USE AbstractNodeField_Class, ONLY: AbstractNodeFieldGetPointer
+USE lis, ONLY: CHKERR
+USE lis, ONLY: LIS_FALSE
+USE lis, ONLY: lis_vector_gather
+USE lis, ONLY: lis_vector_is_null
 IMPLICIT NONE
-
-#include "lisf.h"
 
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: modName = &
@@ -45,11 +47,11 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-CALL lis_vector_is_null(obj%lis_ptr, ierr)
+ierr = lis_vector_is_null(obj%lis_ptr)
 
 IF (ierr .EQ. LIS_FALSE) THEN
   realvec => AbstractNodeFieldGetPointer(obj)
-  CALL lis_vector_gather(obj%lis_ptr, realvec, ierr)
+  ierr = lis_vector_gather(obj%lis_ptr, realvec)
   CALL CHKERR(ierr)
   NULLIFY (realvec)
   CALL AbstractNodeFieldDisplay(obj=obj, msg=msg, unitno=unitno)
@@ -102,10 +104,10 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-CALL lis_vector_is_null(obj%lis_ptr, ierr)
+ierr = lis_vector_is_null(obj%lis_ptr)
 IF (ierr .EQ. LIS_FALSE) THEN
   realvec => AbstractNodeFieldGetPointer(obj)
-  CALL lis_vector_gather(obj%lis_ptr, realvec, ierr)
+  ierr = lis_vector_gather(obj%lis_ptr, realvec)
   CALL CHKERR(ierr)
   NULLIFY (realvec)
   CALL obj%BlockNodeField_%Export(hdf5=hdf5, group=group)

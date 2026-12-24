@@ -13,20 +13,22 @@ USE BlockMatrixFieldLis_Class, ONLY: BlockMatrixFieldLis_
 USE ExceptionHandler_Class, ONLY: e
 USE FEDOF_Class, ONLY: FEDOF_
 USE FEDomain_Class, ONLY: FEDomain_
+USE lis, ONLY: lis_matrix_is_null
+USE lis, ONLY: LIS_TRUE
 USE LisOmpEngine_Class, ONLY: LisOmpEngine_
 USE ScalarFieldLis_Class, ONLY: ScalarFieldLis_
 USE Test_Method, ONLY: OK
 IMPLICIT NONE
 
 CHARACTER(*), PARAMETER :: tomlFileName = "BlockMatrixFieldLis_test.toml"
-TYPE(LisOmpEngine_) :: lis
+TYPE(LisOmpEngine_) :: lisEngine
 TYPE(FEDomain_) :: dom
 TYPE(FEDOF_), TARGET :: fedof, geofedof
 TYPE(ScalarFieldLis_) :: u
 TYPE(BlockMatrixFieldLis_) :: obj
 
 CALL e%SetQuietMode(math%yes)
-CALL lis%Initiate()
+CALL lisEngine%Initiate()
 CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
 CALL u%ImportFromToml(fedof=fedof, geofedof=geofedof, dom=dom, &
                       filename=tomlFileName, tomlName="u")
@@ -43,7 +45,8 @@ BLOCK
   CALL obj%Initiate(obj2=u)
   CALL obj%DEALLOCATE()
   CALL OK(.NOT. obj%IsInitiated(), "first: IsInitiated is false")
-  CALL OK(obj%lis_ptr .EQ. 0, "first: lis_ptr is 0")
+  CALL OK(lis_matrix_is_null(obj%lis_ptr) .EQ. LIS_TRUE, &
+          "first: lis_ptr is null")
   CALL obj%DEALLOCATE()
   CALL OK(.NOT. obj%IsInitiated(), "second: IsInitiated is false")
 END BLOCK
@@ -52,5 +55,5 @@ CALL u%DEALLOCATE()
 CALL fedof%DEALLOCATE()
 CALL geofedof%DEALLOCATE()
 CALL dom%DEALLOCATE()
-CALL lis%DEALLOCATE()
+CALL lisEngine%DEALLOCATE()
 END PROGRAM main

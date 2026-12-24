@@ -45,7 +45,7 @@ PUBLIC :: STScalarFieldLisPointer_
 ! summary: Space-time scalar field for the LIS_OMP engine
 !
 ! `STScalarFieldLis_` is a [[STScalarField_]] that keeps its values in
-! a LIS vector. The pointer to the vector is the component `lis_ptr`.
+! a LIS vector. The component `lis_ptr` holds the vector.
 ! [[ScalarFieldLis_]] does the same for [[ScalarField_]].
 !
 ! The values have the layout of [[STScalarField_]]. The time component
@@ -315,7 +315,7 @@ END INTERFACE
 !
 ! Destroys the LIS vector, then deallocates the data of the parent
 ! [[STScalarField_]]. Afterwards `IsInitiated` returns false and
-! `lis_ptr` is 0.
+! `lis_ptr` is null.
 !
 ! The binding is `DEALLOCATE`. The generic name
 ! `STScalarFieldLisDeallocate` is private.

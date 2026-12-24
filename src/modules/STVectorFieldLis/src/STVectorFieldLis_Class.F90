@@ -47,7 +47,7 @@ PUBLIC :: STVectorFieldLisPointer_
 ! summary: Space-time vector field with the LIS engine
 !
 ! `STVectorFieldLis_` is a `STVectorField_` that keeps its values in a
-! LIS vector, `lis_ptr` of `AbstractField_`. You can use it with the LIS
+! LIS vector, `lis_ptr` of `AbstractNodeField_`. You can use it with the LIS
 ! linear solvers, like `VectorFieldLis_` for `VectorField_`.
 ! The type has no components of its own. Its engine is `"LIS_OMP"`.
 !
@@ -327,7 +327,7 @@ END INTERFACE
 !
 ! Destroys the LIS vector, then deallocates the data of `STVectorField_`.
 !
-! Afterwards the field is not initiated. The values `lis_ptr`,
+! Afterwards the field is not initiated. `lis_ptr` is null, and
 ! `spaceCompo` and `timeCompo` are zero. You can initiate the field
 ! again. Calling `DEALLOCATE` on an empty field does nothing.
 !

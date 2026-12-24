@@ -30,6 +30,9 @@ USE FieldOpt_Class, ONLY: TypeFieldOpt
 USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: I4B
 USE HDF5File_Class, ONLY: HDF5File_
+USE lis, ONLY: LIS_FALSE
+USE lis, ONLY: lis_matrix_is_null
+USE lis, ONLY: LIS_TRUE
 USE LisOmpEngine_Class, ONLY: LisOmpEngine_
 USE ScalarFieldLis_Class, ONLY: ScalarFieldLis_
 USE Test_Method, ONLY: OK
@@ -43,14 +46,14 @@ REAL(DFP), PARAMETER :: rhs(6) = [1.0_DFP, 2.0_DFP, 2.0_DFP, 1.0_DFP, &
 !! S x for A of the unit element matrices and x(i) = i
 TYPE(FEDomain_) :: dom
 TYPE(FEDOF_), TARGET :: fedof, geofedof
-TYPE(LisOmpEngine_) :: lis
+TYPE(LisOmpEngine_) :: lisEngine
 TYPE(ScalarFieldLis_) :: x, y
 TYPE(BlockMatrixFieldLis_) :: a, b
 TYPE(HDF5File_) :: h5
 INTEGER(I4B) :: ii
 
 CALL e%SetQuietMode(math%yes)
-CALL lis%Initiate()
+CALL lisEngine%Initiate()
 CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
 CALL x%ImportFromToml(fedof=fedof, geofedof=geofedof, dom=dom, &
                       filename=tomlFileName, tomlName="u")
@@ -79,7 +82,8 @@ BLOCK
   CALL OK(b%IsSubmatInitiated(), "Import: IsSubmatInitiated")
   CALL OK(b%tdbcPtrs .EQ. 2, "Import: tdbcPtrs = 2")
   CALL OK(b%tsubIndices .EQ. a%tsubIndices, "Import: tsubIndices")
-  CALL OK(b%submat_lis_ptr .NE. 0, "Import: LIS submatrix is created")
+  CALL OK(lis_matrix_is_null(b%submat_lis_ptr) .EQ. LIS_FALSE, &
+          "Import: LIS submatrix is created")
 END BLOCK
 
 ! Test 2: the imported submatrix gives the RHS correction of a
@@ -110,7 +114,8 @@ END BLOCK
 ! Test 4: DEALLOCATE frees the LIS submatrix
 BLOCK
   CALL b%DEALLOCATE()
-  CALL OK(b%submat_lis_ptr .EQ. 0, "DEALLOCATE: submat_lis_ptr = 0")
+  CALL OK(lis_matrix_is_null(b%submat_lis_ptr) .EQ. LIS_TRUE, &
+          "DEALLOCATE: submat_lis_ptr is null")
 END BLOCK
 
 CALL a%DEALLOCATE()
@@ -119,7 +124,7 @@ CALL x%DEALLOCATE()
 CALL fedof%DEALLOCATE()
 CALL geofedof%DEALLOCATE()
 CALL dom%DEALLOCATE()
-CALL lis%DEALLOCATE()
+CALL lisEngine%DEALLOCATE()
 
 CONTAINS
 

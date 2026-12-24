@@ -18,6 +18,8 @@ USE FEDOF_Class, ONLY: FEDOF_
 USE FEDomain_Class, ONLY: FEDomain_
 USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: I4B
+USE lis, ONLY: LIS_FALSE
+USE lis, ONLY: lis_vector_is_null
 USE LisOmpEngine_Class, ONLY: LisOmpEngine_
 USE STScalarField_Class, ONLY: STScalarField_
 USE STScalarFieldLis_Class, ONLY: STScalarFieldLis_
@@ -27,7 +29,7 @@ IMPLICIT NONE
 
 CHARACTER(*), PARAMETER :: tomlFileName = "STScalarFieldLis_test.toml"
 REAL(DFP), PARAMETER :: tol = 1.0E-12_DFP
-TYPE(LisOmpEngine_) :: lis
+TYPE(LisOmpEngine_) :: lisEngine
 TYPE(FEDomain_) :: dom
 TYPE(FEDOF_), TARGET :: fedof, geofedof
 TYPE(TimeFEDOF_), TARGET :: timefedof
@@ -37,7 +39,7 @@ REAL(DFP) :: found(12), want(12)
 INTEGER(I4B) :: ii, tsize
 
 CALL e%SetQuietMode(math%yes)
-CALL lis%Initiate()
+CALL lisEngine%Initiate()
 CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
 CALL u%ImportFromToml(tomlName="u", filename=tomlFileName, &
                       fedof=fedof, geofedof=geofedof, &
@@ -49,9 +51,9 @@ CALL v%Initiate(NAME="v", engine="LIS_OMP", fedof=fedof, &
 CALL OK(u%IsInitiated(), "u: IsInitiated")
 CALL OK(u%timeCompo .EQ. 2, "u: timeCompo")
 CALL OK(u%SIZE() .EQ. 12, "u: Size")
-CALL OK(u%lis_ptr .NE. 0, "u: LIS vector created")
+CALL OK(lis_vector_is_null(u%lis_ptr) .EQ. LIS_FALSE, "u: LIS vector created")
 CALL OK(v%SIZE() .EQ. 12, "v: Size")
-CALL OK(v%lis_ptr .NE. 0, "v: LIS vector created")
+CALL OK(lis_vector_is_null(v%lis_ptr) .EQ. LIS_FALSE, "v: LIS vector created")
 
 ! Test 2: u and v have their own LIS vectors
 CALL u%SetAll(VALUE=1.0_DFP)
@@ -77,7 +79,8 @@ CALL n%Initiate(NAME="n", engine="NATIVE_SERIAL", fedof=fedof, &
                 geofedof=geofedof, timefedof=timefedof)
 CALL n%SetMultiple(istart=1, iend=12, stride=1, VALUE=-want)
 CALL c2%Initiate(obj2=n, copyFull=math%yes)
-CALL OK(c2%lis_ptr .NE. 0, "native copy: LIS vector created")
+CALL OK(lis_vector_is_null(c2%lis_ptr) .EQ. LIS_FALSE, &
+        "native copy: LIS vector created")
 CALL OK(c2%GetEngineName() .EQ. "LIS_OMP", "native copy: engine")
 CALL c2%GetMultiple(istart=1, iend=12, stride=1, VALUE=found, tsize=tsize)
 CALL OK(ALL(ABS(found + want) .LT. tol), "native copy: values")
@@ -103,5 +106,5 @@ CALL timefedof%DEALLOCATE()
 CALL fedof%DEALLOCATE()
 CALL geofedof%DEALLOCATE()
 CALL dom%DEALLOCATE()
-CALL lis%DEALLOCATE()
+CALL lisEngine%DEALLOCATE()
 END PROGRAM main

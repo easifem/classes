@@ -34,7 +34,7 @@ MODULE AbstractField_Class
 USE BaseType, ONLY: math => TypeMathOpt
 USE ExceptionHandler_Class, ONLY: e
 USE FieldOpt_Class, ONLY: TypeField => TypeFieldOpt
-USE GlobalData, ONLY: DFP, I4B, INT64, LGT
+USE GlobalData, ONLY: DFP, I4B, LGT
 USE HDF5File_Class, ONLY: HDF5File_
 USE MeshField_Class, ONLY: MeshField_
 USE String_Class, ONLY: String
@@ -77,6 +77,8 @@ PUBLIC :: AbstractField_
 !     override them. Call the generic `Initiate`.
 !   - 2026-12-20: Added the binding `GetNumProcs`. Removed `WriteData`,
 !     no class implemented it. Use `Export`.
+!   - 2026-12-24: Moved `lis_ptr` to [[AbstractNodeField_]] and
+!     [[AbstractMatrixField_]], as a LIS vector and a LIS matrix.
 
 TYPE, ABSTRACT :: AbstractField_
   LOGICAL(LGT) :: isInit = math%no
@@ -97,9 +99,6 @@ TYPE, ABSTRACT :: AbstractField_
   !! starting index (MPI)
   INTEGER(I4B) :: ie = math%zero_i
   !! end index + 1 (MPI)
-  INTEGER(INT64) :: lis_ptr = 0_INT64
-  !! pointer returned by the LIS library
-  !! Only the engines `LIS_OMP` and `LIS_MPI` use it
   TYPE(String) :: name
   !! name of the field
   TYPE(String) :: engine
@@ -190,9 +189,6 @@ END TYPE AbstractField_
 ! `obj`. That is `isInit`, `name`, `engine`, `fieldType`, `comm`,
 ! `myRank`, `numProcs`, `global_n`, `local_n`, `is` and `ie`.
 !
-! It does not copy `lis_ptr`, which becomes zero. The LIS object belongs
-! to `obj2`. A LIS child class creates its own object after this call.
-!
 ! After the copy, `obj` does not depend on `obj2`. Changing the name of
 ! one field does not change the other.
 !
@@ -207,7 +203,7 @@ END TYPE AbstractField_
 ! @endnote
 !
 ! Changes:
-!   - 2026-12-20: `lis_ptr` is not copied.
+!   - 2026-12-24: `lis_ptr` is no longer in this type.
 !
 ! Examples
 !
@@ -297,11 +293,10 @@ END INTERFACE AbstractFieldInitiate
 ! 2. `fieldType` is `TypeField%normal`.
 ! 3. `name` and `engine` are empty.
 ! 4. `numProcs` is one.
-! 5. `comm`, `myRank`, `global_n`, `local_n`, `is`, `ie` and `lis_ptr`
-!    are zero.
+! 5. `comm`, `myRank`, `global_n`, `local_n`, `is` and `ie` are zero.
 !
 ! @note
-! It does not free the LIS object of `lis_ptr`. The LIS child classes do
+! It does not free a LIS object. The LIS child classes do
 ! that before they call this routine.
 ! @endnote
 !
@@ -333,8 +328,8 @@ END INTERFACE AbstractFieldDeallocate
 ! This routine prints `msg` and then whether the field is initiated.
 !
 ! If the field is initiated, it also prints `name`, `fieldType`,
-! `engine`, `comm`, `myRank`, `numProcs`, `global_n`, `local_n`, `is`,
-! `ie` and `lis_ptr`.
+! `engine`, `comm`, `myRank`, `numProcs`, `global_n`, `local_n`, `is`
+! and `ie`.
 !
 ! Child classes call it from their own `Display` method and then print
 ! their own data, see [[AbstractNodeField_:Display]] and
@@ -371,10 +366,6 @@ END INTERFACE AbstractFieldDisplay
 ! keeps its current value. Files from older versions therefore still work.
 ! In debug builds the routine raises an error if `group` does not exist.
 !
-! @note
-! It does not read `lis_ptr`.
-! @endnote
-!
 ! Changes:
 !   - 2026-11-11: The FEDOF arguments and the DOF moved to the Import
 !     method of [[AbstractNodeField_]].
@@ -410,11 +401,6 @@ END INTERFACE AbstractFieldImport
 ! `myRank`, `numProcs`, `global_n`, `local_n`, `is` and `ie`.
 !
 ! If the field is not initiated, the routine returns and writes nothing.
-!
-! @note
-! It writes zero for `lis_ptr`, because a LIS pointer is not valid in
-! another run.
-! @endnote
 !
 ! Child classes call it from their own `Export` method and then write
 ! their own data.

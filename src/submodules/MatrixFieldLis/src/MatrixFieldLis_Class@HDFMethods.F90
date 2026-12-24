@@ -17,11 +17,16 @@
 
 SUBMODULE(MatrixFieldLis_Class) HDFMethods
 USE CSRMatrix_Method, ONLY: GetNNZ
+USE lis, ONLY: CHKERR
+USE lis, ONLY: lis_matrix_assemble
+USE lis, ONLY: lis_matrix_create
+USE lis, ONLY: lis_matrix_get_range
+USE lis, ONLY: lis_matrix_get_size
+USE lis, ONLY: lis_matrix_set_csr
+USE lis, ONLY: lis_matrix_set_size
 USE String_Class, ONLY: String
 
 IMPLICIT NONE
-
-#include "lisf.h"
 
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: modName = &
@@ -89,12 +94,12 @@ CALL obj%MatrixField_%IMPORT( &
   rowGeoFedof=rowGeoFedof, rowGeoFedofs=rowGeoFedofs, colFedof=colFedof, &
   colFedofs=colFedofs, colGeoFedof=colGeoFedof, colGeoFedofs=colGeoFedofs)
 
-CALL lis_matrix_create(obj%comm, obj%lis_ptr, ierr)
+ierr = lis_matrix_create(obj%comm, obj%lis_ptr)
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
 #endif
 
-CALL lis_matrix_set_size(obj%lis_ptr, obj%local_n, obj%global_n, ierr)
+ierr = lis_matrix_set_size(obj%lis_ptr, obj%local_n, obj%global_n)
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
 #endif
@@ -103,24 +108,23 @@ nnz = GetNNZ(obj%mat)
 obj%lis_ia = obj%mat%csr%ia - 1
 obj%lis_ja = obj%mat%csr%ja - 1
 
-CALL lis_matrix_set_csr(nnz, obj%lis_ia, obj%lis_ja, obj%mat%a, &
-                        obj%lis_ptr, ierr)
+ierr = lis_matrix_set_csr(nnz, obj%lis_ia, obj%lis_ja, obj%mat%a, obj%lis_ptr)
 
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
 #endif
 
-CALL lis_matrix_assemble(obj%lis_ptr, ierr)
+ierr = lis_matrix_assemble(obj%lis_ptr)
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
 #endif
 
-CALL lis_matrix_get_size(obj%lis_ptr, obj%local_n, obj%global_n, ierr)
+ierr = lis_matrix_get_size(obj%lis_ptr, obj%local_n, obj%global_n)
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
 #endif
 
-CALL lis_matrix_get_range(obj%lis_ptr, obj%is, obj%ie, ierr)
+ierr = lis_matrix_get_range(obj%lis_ptr, obj%is, obj%ie)
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
 #endif
@@ -128,13 +132,12 @@ CALL CHKERR(ierr)
 ! The imported field with the Dirichlet submatrix also needs its LIS
 ! submatrix
 IF (obj%isSubmatInit) THEN
-  CALL lis_matrix_create(obj%comm, obj%submat_lis_ptr, ierr)
+  ierr = lis_matrix_create(obj%comm, obj%submat_lis_ptr)
 #ifdef DEBUG_VER
   CALL CHKERR(ierr)
 #endif
 
-  CALL lis_matrix_set_size(obj%submat_lis_ptr, obj%local_n, &
-                           obj%global_n, ierr)
+  ierr = lis_matrix_set_size(obj%submat_lis_ptr, obj%local_n, obj%global_n)
 #ifdef DEBUG_VER
   CALL CHKERR(ierr)
 #endif
@@ -143,19 +146,19 @@ IF (obj%isSubmatInit) THEN
   obj%submat_lis_ia = obj%submat%csr%ia - 1
   obj%submat_lis_ja = obj%submat%csr%ja - 1
 
-  CALL lis_matrix_set_csr(nnz, obj%submat_lis_ia, obj%submat_lis_ja, &
-                          obj%submat%a, obj%submat_lis_ptr, ierr)
+  ierr = lis_matrix_set_csr(nnz, obj%submat_lis_ia, obj%submat_lis_ja, &
+                            obj%submat%a, obj%submat_lis_ptr)
 #ifdef DEBUG_VER
   CALL CHKERR(ierr)
 #endif
 
-  CALL lis_matrix_assemble(obj%submat_lis_ptr, ierr)
+  ierr = lis_matrix_assemble(obj%submat_lis_ptr)
 #ifdef DEBUG_VER
   CALL CHKERR(ierr)
 #endif
 
-  CALL lis_matrix_get_range(obj%submat_lis_ptr, obj%submat_is, &
-                            obj%submat_ie, ierr)
+  ierr = lis_matrix_get_range(obj%submat_lis_ptr, obj%submat_is, &
+                              obj%submat_ie)
 #ifdef DEBUG_VER
   CALL CHKERR(ierr)
 #endif
