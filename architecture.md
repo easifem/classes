@@ -97,8 +97,10 @@ plugin (skill `easifem-conventions`) for the coding rules.
   `SDAlgorithm2` (second order in time), composite semi-discrete
   `CSDAlgorithm2`;
   time-discontinuous Galerkin `TDGAlgorithm1`, `TDGAlgorithm2`;
-  space-time `AbstractStfemAlgorithm2` → `UStfemAlgorithm2`,
-  `VStfemAlgorithm2`, created by name in `StfemAlgorithm2Factory`.
+  space-time second order `AbstractStfemAlgorithm2` →
+  `UStfemAlgorithm2`, `VStfemAlgorithm2`, created by name in
+  `StfemAlgorithm2Factory`; space-time first order
+  `AbstractStfemAlgorithm1` → `UStfemAlgorithm1`, `VStfemAlgorithm1`.
 - `VTKMeshUtility`, `VTKPlot`, `GnuPlot`, `PLPlot`: output and plotting.
 - `QuadratureDataUtility`: cell values and VTKHDF output of data at
   quadrature points.

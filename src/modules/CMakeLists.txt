@@ -645,6 +645,9 @@ include(${CMAKE_CURRENT_LIST_DIR}/UStfemAlgorithm2/CMakeLists.txt)
 include(${CMAKE_CURRENT_LIST_DIR}/VStfemAlgorithm2/CMakeLists.txt)
 include(${CMAKE_CURRENT_LIST_DIR}/LCVStfemAlgorithm2/CMakeLists.txt)
 include(${CMAKE_CURRENT_LIST_DIR}/StfemAlgorithm2Factory/CMakeLists.txt)
+include(${CMAKE_CURRENT_LIST_DIR}/AbstractStfemAlgorithm1/CMakeLists.txt)
+include(${CMAKE_CURRENT_LIST_DIR}/UStfemAlgorithm1/CMakeLists.txt)
+include(${CMAKE_CURRENT_LIST_DIR}/VStfemAlgorithm1/CMakeLists.txt)
 
 # ----------------------------------------------------------------------------
 # IterationData
