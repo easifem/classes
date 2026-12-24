@@ -5,7 +5,8 @@
 ! The tests check the lines of the script for:
 !
 ! - one plot with paper_graph_1: size, fonts, ticks, grid and curve styles,
-! - the width of the other presets, and the preset "default",
+! - the width of the other presets, and the presets "default" and "none",
+! - a new object, which has the preset "default",
 ! - an unknown preset name, in a debug build,
 ! - multiplot with shared axes: height, gaps and panel labels,
 ! - multiplot with separate axes,
@@ -87,9 +88,30 @@ BLOCK
 
   CALL obj%SetPreset("default")
   CALL obj%plot(x1=x, y1=y)
-  CALL OK(CountText("pdfcairo") .EQ. 0, "default: no preset terminal")
+  CALL OK(CountText("size 9cm,6.5cm") .EQ. 1, "default: size")
+  CALL OK(CountText("# preset default") .EQ. 1, "default: style")
+
+  CALL obj%SetPreset("none")
+  CALL obj%plot(x1=x, y1=y)
+  CALL OK(CountText("pdfcairo") .EQ. 0, "none: no preset terminal")
   CALL OK(CountText("# color definitions") .EQ. 1, &
-          "default: the default preset is back")
+          "none: the old default style is back")
+END BLOCK
+
+! A new object has the preset "default", without a call to SetPreset
+BLOCK
+  TYPE(GnuPlot_) :: obj
+
+  CALL obj%SetFilename(fname)
+  CALL obj%SetCommandLine("")
+  CALL obj%plot(x1=x, y1=y, ls1="w l")
+  CALL OK(CountText("size 9cm,6.5cm") .EQ. 1, "new object: size")
+  CALL OK(CountText("# preset default") .EQ. 1, "new object: style")
+  CALL OK(CountText('font "Times New Roman,8"') .EQ. 1, &
+          "new object: font")
+  CALL OK(CountText("set key top right") .EQ. 1, "new object: legend")
+  CALL OK(CountLine('plot "-" w l ls 1') .EQ. 1, &
+          "new object: curve style 1")
 END BLOCK
 
 #ifdef DEBUG_VER

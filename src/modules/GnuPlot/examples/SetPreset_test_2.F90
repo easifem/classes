@@ -10,6 +10,9 @@
 ! - the palette and the line style that the user gives,
 ! - a multiplot with a colour bar in each panel,
 ! - other presets after a colour map preset,
+! - the preset "default": contour draws a colour map, the next plot is a
+!   graph again, and surf gets the palette lapaz,
+! - the preset "none": contour as before the presets,
 ! - the toml keys of the palette and of the limits.
 !
 ! The program writes its own toml file. It does not run gnuplot.
@@ -123,9 +126,27 @@ BLOCK
   CALL obj%SetPreset("paper_cmap_1")
   CALL obj%SetPreset("default")
   CALL obj%contour(x=x, y=x, z=z)
-  CALL OK(CountText("pdfcairo") .EQ. 0, "default: no preset terminal")
-  CALL OK(CountText("palette") .EQ. 0, "default: no palette")
-  CALL OK(CountText("cntrlabel") .EQ. 0, "default: contour as before")
+  CALL OK(CountText("size 9cm,") .EQ. 1, "default: width")
+  CALL OK(CountText("colorbox") .EQ. 1, "default: contour has a colour bar")
+  CALL OK(CountText("cntrlabel onecolor") .EQ. 1, &
+          "default: contour lines of one colour")
+  CALL OK(CountText("# Define the lapaz") .EQ. 1, "default: palette lapaz")
+  CALL OK(CountLine("unset grid") .EQ. 1, "default: contour has no grid")
+
+  CALL obj%plot(x1=x, y1=x)
+  CALL OK(CountText("colorbox") .EQ. 0, "default: plot after contour")
+  CALL OK(CountText("set grid xtics ytics mxtics mytics") .EQ. 1, &
+          "default: grid after contour")
+
+  CALL obj%surf(x=z, lspec="w pm3d")
+  CALL OK(CountText("# Define the lapaz") .EQ. 1, "default: surf palette")
+  CALL OK(CountLine("set pm3d") .EQ. 0, "default: surf keeps its style")
+
+  CALL obj%SetPreset("none")
+  CALL obj%contour(x=x, y=x, z=z)
+  CALL OK(CountText("pdfcairo") .EQ. 0, "none: no preset terminal")
+  CALL OK(CountText("palette") .EQ. 0, "none: no palette")
+  CALL OK(CountText("cntrlabel") .EQ. 0, "none: contour as before")
 END BLOCK
 
 ! Test 5: toml file

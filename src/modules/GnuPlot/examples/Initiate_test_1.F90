@@ -3,7 +3,9 @@
 ! summary: Testing Initiate, Deallocate and Display of GnuPlot_
 !
 ! Initiate opens the script file `<filename>.plt` and writes its header
-! (signature, terminal, default preset). Deallocate closes the file and
+! (signature, terminal, style). A new object has the figure preset
+! "default": a 9 cm PDF file. The preset "none" gives the old header with
+! the terminal wxt and the default style. Deallocate closes the file and
 ! runs the command line. Here SetCommandLine("") switches off the run,
 ! so gnuplot is not needed.
 
@@ -41,17 +43,32 @@ BLOCK
   CALL OK(.NOT. obj%pltfile%IsOpen(), "Deallocate: file is closed")
 END BLOCK
 
-! Test 3: content of the header
+! Test 3: content of the header, with the preset "default"
 BLOCK
   CALL OK(CountText(fname//".plt", "# Gnuplot_Class in EASIFEM") .EQ. 1, &
           "Initiate: signature line")
-  CALL OK(CountText(fname//".plt", "set term wxt") .EQ. 1, &
-          "Initiate: default terminal")
-  CALL OK(CountText(fname//".plt", "set style data linespoints") .EQ. 1, &
-          "Initiate: default preset")
+  CALL OK(CountText(fname//".plt", "set term pdfcairo size 9cm,6.5cm") &
+          .EQ. 1, "Initiate: terminal of the preset default")
+  CALL OK(CountText(fname//".plt", 'set output "'//fname//'.pdf"') &
+          .EQ. 1, "Initiate: output of the preset default")
+  CALL OK(CountText(fname//".plt", "# preset default") .EQ. 1, &
+          "Initiate: style of the preset default")
 END BLOCK
 
-! Test 4: no preset and a user terminal
+! Test 4: the preset "none" writes the old header
+BLOCK
+  CALL obj%SetPreset("none")
+  CALL obj%Initiate()
+  CALL obj%DEALLOCATE()
+  CALL OK(CountText(fname//".plt", "set term wxt") .EQ. 1, &
+          "none: default terminal")
+  CALL OK(CountText(fname//".plt", "set style data linespoints") .EQ. 1, &
+          "none: default style")
+  CALL OK(CountText(fname//".plt", "# preset") .EQ. 0, &
+          "none: no figure preset")
+END BLOCK
+
+! Test 5: no preset and a user terminal
 BLOCK
   CALL obj%SetUseDefaultPreset(.FALSE.)
   CALL obj%SetTerm(termType="pngcairo", termSize=[800, 600])
@@ -66,13 +83,13 @@ BLOCK
           "Initiate: no preset")
 END BLOCK
 
-! Test 5: Deallocate does nothing when the object is not initiated
+! Test 6: Deallocate does nothing when the object is not initiated
 BLOCK
   CALL obj%DEALLOCATE()
   CALL OK(.NOT. obj%isInitiated, "Deallocate: second call is a no-op")
 END BLOCK
 
-! Test 6: Display writes the message and the class name
+! Test 7: Display writes the message and the class name
 BLOCK
   INTEGER(I4B) :: unitno
   OPEN (NEWUNIT=unitno, FILE=fname//"_display.txt", STATUS="REPLACE", &

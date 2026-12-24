@@ -74,6 +74,11 @@ CALL obj%pltfile%WRITE('EOD')
 IF (PRESENT(paletteName)) THEN
   CALL obj%pltfile%WRITE(GetColorPaletteScript(paletteName))
   CALL obj%pltfile%WRITE('set pm3d')
+ELSE IF (obj%opts%style%isActive) THEN
+  ! With a preset, the default palette is lapaz. Only the palette, so
+  ! that a style "with lines" stays as it is.
+  CALL obj%pltfile%WRITE( &
+    GetColorPaletteScript(TRIM(defaultOpt%paletteName)))
 END IF
 
 pltstring = "splot "//datablock//" "

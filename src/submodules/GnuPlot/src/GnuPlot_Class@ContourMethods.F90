@@ -31,6 +31,7 @@ CHARACTER(*), PARAMETER :: myName = "obj_Contour1()"
 LOGICAL(LGT) :: isok
 #endif
 CHARACTER(*), PARAMETER :: datablock = '$xyz'
+LOGICAL(LGT) :: isSwitched, majorGrid, minorGrid
 
 #ifdef DEBUG_VER
 isok = PRESENT(y) .EQV. PRESENT(z)
@@ -38,6 +39,8 @@ CALL AssertError1(isok, myName, "y and z must be given together")
 #endif
 
 obj%opts%plotOpts%datastyle = 'lines'
+
+CALL Help_StartAutoColorMap(obj, isSwitched, majorGrid, minorGrid)
 
 CALL obj%Initiate()
 
@@ -56,6 +59,8 @@ CALL Help_WritePaletteInfo(obj, paletteName)
 CALL Help_WriteSplotString(obj, datablock, lspec)
 
 CALL obj%DEALLOCATE()
+
+CALL Help_EndAutoColorMap(obj, isSwitched, majorGrid, minorGrid)
 
 END PROCEDURE obj_Contour1
 
@@ -93,8 +98,10 @@ END PROCEDURE obj_Contour2
 MODULE PROCEDURE obj_Contour3
 CHARACTER(*), PARAMETER :: datablock1 = '$xyz1', &
                            datablock2 = '$xyz2'
+LOGICAL(LGT) :: isSwitched, majorGrid, minorGrid
 
 obj%opts%plotOpts%datastyle = 'lines'
+CALL Help_StartAutoColorMap(obj, isSwitched, majorGrid, minorGrid)
 CALL obj%Initiate()
 CALL obj%WritePlotSetup()
 
@@ -119,10 +126,58 @@ CALL Help_WriteSplotString(obj, datablock2, lspec2, append=.FALSE., &
 
 CALL obj%DEALLOCATE()
 
+CALL Help_EndAutoColorMap(obj, isSwitched, majorGrid, minorGrid)
+
 END PROCEDURE obj_Contour3
 
 !----------------------------------------------------------------------------
 !
+!----------------------------------------------------------------------------
+
+! With the preset "default", a contour outside a multiplot uses the
+! values of "paper_cmap_1": a colour map without a grid. isSwitched tells
+! Help_EndAutoColorMap to restore the graph style.
+SUBROUTINE Help_StartAutoColorMap(obj, isSwitched, majorGrid, minorGrid)
+  CLASS(GnuPlot_), INTENT(INOUT) :: obj
+  LOGICAL(LGT), INTENT(OUT) :: isSwitched
+  !! True if the routine has switched to the colour map style
+  LOGICAL(LGT), INTENT(OUT) :: majorGrid, minorGrid
+  !! The grid settings before the switch
+
+  majorGrid = obj%opts%style%majorGrid
+  minorGrid = obj%opts%style%minorGrid
+
+  isSwitched = obj%opts%style%isActive .AND. obj%opts%style%isAuto .AND. &
+               (.NOT. obj%opts%style%isColorMap) .AND. &
+               (.NOT. obj%opts%setMultiplot)
+  IF (.NOT. isSwitched) RETURN
+
+  obj%opts%style%isColorMap = .TRUE.
+  obj%opts%style%majorGrid = .FALSE.
+  obj%opts%style%minorGrid = .FALSE.
+END SUBROUTINE Help_StartAutoColorMap
+
+!----------------------------------------------------------------------------
+!                                                       Help_EndAutoColorMap
+!----------------------------------------------------------------------------
+
+! Restores the graph style of the preset "default" after a contour
+SUBROUTINE Help_EndAutoColorMap(obj, isSwitched, majorGrid, minorGrid)
+  CLASS(GnuPlot_), INTENT(INOUT) :: obj
+  LOGICAL(LGT), INTENT(IN) :: isSwitched
+  !! True if Help_StartAutoColorMap has switched the style
+  LOGICAL(LGT), INTENT(IN) :: majorGrid, minorGrid
+  !! The grid settings before the switch
+
+  IF (.NOT. isSwitched) RETURN
+
+  obj%opts%style%isColorMap = .FALSE.
+  obj%opts%style%majorGrid = majorGrid
+  obj%opts%style%minorGrid = minorGrid
+END SUBROUTINE Help_EndAutoColorMap
+
+!----------------------------------------------------------------------------
+!                                                         Help_SetCntrLevels
 !----------------------------------------------------------------------------
 
 SUBROUTINE Help_SetCntrLevels(obj)
@@ -192,6 +247,11 @@ SUBROUTINE Help_WritePaletteInfo(obj, paletteName)
 
   paletteName0 = Input(default=obj%opts%splotOpts%paletteName%chars(), &
                        option=paletteName)
+
+  ! With a preset, the default palette is lapaz
+  IF (LEN(paletteName0) .EQ. 0 .AND. obj%opts%style%isActive) THEN
+    paletteName0 = TRIM(defaultOpt%paletteName)
+  END IF
 
   IF (LEN(paletteName0) .GT. 0) THEN
     CALL obj%pltfile%WRITE(GetColorPaletteScript(paletteName0))

@@ -164,7 +164,8 @@ END SUBROUTINE Help_ResetSplotOpts
 !                                                             Help_ResetStyle
 !----------------------------------------------------------------------------
 
-! INTENT(OUT) frees the memory and sets the defaults of the type
+! INTENT(OUT) frees the memory and sets the defaults of the type, which
+! are the values of the preset "default"
 SUBROUTINE Help_ResetStyle(obj)
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "Help_ResetStyle()"
@@ -176,7 +177,10 @@ SUBROUTINE Help_ResetStyle(obj)
                           '[START] ')
 #endif
 
-  obj%isActive = .FALSE.
+  obj%name = "default"
+  obj%fontName = TRIM(defaultOpt%styleFont)
+  obj%legendPosition = TRIM(defaultOpt%legendPosition)
+  obj%panelLabelPosition = TRIM(defaultOpt%panelLabelPosition)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -282,7 +286,11 @@ CALL Display(obj%useDefaultPreset, "useDefaultPreset: ", unitno)
 
 isok = obj%style%isActive
 IF (isok) THEN
-  CALL Help_DisplayLine("preset", obj%style%name%chars(), unitno)
+  IF (obj%style%name%LEN() .EQ. 0) THEN
+    CALL Help_DisplayLine("preset", "default", unitno)
+  ELSE
+    CALL Help_DisplayLine("preset", obj%style%name%chars(), unitno)
+  END IF
   CALL Display(obj%style%isColorMap, "isColorMap: ", unitno)
   CALL Display(obj%style%width, "width (cm): ", unitno)
   CALL Display(obj%style%panelHeight, "panelHeight (cm): ", unitno)

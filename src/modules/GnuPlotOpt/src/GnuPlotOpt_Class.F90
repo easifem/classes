@@ -49,7 +49,7 @@ INTEGER(I4B), PARAMETER :: GNUPLOT_MAX_CURVE_STYLES = 5
 TYPE DefaultGnuplotOpt_
   CHARACTER(4) :: termType = 'wxt'
   CHARACTER(15) :: termFont = 'Times New Roman'
-  CHARACTER(3) :: paletteName = "jet"
+  CHARACTER(5) :: paletteName = "lapaz"
   INTEGER(I4B) :: termFontSize = 10
   INTEGER(I4B) :: numLevels = 10
   INTEGER(I4B) :: maxNumberPlots = 20
@@ -62,6 +62,12 @@ TYPE DefaultGnuplotOpt_
   CHARACTER(17) :: commandLine = "gnuplot --persist"
   REAL(DFP) :: pauseSeconds = 2.0_DFP
   LOGICAL(LGT) :: fill = .FALSE.
+  CHARACTER(15) :: styleFont = "Times New Roman"
+  !! Font of the figure presets
+  CHARACTER(9) :: legendPosition = "top right"
+  !! Legend position of the figure presets
+  CHARACTER(8) :: panelLabelPosition = "top left"
+  !! Corner of the panel labels of the figure presets
 END TYPE DefaultGnuplotOpt_
 
 TYPE(DefaultGnuplotOpt_), PARAMETER :: defaultOpt = DefaultGnuplotOpt_()
@@ -158,14 +164,22 @@ END TYPE GnuPlotSplotOpts_
 ! A preset sets all components of this type. See
 ! [[GnuPlotOpt_:SetPreset]]. You can change a component afterwards.
 !
+! Without a call to `SetPreset`, the style is the preset `"default"`.
+! It has the values of `"paper_graph_1"`, and `contour` draws with the
+! values of `"paper_cmap_1"`. The texts of the style (font, legend and
+! panel label positions) are empty until a preset or the plot fills them.
+!
 ! The style does not set the number of panels. The program does that with
 ! [[GnuPlot_:multiplot]].
 !
 ! Lengths are in cm. Font sizes and line widths are in points.
 
 TYPE :: GnuPlotStyle_
-  LOGICAL(LGT) :: isActive = .FALSE.
-  !! If false, the plot does not use this style
+  LOGICAL(LGT) :: isActive = .TRUE.
+  !! If false, the plot does not use this style (preset `"none"`)
+  LOGICAL(LGT) :: isAuto = .TRUE.
+  !! If true, the style is the preset `"default"`: `contour` outside a
+  !! multiplot draws a colour map, other plots use the graph style
   TYPE(String) :: name
   !! Name of the preset, for example `"paper_graph_1"`
   LOGICAL(LGT) :: isColorMap = .FALSE.
@@ -214,9 +228,10 @@ TYPE :: GnuPlotStyle_
 
   REAL(DFP) :: curveWidth(GNUPLOT_MAX_CURVE_STYLES) = 1.0_DFP
   !! Line width of each curve
-  CHARACTER(7) :: curveColor(GNUPLOT_MAX_CURVE_STYLES) = "#000000"
+  CHARACTER(7) :: curveColor(GNUPLOT_MAX_CURVE_STYLES) = &
+                  ["#0072B2", "#D55E00", "#009E73", "#000000", "#CC79A7"]
   !! Colour of each curve
-  INTEGER(I4B) :: curveDash(GNUPLOT_MAX_CURVE_STYLES) = 1
+  INTEGER(I4B) :: curveDash(GNUPLOT_MAX_CURVE_STYLES) = [1, 2, 4, 3, 5]
   !! Gnuplot dash type of each curve
   TYPE(String) :: curveTitle(GNUPLOT_MAX_CURVE_STYLES)
   !! Legend text of each curve. If empty, the program gives the text.
@@ -1468,7 +1483,9 @@ END INTERFACE
 ! summary:  Switch the default preset on or off.
 !
 ! Sets the component `useDefaultPreset` to `abool`.
-! When it is `.TRUE.`, the plot script starts with the default preset.
+! When it is `.TRUE.`, the plot script starts with the old default style.
+! It has an effect only with the figure preset `"none"`; see
+! [[GnuPlotOpt_:SetPreset]].
 !
 ! Examples
 !
@@ -1503,14 +1520,18 @@ END INTERFACE
 ! - `"paper_graph_3"`: 19 cm wide, the full page width,
 ! - `"paper_cmap_1"`, `"paper_cmap_2"` and `"paper_cmap_3"`: the same
 !   widths, for a colour map with [[GnuPlot_:contour]],
-! - `"default"`: no preset; the plot looks as it does without this call.
+! - `"default"`: the preset of a new object. It has the values of
+!   `"paper_graph_1"`; `contour` outside a multiplot uses the values of
+!   `"paper_cmap_1"` for that plot,
+! - `"none"`: no preset; the plot writes the old default style, see
+!   `useDefaultPreset`.
 !
 ! The case of the letters does not matter.
 ! An unknown name does not change the preset. It is an error in debug
 ! builds.
 !
-! With a paper preset, the plot does not use the settings of
-! `useDefaultPreset`.
+! With a preset, the plot does not use the settings of
+! `useDefaultPreset`. The default palette of `contour` is `"lapaz"`.
 !
 ! A colour map preset has no grid and no legend. It sets
 ! `splotOpts%paletteName` to `"lapaz"`; you can change it afterwards.
@@ -1518,6 +1539,8 @@ END INTERFACE
 !
 ! Changes:
 !   - 2026-12-23: Added the presets for colour maps
+!   - 2026-12-24: `"default"` is the preset of a new object; `"none"`
+!     switches the presets off
 !
 ! Examples
 !
@@ -1583,13 +1606,14 @@ END INTERFACE
 ! The routine skips a missing axis sub-table.
 ! A `splotOpts` table replaces the old `levels`. Without the key
 ! `levels`, it removes them.
-! Without the key `paletteName`, the palette is `"jet"`. With a colour map
-! preset, it stays as it is.
+! Without the key `paletteName`, the palette is `"lapaz"`. With a colour
+! map preset, it stays as it is.
 ! An axis name defaults to `x`, `x2`, `y`, `y2`, `z` and `cb`.
 !
 ! Changes:
 !   - 2026-12-23: reads `preset` and the tables that change it
 !   - 2026-12-23: keeps the palette of a colour map preset
+!   - 2026-12-24: the default palette is `"lapaz"`
 !
 ! Examples
 !

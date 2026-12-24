@@ -29,6 +29,8 @@ CALL e%SetQuietMode(math%yes)
 
 CALL obj%SetFilename(fname)
 CALL obj%SetCommandLine("")
+! The tests check the script without a figure preset
+CALL obj%SetPreset("none")
 
 xv = [0.0_DFP, 1.0_DFP, 2.0_DFP]
 yv = [0.0_DFP, 1.0_DFP]
