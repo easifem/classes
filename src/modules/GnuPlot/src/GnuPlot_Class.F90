@@ -36,6 +36,7 @@ PRIVATE
 
 PUBLIC :: GnuPlot_
 PUBLIC :: GnuPlotPointer_
+PUBLIC :: GetColorPaletteScript
 
 CHARACTER(*), PARAMETER :: modName = 'Gnuplot_Class'
 INTEGER(I4B), PARAMETER :: NOT_INITIALIZED = -32000
@@ -1241,6 +1242,9 @@ END INTERFACE
 ! For any other name, the function prints a message and returns a
 ! single blank. Gnuplot then uses its default palette.
 !
+! The function is public, so a program can read the colours of a palette
+! from the result, for example to colour its own polygons.
+!
 ! The palettes come from Anna Schnider (https://github.com/aschn) and
 ! Hagen Wierstorf (https://github.com/hagenw). `lapaz`, `batlow`, `vik`
 ! and `roma` are the Scientific colour maps of Fabio Crameri
@@ -1249,6 +1253,7 @@ END INTERFACE
 ! Changes:
 !   - 2026-12-23: Added `lapaz`, `batlow` and `roma`; `vik` has 17 colours
 !     with a neutral middle
+!   - 2026-12-24: The function is public
 !
 ! Returns:
 !   `paletteScript` : CHARACTER(:), ALLOCATABLE - gnuplot palette lines
