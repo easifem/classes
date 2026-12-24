@@ -444,6 +444,8 @@ CONTAINS
   !! Set single entry
   PROCEDURE, PUBLIC, PASS(obj) :: SetAll => obj_SetAll
   !! Set all the values to a constant scalar value
+  PROCEDURE, PUBLIC, PASS(obj) :: SetRandom => obj_SetRandom
+  !! Set all the values to random numbers
   PROCEDURE, PUBLIC, PASS(obj) :: SetMultiple1 => obj_SetMultiple1
   !! Set multiple entries using indices
   PROCEDURE, PUBLIC, PASS(obj) :: SetMultiple2 => obj_SetMultiple2
@@ -1133,6 +1135,41 @@ INTERFACE
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: addContribution
     !! if true, add to the current values; default is false (set)
   END SUBROUTINE obj_SetAll
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                        SetRandom@SetMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-24
+! summary: Set all the values to random numbers
+!
+! Sets every value of the field to a random number in `[lower, upper)`.
+! The default range is `[0, 1)`.
+! It is useful for tests and demonstrations.
+!
+! The numbers come from the intrinsic `RANDOM_NUMBER`.
+! To get the same values again, set the seed with `RANDOM_SEED` before
+! the call.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractNodeField/examples/SetRandom_test_1.F90)
+! - [test 2](|classes|VectorFieldLis/examples/SetRandom_test_1.F90)
+!   with a LIS field
+!
+! See also: [[obj_SetAll]], [[obj_SetMultiple2]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_SetRandom(obj, lower, upper)
+    CLASS(AbstractNodeField_), INTENT(INOUT) :: obj
+    !! node field
+    REAL(DFP), INTENT(IN), OPTIONAL :: lower
+    !! lower end of the range, default is 0
+    REAL(DFP), INTENT(IN), OPTIONAL :: upper
+    !! upper end of the range, default is 1
+  END SUBROUTINE obj_SetRandom
 END INTERFACE
 
 !----------------------------------------------------------------------------

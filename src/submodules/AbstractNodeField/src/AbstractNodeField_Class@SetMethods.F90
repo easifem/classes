@@ -359,6 +359,42 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_SetAll
 
 !----------------------------------------------------------------------------
+!                                                                   SetRandom
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_SetRandom
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_SetRandom()"
+#endif
+REAL(DFP), ALLOCATABLE :: vals(:)
+REAL(DFP) :: lower0, upper0
+INTEGER(I4B) :: tsize
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+lower0 = Input(option=lower, default=math%zero)
+upper0 = Input(option=upper, default=math%one)
+
+tsize = obj%SIZE()
+ALLOCATE (vals(tsize))
+CALL RANDOM_NUMBER(vals)
+vals = lower0 + (upper0 - lower0) * vals
+
+! SetMultiple is overridden by the LIS fields
+CALL obj%SetMultiple(istart=1_I4B, iend=tsize, stride=1_I4B, VALUE=vals)
+
+DEALLOCATE (vals)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_SetRandom
+
+!----------------------------------------------------------------------------
 !                                                                  SetLocal_n
 !----------------------------------------------------------------------------
 
