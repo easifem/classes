@@ -18,9 +18,14 @@ SUBMODULE(BlockNodeFieldLis_Class) ConstructorMethods
 USE AbstractNodeField_Class, ONLY: AbstractNodeFieldDeallocate
 USE AbstractNodeField_Class, ONLY: AbstractNodeFieldGetPointer
 USE AbstractNodeField_Class, ONLY: AbstractNodeFieldInitiate
+USE lis, ONLY: CHKERR
+USE lis, ONLY: lis_vector_copy
+USE lis, ONLY: lis_vector_create
+USE lis, ONLY: lis_vector_destroy
+USE lis, ONLY: lis_vector_get_range
+USE lis, ONLY: lis_vector_scatter
+USE lis, ONLY: lis_vector_set_size
 IMPLICIT NONE
-
-#include "lisf.h"
 
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: modName = &
@@ -63,19 +68,19 @@ CALL AbstractNodeFieldInitiate(obj=obj, obj2=obj2, copyFull=copyFull, &
 
 obj%engine = "LIS_OMP"
 
-CALL lis_vector_create(obj%comm, obj%lis_ptr, ierr)
+ierr = lis_vector_create(obj%comm, obj%lis_ptr)
 
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
 #endif
 
-CALL lis_vector_set_size(obj%lis_ptr, obj%local_n, obj%global_n, ierr)
+ierr = lis_vector_set_size(obj%lis_ptr, obj%local_n, obj%global_n)
 
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
 #endif
 
-CALL lis_vector_get_range(obj%lis_ptr, obj%is, obj%ie, ierr)
+ierr = lis_vector_get_range(obj%lis_ptr, obj%is, obj%ie)
 
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
@@ -87,7 +92,7 @@ CALL CHKERR(ierr)
 ! copied into obj%realVec above.
 SELECT TYPE (obj2)
 CLASS IS (BlockNodeFieldLis_)
-  CALL lis_vector_copy(obj2%lis_ptr, obj%lis_ptr, ierr)
+  ierr = lis_vector_copy(obj2%lis_ptr, obj%lis_ptr)
 
 #ifdef DEBUG_VER
   CALL CHKERR(ierr)
@@ -96,7 +101,7 @@ CLASS IS (BlockNodeFieldLis_)
 CLASS DEFAULT
   realvec => AbstractNodeFieldGetPointer(obj)
   IF (ASSOCIATED(realvec)) THEN
-    CALL lis_vector_scatter(realvec, obj%lis_ptr, ierr)
+    ierr = lis_vector_scatter(realvec, obj%lis_ptr)
 
 #ifdef DEBUG_VER
     CALL CHKERR(ierr)
@@ -140,19 +145,19 @@ CALL AbstractNodeFieldInitiate( &
   fieldType=fieldType, comm=comm, local_n=local_n, global_n=global_n, &
   timefedof=timefedof)
 
-CALL lis_vector_create(obj%comm, obj%lis_ptr, ierr)
+ierr = lis_vector_create(obj%comm, obj%lis_ptr)
 
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
 #endif
 
-CALL lis_vector_set_size(obj%lis_ptr, obj%local_n, obj%global_n, ierr)
+ierr = lis_vector_set_size(obj%lis_ptr, obj%local_n, obj%global_n)
 
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
 #endif
 
-CALL lis_vector_get_range(obj%lis_ptr, obj%is, obj%ie, ierr)
+ierr = lis_vector_get_range(obj%lis_ptr, obj%is, obj%ie)
 
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
@@ -179,7 +184,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-CALL lis_vector_destroy(obj%lis_ptr, ierr)
+ierr = lis_vector_destroy(obj%lis_ptr)
 
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)

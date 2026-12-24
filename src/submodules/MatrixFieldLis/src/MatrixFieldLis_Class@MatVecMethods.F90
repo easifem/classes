@@ -21,9 +21,16 @@
 SUBMODULE(MatrixFieldLis_Class) MatVecMethods
 USE BaseType, ONLY: math => TypeMathOpt
 USE InputUtility, ONLY: Input
+USE lis, ONLY: CHKERR
+USE lis, ONLY: lis_matvec
+USE lis, ONLY: lis_matvech
+USE lis, ONLY: LIS_VECTOR
+USE lis, ONLY: lis_vector_axpy
+USE lis, ONLY: lis_vector_destroy
+USE lis, ONLY: lis_vector_duplicate
+USE lis, ONLY: lis_vector_is_null
+USE lis, ONLY: lis_vector_scale
 IMPLICIT NONE
-
-#include "lisf.h"
 
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: modName = &
@@ -46,7 +53,7 @@ INTEGER(I4B) :: ierr
 LOGICAL(LGT) :: isTranspose0
 LOGICAL(LGT) :: addContribution0
 REAL(DFP) :: scale0
-INTEGER(INT64) :: temp_lis_ptr
+TYPE(LIS_VECTOR) :: temp_lis_ptr
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -54,7 +61,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 #ifdef DEBUG_VER
-CALL lis_vector_is_null(x%lis_ptr, ierr)
+ierr = lis_vector_is_null(x%lis_ptr)
 CALL CHKERR(ierr)
 #endif
 
@@ -65,7 +72,7 @@ CALL AssertError1(isok, myName, &
 #endif
 
 #ifdef DEBUG_VER
-CALL lis_vector_is_null(y%lis_ptr, ierr)
+ierr = lis_vector_is_null(y%lis_ptr)
 CALL CHKERR(ierr)
 #endif
 
@@ -88,21 +95,21 @@ CALL AssertError1(isok, myName, &
 #endif
 
 IF (addContribution0) THEN
-  CALL lis_vector_duplicate(y%lis_ptr, temp_lis_ptr, ierr)
+  ierr = lis_vector_duplicate(y%lis_ptr, temp_lis_ptr)
 
 #ifdef DEBUG_VER
   CALL CHKERR(ierr)
 #endif
 
   IF (isTranspose0) THEN
-    CALL lis_matvech(obj%lis_ptr, x%lis_ptr, temp_lis_ptr, ierr)
+    ierr = lis_matvech(obj%lis_ptr, x%lis_ptr, temp_lis_ptr)
 
 #ifdef DEBUG_VER
     CALL CHKERR(ierr)
 #endif
 
   ELSE
-    CALL lis_matvec(obj%lis_ptr, x%lis_ptr, temp_lis_ptr, ierr)
+    ierr = lis_matvec(obj%lis_ptr, x%lis_ptr, temp_lis_ptr)
 
 #ifdef DEBUG_VER
     CALL CHKERR(ierr)
@@ -110,13 +117,13 @@ IF (addContribution0) THEN
 
   END IF
 
-  CALL lis_vector_axpy(scale0, temp_lis_ptr, y%lis_ptr, ierr)
+  ierr = lis_vector_axpy(scale0, temp_lis_ptr, y%lis_ptr)
 
 #ifdef DEBUG_VER
   CALL CHKERR(ierr)
 #endif
 
-  CALL lis_vector_destroy(temp_lis_ptr, ierr)
+  ierr = lis_vector_destroy(temp_lis_ptr)
 
 #ifdef DEBUG_VER
   CALL CHKERR(ierr)
@@ -131,9 +138,9 @@ IF (addContribution0) THEN
 END IF
 
 IF (isTranspose0) THEN
-  CALL lis_matvech(obj%lis_ptr, x%lis_ptr, y%lis_ptr, ierr)
+  ierr = lis_matvech(obj%lis_ptr, x%lis_ptr, y%lis_ptr)
 ELSE
-  CALL lis_matvec(obj%lis_ptr, x%lis_ptr, y%lis_ptr, ierr)
+  ierr = lis_matvec(obj%lis_ptr, x%lis_ptr, y%lis_ptr)
 END IF
 
 #ifdef DEBUG_VER
@@ -142,7 +149,7 @@ CALL CHKERR(ierr)
 
 ! y = scale * op(A) x
 IF (scale0 .NE. math%one) THEN
-  CALL lis_vector_scale(scale0, y%lis_ptr, ierr)
+  ierr = lis_vector_scale(scale0, y%lis_ptr)
 
 #ifdef DEBUG_VER
   CALL CHKERR(ierr)

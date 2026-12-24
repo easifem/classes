@@ -12,20 +12,21 @@ USE ExceptionHandler_Class, ONLY: e
 USE FEDOF_Class, ONLY: FEDOF_
 USE FEDomain_Class, ONLY: FEDomain_
 USE GlobalData, ONLY: DFP
-USE GlobalData, ONLY: INT64
+USE lis, ONLY: LIS_TRUE
+USE lis, ONLY: lis_vector_is_null
 USE LisOmpEngine_Class, ONLY: LisOmpEngine_
 USE Test_Method, ONLY: OK
 USE VectorFieldLis_Class, ONLY: VectorFieldLis_
 IMPLICIT NONE
 
 CHARACTER(*), PARAMETER :: tomlFileName = "VectorFieldLis_test.toml"
-TYPE(LisOmpEngine_) :: lis
+TYPE(LisOmpEngine_) :: lisEngine
 TYPE(FEDomain_) :: dom
 TYPE(FEDOF_), TARGET :: fedof, geofedof
 TYPE(VectorFieldLis_) :: u
 
 CALL e%SetQuietMode(math%yes)
-CALL lis%Initiate()
+CALL lisEngine%Initiate()
 CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
 CALL u%ImportFromToml(fedof=fedof, geofedof=geofedof, dom=dom, &
                       filename=tomlFileName, tomlName="u")
@@ -33,7 +34,8 @@ CALL u%ImportFromToml(fedof=fedof, geofedof=geofedof, dom=dom, &
 ! Test 1: the field is empty after DEALLOCATE
 CALL u%DEALLOCATE()
 CALL OK(.NOT. u%IsInitiated(), "DEALLOCATE: not initiated")
-CALL OK(u%lis_ptr .EQ. 0_INT64, "DEALLOCATE: lis_ptr = 0")
+CALL OK(lis_vector_is_null(u%lis_ptr) .EQ. LIS_TRUE, &
+        "DEALLOCATE: lis_ptr is null")
 CALL OK(u%spaceCompo .EQ. 0, "DEALLOCATE: spaceCompo = 0")
 CALL OK(u%SIZE() .EQ. 0, "DEALLOCATE: Size = 0")
 
@@ -51,5 +53,5 @@ CALL u%DEALLOCATE()
 CALL fedof%DEALLOCATE()
 CALL geofedof%DEALLOCATE()
 CALL dom%DEALLOCATE()
-CALL lis%DEALLOCATE()
+CALL lisEngine%DEALLOCATE()
 END PROGRAM main
