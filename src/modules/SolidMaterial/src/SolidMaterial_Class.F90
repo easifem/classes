@@ -816,29 +816,60 @@ END INTERFACE
 ! date:  2023-11-08
 ! summary:  Initiate param from the toml table
 !
-!# Introduction
-!
-!  This routine initiates several SolidMaterialPointer_ objects
-!  from the array of toml table
+! This routine initiates several SolidMaterialPointer_ objects from the
+! sub-tables of `table`.
 !
 ! For each name in `materialNames` it reads the sub-table of that name.
 ! A name without its sub-table is a user error: a debug build raises an
 ! error and returns, with `tsize` the number of materials read before
 ! it. A release build does not check it.
 !
+! A solid table can also give the 2D settings of its region:
+!
+! - `thickness`: the thickness of the region, a positive real;
+! - `isPlaneStrain`: true for plane strain, false for plane stress.
+!
+! The routine gives them in the optional arrays `thickness` and
+! `isPlaneStrain`. On entry the arrays hold the defaults of the kernel.
+! An entry changes only if the table of its solid has the key. The
+! material does not store these values: they belong to the region, and
+! the kernel keeps them, as it keeps `region`.
+!
+! A debug build checks them. Each case raises an error and returns,
+! with `tsize` the number of materials read before:
+!
+! - an array has fewer entries than `materialNames`;
+! - a thickness is not positive;
+! - `dom` is present, it is not 2D, and a table has one of the keys.
+!
+!```toml
+![kernel.wall]
+!name = "wall"
+!propNames = ["massDensity"]
+!isPlaneStrain = false
+!thickness = 0.2
+!```
+!
 ! Changes:
 !   - 2026-12-18: A missing sub-table is an error; `tsize` counts the
 !     materials read (#1285).
+!   - 2026-12-24: New optional arguments `thickness` and `isPlaneStrain`
+!     give the keys of the same names of each solid table (#1978).
 !
 ! Examples
 !
 ! - [test 2](|classes|SolidMaterial/examples/ImportFromToml_test_2.F90)
 ! - [test 5](|classes|SolidMaterial/examples/ImportFromToml_test_5.F90)
 !   a name without its sub-table
+! - [test 6](|classes|SolidMaterial/examples/ImportFromToml_test_6.F90)
+!   `thickness` and `isPlaneStrain`
+! - [test 7](|classes|SolidMaterial/examples/ImportFromToml_test_7.F90)
+!   checks of `thickness` and `isPlaneStrain`
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml2(obj, table, materialNames, tsize, &
-                                        region, dom)
+                                        region, dom, thickness, &
+                                        isPlaneStrain)
     TYPE(SolidMaterialPointer_), INTENT(INOUT) :: obj(:)
     !! Should be allocated outside
     !! The size should be atleast size of materialNames
@@ -855,6 +886,12 @@ INTERFACE
     !! The size of regions should be alteast size of materialNames
     CLASS(AbstractDomain_), OPTIONAL, INTENT(IN) :: dom
     !! Domain to which the materials belong
+    REAL(DFP), OPTIONAL, INTENT(INOUT) :: thickness(:)
+    !! on entry the default thickness of each solid; on exit the key
+    !! `thickness` of the table of the solid, if it has one
+    LOGICAL(LGT), OPTIONAL, INTENT(INOUT) :: isPlaneStrain(:)
+    !! on entry the default of each solid; on exit the key
+    !! `isPlaneStrain` of the table of the solid, if it has one
   END SUBROUTINE obj_ImportFromToml2
 END INTERFACE
 
@@ -870,13 +907,28 @@ END INTERFACE SolidMaterialImportFromToml
 ! date:  2023-11-08
 ! summary:  Initiate kernel from the toml file
 !
+! The routine reads the table `tomlName` of the toml file, and the
+! names of its solids from the key `solidMaterialNames`. Then it calls
+! [[obj_ImportFromToml2]] with them.
+!
+! `thickness` and `isPlaneStrain` are those of [[obj_ImportFromToml2]].
+! Give them with at least as many entries as `solidMaterialNames`, and
+! fill them with the defaults of the kernel.
+!
+! Changes:
+!   - 2026-12-24: New optional arguments `thickness` and `isPlaneStrain`
+!     (#1978).
+!
 ! Examples
 !
 ! - [test 3](|classes|SolidMaterial/examples/ImportFromToml_test_3.F90)
+! - [test 6](|classes|SolidMaterial/examples/ImportFromToml_test_6.F90)
+!   `thickness` and `isPlaneStrain`
 
 INTERFACE
   MODULE SUBROUTINE obj_ImportFromToml3(obj, tomlName, afile, filename, &
-                                        printToml, tsize, region, dom)
+                                        printToml, tsize, region, dom, &
+                                        thickness, isPlaneStrain)
     TYPE(SolidMaterialPointer_), ALLOCATABLE, INTENT(INOUT) :: obj(:)
     CHARACTER(*), INTENT(IN) :: tomlName
     !! tomlName
@@ -893,6 +945,10 @@ INTERFACE
     !! The size of region should be alteast size of materialNames
     CLASS(AbstractDomain_), OPTIONAL, INTENT(IN) :: dom
     !! Domain to which the materials belong
+    REAL(DFP), OPTIONAL, INTENT(INOUT) :: thickness(:)
+    !! see [[obj_ImportFromToml2]]
+    LOGICAL(LGT), OPTIONAL, INTENT(INOUT) :: isPlaneStrain(:)
+    !! see [[obj_ImportFromToml2]]
   END SUBROUTINE obj_ImportFromToml3
 END INTERFACE
 
