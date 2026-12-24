@@ -1,0 +1,42 @@
+# Input file of ImportFromToml_test_6 and ImportFromToml_test_7:
+# the keys thickness and isPlaneStrain of each solid table.
+#
+# In [kernel], "soil" has no keys, so it keeps the defaults of the
+# kernel. "wall" is plane stress with the thickness 0.2.
+
+[kernel]
+solidMaterialNames = ["soil", "wall"]
+
+[kernel.soil]
+name = "soil"
+propNames = ["massDensity"]
+
+[kernel.soil.massDensity]
+returnType = "Scalar"
+argType = "Constant"
+value = 1800.0
+
+[kernel.wall]
+name = "wall"
+propNames = ["massDensity"]
+isPlaneStrain = false
+thickness = 0.2
+
+[kernel.wall.massDensity]
+returnType = "Scalar"
+argType = "Constant"
+value = 2400.0
+
+# "plate" has a thickness that is not positive (test 7).
+[kernelBad]
+solidMaterialNames = ["plate"]
+
+[kernelBad.plate]
+name = "plate"
+propNames = ["massDensity"]
+thickness = 0.0
+
+[kernelBad.plate.massDensity]
+returnType = "Scalar"
+argType = "Constant"
+value = 7850.0

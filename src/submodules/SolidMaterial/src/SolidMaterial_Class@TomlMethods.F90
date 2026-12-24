@@ -116,7 +116,7 @@ CHARACTER(*), PARAMETER :: myName = "obj_ImportFromToml2()"
 LOGICAL(LGT) :: isok
 TYPE(toml_table), POINTER :: node
 INTEGER(I4B) :: origin, stat, ii, mysize
-LOGICAL(LGT) :: isRegion
+LOGICAL(LGT) :: isRegion, isKey
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -127,6 +127,25 @@ isRegion = PRESENT(region)
 mysize = SIZE(materialNames)
 
 tsize = 0
+
+#ifdef DEBUG_VER
+! one entry of thickness and isPlaneStrain for each solid
+isok = .TRUE.
+IF (PRESENT(thickness)) isok = SIZE(thickness) .GE. mysize
+IF (PRESENT(isPlaneStrain)) THEN
+  isok = isok .AND. SIZE(isPlaneStrain) .GE. mysize
+END IF
+IF (.NOT. isok) THEN
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+                    '[ARG ERROR] :: thickness and isPlaneStrain need '// &
+                    'at least '//ToString(mysize)//' entries, one for '// &
+                    'each name in materialNames.')
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+  RETURN
+END IF
+#endif
+
 DO ii = 1, mysize
   node => NULL()
   CALL toml_get(table, materialNames(ii)%chars(), node, origin=origin, &
@@ -158,6 +177,21 @@ DO ii = 1, mysize
   END IF
 
   CALL obj(ii)%ptr%SetName(materialNames(ii)%chars())
+
+  ! the 2D settings of the region of the solid
+  CALL ReadRegionKeys(table=node, ii=ii, thickness=thickness, &
+                      isPlaneStrain=isPlaneStrain, isKey=isKey)
+#ifdef DEBUG_VER
+  CALL CheckRegionKeys(ii=ii, solidName=materialNames(ii)%chars(), &
+                       isKey=isKey, dom=dom, thickness=thickness, &
+                       isok=isok)
+  IF (.NOT. isok) THEN
+    CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                            '[END] ')
+    RETURN
+  END IF
+#endif
+
   tsize = tsize + 1
 
 END DO
@@ -266,7 +300,9 @@ IF (isok) CALL MeshSelectionReallocate(region, tsize)
 
 CALL SolidMaterialImportFromToml(obj=obj, table=node, &
                                  materialNames=materialNames, &
-                                 tsize=tsize, region=region, dom=dom)
+                                 tsize=tsize, region=region, dom=dom, &
+                                 thickness=thickness, &
+                                 isPlaneStrain=isPlaneStrain)
 
 node => NULL()
 DEALLOCATE (table)
@@ -278,6 +314,135 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END]')
 #endif
 END PROCEDURE obj_ImportFromToml3
+
+!----------------------------------------------------------------------------
+!                                                             ReadRegionKeys
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-12-24
+! summary: Read thickness and isPlaneStrain of the table of a solid
+!
+! Entry `ii` of `thickness` and of `isPlaneStrain` holds the default of
+! the solid. It changes only if `table` has the key. `isKey` is true if
+! the table has one of the two keys.
+
+SUBROUTINE ReadRegionKeys(table, ii, thickness, isPlaneStrain, isKey)
+  TYPE(toml_table), INTENT(INOUT) :: table
+  !! table of the solid
+  INTEGER(I4B), INTENT(IN) :: ii
+  !! index of the solid in `thickness` and `isPlaneStrain`
+  REAL(DFP), OPTIONAL, INTENT(INOUT) :: thickness(:)
+  !! thickness of each solid
+  LOGICAL(LGT), OPTIONAL, INTENT(INOUT) :: isPlaneStrain(:)
+  !! plane strain flag of each solid
+  LOGICAL(LGT), INTENT(OUT) :: isKey
+  !! true if the table has `thickness` or `isPlaneStrain`
+
+  ! Internal variables
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "ReadRegionKeys()"
+#endif
+  REAL(DFP) :: defaultThickness
+  LOGICAL(LGT) :: defaultIsPlaneStrain, isFound
+  INTEGER(I4B) :: origin, stat
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
+  isKey = .FALSE.
+
+  IF (PRESENT(thickness)) THEN
+    defaultThickness = thickness(ii)
+    CALL GetValue(table=table, key="thickness", VALUE=thickness(ii), &
+                  default_value=defaultThickness, origin=origin, &
+                  stat=stat, isFound=isFound)
+    isKey = isFound
+  END IF
+
+  IF (PRESENT(isPlaneStrain)) THEN
+    defaultIsPlaneStrain = isPlaneStrain(ii)
+    CALL GetValue(table=table, key="isPlaneStrain", &
+                  VALUE=isPlaneStrain(ii), &
+                  default_value=defaultIsPlaneStrain, origin=origin, &
+                  stat=stat, isFound=isFound)
+    isKey = isKey .OR. isFound
+  END IF
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+END SUBROUTINE ReadRegionKeys
+
+#ifdef DEBUG_VER
+!----------------------------------------------------------------------------
+!                                                            CheckRegionKeys
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2026-12-24
+! summary: Check thickness and isPlaneStrain of a solid (debug build)
+!
+! The thickness of solid `ii` must be positive. If `dom` is present and
+! the table of the solid has one of the keys, the domain must be 2D.
+! Otherwise the routine raises an error and sets `isok` to false.
+
+SUBROUTINE CheckRegionKeys(ii, solidName, isKey, dom, thickness, isok)
+  INTEGER(I4B), INTENT(IN) :: ii
+  !! index of the solid in `thickness`
+  CHARACTER(*), INTENT(IN) :: solidName
+  !! name of the solid, for the error messages
+  LOGICAL(LGT), INTENT(IN) :: isKey
+  !! true if the table of the solid has one of the keys
+  CLASS(AbstractDomain_), OPTIONAL, INTENT(IN) :: dom
+  !! domain of the solids
+  REAL(DFP), OPTIONAL, INTENT(IN) :: thickness(:)
+  !! thickness of each solid
+  LOGICAL(LGT), INTENT(OUT) :: isok
+  !! false after an error
+
+  ! Internal variables
+  CHARACTER(*), PARAMETER :: myName = "CheckRegionKeys()"
+
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+
+  isok = .TRUE.
+
+  IF (isKey .AND. PRESENT(dom)) THEN
+    isok = dom%GetNSD() .EQ. 2
+    IF (.NOT. isok) THEN
+      CALL e%RaiseError(modName//'::'//myName//' - '// &
+                        '[CONFIG ERROR] :: thickness and isPlaneStrain '// &
+                        'of the solid '//solidName//' need a 2D '// &
+                        'domain, but the domain is '// &
+                        ToString(dom%GetNSD())//'D.')
+      CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                              '[END] ')
+      RETURN
+    END IF
+  END IF
+
+  IF (PRESENT(thickness)) THEN
+    isok = thickness(ii) .GT. 0.0_DFP
+    IF (.NOT. isok) THEN
+      CALL e%RaiseError(modName//'::'//myName//' - '// &
+                        '[CONFIG ERROR] :: the thickness of the solid '// &
+                        solidName//' must be positive, but it is '// &
+                        ToString(thickness(ii))//'.')
+      CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                              '[END] ')
+      RETURN
+    END IF
+  END IF
+
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+END SUBROUTINE CheckRegionKeys
+#endif
 
 !----------------------------------------------------------------------------
 !                                                             Include Error
