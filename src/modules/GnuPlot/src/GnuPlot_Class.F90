@@ -216,14 +216,18 @@ END TYPE GnuPlotPointer_
 ! 1. Opens the file `obj%opts%filename` with the extension `.plt`.
 !    It replaces an existing file of that name.
 ! 2. Writes the terminal and output settings.
-! 3. Writes the default preset, if `obj%opts%useDefaultPreset` is true.
+! 3. Writes the style of the figure preset.
 ! 4. Writes the multiplot layout, if `obj%opts%setMultiplot` is true.
 !
-! A figure preset changes these steps; see [[GnuPlot_:SetPreset]].
-! The script then makes a PDF file of the size of the preset, and it uses
-! the style of the preset, not the default preset. If you gave no output
-! name, the PDF file has the name of the script.
-! If you called `SetTerm`, the script uses your terminal and its size.
+! A new object has the figure preset `"default"`; see
+! [[GnuPlot_:SetPreset]]. The script makes a PDF file of the size of the
+! preset. If you gave no output name, the PDF file has the name of the
+! script. If you called `SetTerm`, the script uses your terminal and its
+! size.
+!
+! With the preset `"none"`, step 1 writes your terminal (or `wxt`), and
+! step 3 writes the old default style if `obj%opts%useDefaultPreset` is
+! true.
 !
 ! The routine raises a warning if the figure is higher than 23 cm, because
 ! it then does not fit on a page.
@@ -236,6 +240,7 @@ END TYPE GnuPlotPointer_
 !
 ! Changes:
 !   - 2025-02-21
+!   - 2026-12-24: a new object has the preset `"default"`
 !
 ! Examples
 !
@@ -939,10 +944,13 @@ END INTERFACE
 ! With a colour map preset, such as `"paper_cmap_1"`, the figure is a
 ! smooth colour map with thin grey contour lines and a colour bar. The
 ! argument `lspec` replaces the style of the lines.
+! The preset `"default"` of a new object does the same outside a
+! multiplot. With any preset, the default palette is `"lapaz"`.
 ! See [[GnuPlot_:SetPreset]].
 !
 ! Changes:
 !   - 2026-12-23: Draws a colour map with a colour map preset
+!   - 2026-12-24: Draws a colour map with the preset `"default"`
 !
 ! Examples
 !
@@ -2370,7 +2378,8 @@ END INTERFACE
 ! This routine resets every setting in `obj%opts`:
 !
 ! 1. It selects the default terminal and clears the output name.
-! 2. It switches the default preset on.
+! 2. It selects the figure preset `"default"` and switches the old
+!    default style on, for the preset `"none"`.
 ! 3. It sets the script file name to `gnuplot_script`.
 ! 4. It sets the command line to `gnuplot --persist`. Gnuplot runs
 !    after the script file is complete.
@@ -2406,9 +2415,10 @@ END INTERFACE
 ! date: 2025-12-22
 ! summary: Switches the default plot preset on or off
 !
-! When the preset is on, the script starts with the default gnuplot
-! settings of this class. When it is off, the script holds your own
-! settings alone. The preset is on by default.
+! This setting has an effect only with the figure preset `"none"`; see
+! [[GnuPlot_:SetPreset]]. When it is on, the script starts with the old
+! default gnuplot settings of this class. When it is off, the script holds
+! your own settings alone. It is on by default.
 !
 ! Examples
 !
@@ -2439,7 +2449,12 @@ END INTERFACE
 !
 ! The names are `"paper_graph_1"`, `"paper_graph_2"` and
 ! `"paper_graph_3"`. The figures are 9, 14 and 19 cm wide.
-! The name `"default"` switches the preset off.
+!
+! A new object has the preset `"default"`. It has the values of
+! `"paper_graph_1"`, and [[GnuPlot_:contour]] outside a multiplot draws
+! with the values of `"paper_cmap_1"`. In a multiplot, select a
+! `"paper_cmap"` preset for colour maps. The name `"none"` switches the
+! presets off; the plot then looks as before the presets.
 !
 ! `"paper_cmap_1"`, `"paper_cmap_2"` and `"paper_cmap_3"` have the same
 ! widths. They are for colour maps with [[GnuPlot_:contour]]: a colour

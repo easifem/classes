@@ -34,6 +34,8 @@ ymat(:, 2) = -x
 
 CALL obj%SetFilename(fname)
 CALL obj%SetCommandLine("")
+! The tests check the script without a figure preset
+CALL obj%SetPreset("none")
 
 CALL obj%multiplot([1, 3])
 ! the second curve is not given

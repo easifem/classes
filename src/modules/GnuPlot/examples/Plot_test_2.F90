@@ -28,6 +28,8 @@ CALL e%SetQuietMode(math%yes)
 
 CALL obj%SetFilename(fname)
 CALL obj%SetCommandLine("")
+! The tests check the script without a figure preset
+CALL obj%SetPreset("none")
 
 DO ii = 1, 4
   xv(ii) = REAL(ii - 1, DFP)

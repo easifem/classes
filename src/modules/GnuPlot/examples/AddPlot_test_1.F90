@@ -30,6 +30,8 @@ CALL e%SetQuietMode(math%yes)
 
 CALL obj%SetFilename(fname)
 CALL obj%SetCommandLine("")
+! The tests check the script without a figure preset
+CALL obj%SetPreset("none")
 
 ! Test 1: first curve keeps the script open
 BLOCK

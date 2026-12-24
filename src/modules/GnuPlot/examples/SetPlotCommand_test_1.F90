@@ -17,6 +17,8 @@ IMPLICIT NONE
 TYPE(GnuPlot_) :: obj
 
 CALL e%SetQuietMode(math%yes)
+! The tests check the script without a figure preset
+CALL obj%SetPreset("none")
 
 ! Test 1: first curve with lspec and axes
 BLOCK

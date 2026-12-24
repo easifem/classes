@@ -964,15 +964,20 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 name0 = LowerCase(TRIM(ADJUSTL(name)))
 
 SELECT CASE (name0)
-CASE ("default")
+CASE ("none")
   IF (obj%style%isColorMap) obj%splotOpts%paletteName = ""
+  ! style has the default values of GnuPlotStyle_. Its strings stay
+  ! empty, because gfortran does not free them at the end of the routine.
   obj%style = style
+  obj%style%isActive = .FALSE.
+  obj%style%isAuto = .FALSE.
+  obj%style%name = name0
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                           '[END] ')
 #endif
   RETURN
-CASE ("paper_graph_1", "paper_cmap_1")
+CASE ("default", "paper_graph_1", "paper_cmap_1")
   width = 9.0_DFP
 CASE ("paper_graph_2", "paper_cmap_2")
   width = 14.0_DFP
@@ -993,23 +998,19 @@ ELSE IF (obj%style%isColorMap) THEN
   obj%splotOpts%paletteName = ""
 END IF
 
-! style has the default values of GnuPlotStyle_. Its strings stay empty,
-! because gfortran does not free them at the end of the routine.
+! style has the default values of GnuPlotStyle_: the values of
+! paper_graph_1, with the curve colours of Okabe and Ito.
 obj%style = style
 obj%style%width = width
 obj%style%isActive = .TRUE.
+obj%style%isAuto = name0 .EQ. "default"
 obj%style%isColorMap = isColorMap
 obj%style%majorGrid = .NOT. isColorMap
 obj%style%minorGrid = .NOT. isColorMap
 obj%style%name = name0
-obj%style%fontName = "Times New Roman"
-obj%style%legendPosition = "top right"
-obj%style%panelLabelPosition = "top left"
-
-! Okabe-Ito colours: blue, vermillion, green, black and purple
-obj%style%curveColor = ["#0072B2", "#D55E00", "#009E73", "#000000", "#CC79A7"]
-! solid, dashed, dash-dot, dotted and dash-dot-dot
-obj%style%curveDash = [1, 2, 4, 3, 5]
+obj%style%fontName = TRIM(defaultOpt%styleFont)
+obj%style%legendPosition = TRIM(defaultOpt%legendPosition)
+obj%style%panelLabelPosition = TRIM(defaultOpt%panelLabelPosition)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

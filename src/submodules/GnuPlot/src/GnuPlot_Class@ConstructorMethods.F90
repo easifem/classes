@@ -30,6 +30,7 @@ LOGICAL(LGT) :: isStyle, isPaper
 IF (obj%pltfile%IsOpen()) RETURN
 
 isStyle = obj%opts%style%isActive
+IF (isStyle) CALL Help_FillStyleText(obj)
 ! The preset gives the terminal, unless the user has set one
 isPaper = isStyle .AND. obj%opts%useDefaultTerm
 
@@ -358,6 +359,30 @@ FUNCTION Help_GetPageHeight(obj) RESULT(ans)
   ans = bottom + top + nrow * obj%opts%style%panelHeight + &
         (nrow - 1) * rowGap
 END FUNCTION Help_GetPageHeight
+
+!----------------------------------------------------------------------------
+!                                                          Help_FillStyleText
+!----------------------------------------------------------------------------
+
+! A new object has the preset "default", but its texts are empty, because
+! a string component cannot have a default value. This routine gives them
+! the values of the preset.
+SUBROUTINE Help_FillStyleText(obj)
+  TYPE(GnuPlot_), INTENT(INOUT) :: obj
+
+  ASSOCIATE (style => obj%opts%style)
+    IF (style%name%LEN() .EQ. 0) style%name = "default"
+    IF (style%fontName%LEN() .EQ. 0) THEN
+      style%fontName = TRIM(defaultOpt%styleFont)
+    END IF
+    IF (style%legendPosition%LEN() .EQ. 0) THEN
+      style%legendPosition = TRIM(defaultOpt%legendPosition)
+    END IF
+    IF (style%panelLabelPosition%LEN() .EQ. 0) THEN
+      style%panelLabelPosition = TRIM(defaultOpt%panelLabelPosition)
+    END IF
+  END ASSOCIATE
+END SUBROUTINE Help_FillStyleText
 
 !----------------------------------------------------------------------------
 !                                                         Help_WritePaperTerm
