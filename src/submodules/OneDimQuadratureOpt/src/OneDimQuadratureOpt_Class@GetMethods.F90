@@ -18,7 +18,7 @@
 SUBMODULE(OneDimQuadratureOpt_Class) GetMethods
 USE LineInterpolationUtility, ONLY: QuadratureNumber_Line
 USE LineInterpolationUtility, ONLY: QuadraturePoint_Line_
-USE ReallocateUtility, ONLY: Reallocate
+USE QuadraturePoint_Method, ONLY: QuadPoint_Initiate => Initiate
 USE BaseType, ONLY: math => TypeMathOpt
 IMPLICIT NONE
 
@@ -114,9 +114,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 nips = obj%GetTotalQuadraturePoints()
 
-nrow = 2_I4B
-quad%txi = 1_I4B
-CALL Reallocate(quad%points, nrow, nips(1))
+CALL QuadPoint_Initiate(obj=quad, tXi=1_I4B, tpoints=nips(1))
 
 CALL QuadraturePoint_Line_( &
   nips=nips, quadType=obj%quadratureType, layout="INCREASING", &
