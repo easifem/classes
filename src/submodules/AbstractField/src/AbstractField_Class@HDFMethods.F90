@@ -103,6 +103,10 @@ CALL hdf5%WRITE(dsetname=dname%chars(), vals=obj%is)
 dname = TRIM(group)//"/IntR0/ie"
 CALL hdf5%WRITE(dsetname=dname%chars(), vals=obj%ie)
 
+! lis_ptr
+dname = TRIM(group)//"/IntR0/lis_ptr"
+CALL hdf5%WRITE(dsetname=dname%chars(), vals=math%zero_i)
+
 ! StringR0
 ! ---------
 ! name
@@ -219,6 +223,13 @@ isok = hdf5%pathExists(dsetname%chars())
 IF (isok) THEN
   CALL hdf5%READ(dsetname=dsetname%chars(), vals=obj%ie)
 END IF
+
+! lis_ptr
+! dsetname = TRIM(group)//"/IntR0/lis_ptr"
+! isok = hdf5%pathExists(dsetname%chars())
+! IF (isok) THEN
+!   CALL hdf5%READ(dsetname=dsetname%chars(), vals=obj%lis_ptr)
+! END IF
 
 ! StringR0
 ! --------

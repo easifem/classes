@@ -32,9 +32,9 @@ USE AbstractNodeField_Class, ONLY: AbstractNodeField_
 USE ExceptionHandler_Class, ONLY: e
 USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: INT64
 USE GlobalData, ONLY: LGT
 USE LinSolver_Class, ONLY: LinSolver_
-USE lis, ONLY: LIS_SOLVER
 IMPLICIT NONE
 
 PRIVATE
@@ -74,8 +74,8 @@ PUBLIC :: LinSolverLisPointer_
 
 TYPE, EXTENDS(LinSolver_) :: LinSolverLis_
   PRIVATE
-  TYPE(LIS_SOLVER) :: lis_solver
-  !! LIS solver. It is null when no solver exists.
+  INTEGER(INT64) :: lis_solver = 0
+  !! Handle of the LIS solver object. It is 0 when no solver exists.
 
 CONTAINS
   ! @ConstructorMethods

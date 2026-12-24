@@ -17,13 +17,9 @@
 
 SUBMODULE(LinSolverLis_Class) SolveMethods
 USE Display_Method, ONLY: ToString
-USE lis, ONLY: lis_solve
-USE lis, ONLY: lis_solver_get_iter
-USE lis, ONLY: lis_solver_get_residualnorm
-USE lis, ONLY: lis_solver_get_status
-USE lis, ONLY: LIS_TRUE
-USE lis, ONLY: lis_vector_is_null
 IMPLICIT NONE
+
+#include "lisf.h"
 
 CHARACTER(*), PARAMETER :: &
   modName = "LinSolverLis_Class@SolveMethods.F90"
@@ -57,7 +53,7 @@ CALL AssertError1(isok, myName, &
 #endif
 
 #ifdef DEBUG_VER
-info = lis_vector_is_null(sol%lis_ptr)
+CALL lis_vector_is_null(sol%lis_ptr, info)
 #endif
 
 #ifdef DEBUG_VER
@@ -79,7 +75,7 @@ CALL AssertError1(isok, myname, &
 #endif
 
 #ifdef DEBUG_VER
-info = lis_vector_is_null(rhs%lis_ptr)
+CALL lis_vector_is_null(rhs%lis_ptr, info)
 isok = info .NE. LIS_TRUE
 
 CALL AssertError1(isok, myname, &
@@ -94,16 +90,16 @@ CALL AssertError1(isok, myname, &
                   'LinSolverLis_::obj%amat is not ASSOCIATED')
 #endif
 
-info = lis_solve(amat%lis_ptr, rhs%lis_ptr, sol%lis_ptr, obj%lis_solver)
+CALL lis_solve(amat%lis_ptr, rhs%lis_ptr, sol%lis_ptr, obj%lis_solver, info)
 
 ! lis_solve returns 0 also when the method does not converge, the result of
 ! the method is in the status
 IF (info .EQ. 0) THEN
-  info0 = lis_solver_get_status(obj%lis_solver, info)
+  CALL lis_solver_get_status(obj%lis_solver, info, info0)
 END IF
 
-info0 = lis_solver_get_iter(obj%lis_solver, iter)
-info0 = lis_solver_get_residualnorm(obj%lis_solver, normRes)
+CALL lis_solver_get_iter(obj%lis_solver, iter, info0)
+CALL lis_solver_get_residualnorm(obj%lis_solver, normRes, info0)
 CALL obj%SetParam(ierr=info, iter=iter, normRes=normRes)
 
 ! a failure is an error, unless the caller asks for ierr

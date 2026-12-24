@@ -22,9 +22,9 @@ USE FEDOF_Class, ONLY: FEDOF_
 USE FEDOF_Class, ONLY: FEDOFPointer_
 USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: INT64
 USE GlobalData, ONLY: LGT
 USE HDF5File_Class, ONLY: HDF5File_
-USE lis, ONLY: LIS_MATRIX
 USE MatrixField_Class, ONLY: MatrixField_
 IMPLICIT NONE
 PRIVATE
@@ -48,7 +48,7 @@ PUBLIC :: MatrixFieldLisDeallocate
 ! LIS uses zero-based indices.
 ! The components `lis_ia` and `lis_ja` hold the CSR row pointers and
 ! column indices minus one.
-! The LIS matrix is `lis_ptr` of [[AbstractMatrixField_]].
+! The LIS pointer of the matrix is `lis_ptr` of [[AbstractField_]].
 !
 ! [[obj_ApplyDirichletBC1]] makes a second LIS matrix for the Dirichlet
 ! submatrix `submat`.
@@ -77,7 +77,7 @@ TYPE, EXTENDS(MatrixField_) :: MatrixFieldLis_
   !! first row of the LIS submatrix on this process (MPI)
   INTEGER(I4B) :: submat_ie = 0_I4B
   !! last row plus one of the LIS submatrix on this process (MPI)
-  TYPE(LIS_MATRIX) :: submat_lis_ptr
+  INTEGER(INT64) :: submat_lis_ptr = 0_INT64
   !! pointer to the LIS submatrix, returned by the LIS library
 CONTAINS
   ! @ConstructorMethods
@@ -252,8 +252,7 @@ END INTERFACE
 ! 2. It frees the LIS submatrix, if `obj` has one.
 ! 3. It deallocates `lis_ia`, `lis_ja`, `submat_lis_ia` and
 !    `submat_lis_ja`.
-! 4. It sets `submat_is` and `submat_ie` to zero, and `submat_lis_ptr`
-!    to null.
+! 4. It sets `submat_is`, `submat_ie` and `submat_lis_ptr` to zero.
 ! 5. It deallocates the [[MatrixField_]] part of `obj`.
 !
 ! Calling it on a field that is not initiated is safe.

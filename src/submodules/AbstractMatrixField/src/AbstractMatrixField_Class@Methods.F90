@@ -91,10 +91,6 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 CALL AbstractFieldDeallocate(obj)
-#ifdef USE_LIS
-! the LIS child classes destroy the matrix before this call
-obj%lis_ptr = LIS_MATRIX()
-#endif
 obj%isPmatInitiated = math%no
 CALL NullifyFEDOF(obj)
 IF (ALLOCATED(obj%tempVec)) DEALLOCATE (obj%tempVec)

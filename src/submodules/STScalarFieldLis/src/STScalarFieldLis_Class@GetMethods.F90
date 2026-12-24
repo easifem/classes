@@ -18,12 +18,10 @@
 SUBMODULE(STScalarFieldLis_Class) GetMethods
 USE BaseType, ONLY: math => TypeMathOpt
 USE InputUtility, ONLY: Input
-USE lis, ONLY: CHKERR
-USE lis, ONLY: lis_vector_get_value
-USE lis, ONLY: lis_vector_get_values_indexed
-USE lis, ONLY: lis_vector_get_values_strided
 USE ReallocateUtility, ONLY: Reallocate
 IMPLICIT NONE
+
+#include "lisf.h"
 
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: modName = "STScalarFieldLis_Class@GetMethods.F90"
@@ -46,7 +44,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-ierr = lis_vector_get_value(obj%lis_ptr, indx, VALUE)
+CALL lis_vector_get_value(obj%lis_ptr, indx, VALUE, ierr)
 
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
@@ -75,7 +73,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 tsize = SIZE(indx)
 
-ierr = lis_vector_get_values_indexed(obj%lis_ptr, tsize, indx, VALUE)
+CALL lis_vector_get_values_indexed(obj%lis_ptr, tsize, indx, VALUE, ierr)
 
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
@@ -103,8 +101,8 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 tsize = (iend - istart) / stride + 1
-ierr = lis_vector_get_values_strided(obj%lis_ptr, istart, stride, tsize, &
-                                     VALUE, 1_I4B, 1_I4B)
+CALL lis_vector_get_values_strided(obj%lis_ptr, istart, stride, tsize, &
+                                   VALUE, 1_I4B, 1_I4B, ierr)
 
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
@@ -138,8 +136,8 @@ CALL AssertError2((iend_value - istart_value) / stride_value + 1, tsize, &
                   myName, "a=size of the range of VALUE, b=tsize")
 #endif
 
-ierr = lis_vector_get_values_strided(obj%lis_ptr, istart, stride, tsize, &
-                                     VALUE, istart_value, stride_value)
+CALL lis_vector_get_values_strided(obj%lis_ptr, istart, stride, tsize, &
+                                   VALUE, istart_value, stride_value, ierr)
 
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
@@ -183,8 +181,8 @@ jj = istart_value + (tsize - 1) * stride_value
 IF (.NOT. isAdd) THEN
 
   ! plain copy: LIS writes in the range of VALUE
-  ierr = lis_vector_get_values_strided(obj%lis_ptr, istart, stride, tsize, &
-                                       VALUE, istart_value, stride_value)
+  CALL lis_vector_get_values_strided(obj%lis_ptr, istart, stride, tsize, &
+                                     VALUE, istart_value, stride_value, ierr)
 
 #ifdef DEBUG_VER
   CALL CHKERR(ierr)
@@ -207,8 +205,8 @@ ELSE
 
   CALL Reallocate(obj%tempVec, tsize, isExpand=math%yes, &
                   expandFactor=math%two_i)
-  ierr = lis_vector_get_values_strided(obj%lis_ptr, istart, stride, tsize, &
-                                       obj%tempVec, 1, 1)
+  CALL lis_vector_get_values_strided(obj%lis_ptr, istart, stride, tsize, &
+                                     obj%tempVec, 1, 1, ierr)
 
 #ifdef DEBUG_VER
   CALL CHKERR(ierr)

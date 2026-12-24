@@ -18,15 +18,9 @@
 SUBMODULE(STScalarFieldLis_Class) HDFMethods
 USE AbstractNodeField_Class, ONLY: AbstractNodeFieldGetPointer
 USE EngineOpt_Class, ONLY: TypeEngineOpt
-USE lis, ONLY: CHKERR
-USE lis, ONLY: LIS_FALSE
-USE lis, ONLY: lis_vector_create
-USE lis, ONLY: lis_vector_gather
-USE lis, ONLY: lis_vector_get_range
-USE lis, ONLY: lis_vector_is_null
-USE lis, ONLY: lis_vector_scatter
-USE lis, ONLY: lis_vector_set_size
 IMPLICIT NONE
+
+#include "lisf.h"
 
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: modName = "STScalarFieldLis_Class@HDFMethods.F90"
@@ -52,7 +46,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-ierr = lis_vector_is_null(obj%lis_ptr)
+CALL lis_vector_is_null(obj%lis_ptr, ierr)
 
 #ifdef DEBUG_VER
 isok = ierr .EQ. LIS_FALSE
@@ -61,7 +55,7 @@ CALL AssertError1(isok, myName, &
 #endif
 
 realvec => AbstractNodeFieldGetPointer(obj)
-ierr = lis_vector_gather(obj%lis_ptr, realvec)
+CALL lis_vector_gather(obj%lis_ptr, realvec, ierr)
 
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
@@ -107,23 +101,23 @@ CALL obj%STScalarField_%IMPORT( &
 obj%engine = TypeEngineOpt%lis_omp
 
 ! Create the LIS vector and copy realVec into it
-ierr = lis_vector_create(obj%comm, obj%lis_ptr)
+CALL lis_vector_create(obj%comm, obj%lis_ptr, ierr)
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
 #endif
 
-ierr = lis_vector_set_size(obj%lis_ptr, obj%local_n, obj%global_n)
+CALL lis_vector_set_size(obj%lis_ptr, obj%local_n, obj%global_n, ierr)
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
 #endif
 
-ierr = lis_vector_get_range(obj%lis_ptr, obj%is, obj%ie)
+CALL lis_vector_get_range(obj%lis_ptr, obj%is, obj%ie, ierr)
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
 #endif
 
 realvec => AbstractNodeFieldGetPointer(obj)
-ierr = lis_vector_scatter(realvec, obj%lis_ptr)
+CALL lis_vector_scatter(realvec, obj%lis_ptr, ierr)
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
 #endif

@@ -146,11 +146,6 @@ CALL AbstractFieldInitiate( &
   obj=obj, obj2=obj2, copyFull=copyFull, copyStructure=copyStructure, &
   usePointer=usePointer)
 
-#ifdef USE_LIS
-! the LIS vector belongs to obj2; a LIS child creates its own
-obj%lis_ptr = LIS_VECTOR()
-#endif
-
 SELECT TYPE (obj2); CLASS IS (AbstractNodeField_)
   obj%dof = obj2%dof
 
@@ -561,11 +556,6 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 CALL AbstractFieldDeallocate(obj)
-
-#ifdef USE_LIS
-! the LIS child classes destroy the vector before this call
-obj%lis_ptr = LIS_VECTOR()
-#endif
 
 obj%isMaxTotalNodeNumForBCSet = math%no
 obj%maxTotalNodeNumForBC = math%zero_i

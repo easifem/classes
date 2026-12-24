@@ -19,25 +19,20 @@ USE ExceptionHandler_Class, ONLY: e
 USE FEDOF_Class, ONLY: FEDOF_
 USE FEDOF_Class, ONLY: FEDOFPointer_
 USE FEDomain_Class, ONLY: FEDomain_
-USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: DOF_FMT
-USE lis, ONLY: LIS_FALSE
-USE lis, ONLY: LIS_TRUE
-USE lis, ONLY: lis_vector_is_null
 USE LisOmpEngine_Class, ONLY: LisOmpEngine_
 USE Test_Method, ONLY: OK
 IMPLICIT NONE
 
 CHARACTER(*), PARAMETER :: tomlFileName = "BlockNodeFieldLis_test.toml"
-TYPE(LisOmpEngine_) :: lisEngine
-REAL(DFP) :: val
+TYPE(LisOmpEngine_) :: lis
 TYPE(FEDomain_) :: dom
 TYPE(FEDOF_), TARGET :: fedof, geofedof
 TYPE(FEDOFPointer_) :: fedofs(1), geofedofs(1)
 TYPE(BlockNodeFieldLis_) :: u, v
 
 CALL e%SetQuietMode(math%yes)
-CALL lisEngine%Initiate()
+CALL lis%Initiate()
 CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
 CALL fedof%ImportFromToml(tomlName="space", filename=tomlFileName, &
                           dom=dom)
@@ -56,20 +51,15 @@ CALL OK(u%IsInitiated(), "Initiate2: IsInitiated")
 CALL OK(u%SIZE() .EQ. 18, "Initiate2: Size")
 CALL OK(u%GetTotalPhysicalVars() .EQ. 2, "Initiate2: physical vars")
 CALL OK(u%GetEngineName() .EQ. "LIS_OMP", "Initiate2: engine LIS_OMP")
-CALL OK(lis_vector_is_null(u%lis_ptr) .EQ. LIS_FALSE, &
-        "Initiate2: LIS vector created")
+CALL OK(u%lis_ptr .NE. 0, "Initiate2: LIS vector created")
 
 ! Initiate by copying (obj_Initiate1)
 CALL v%Initiate(obj2=u)
 CALL OK(v%IsInitiated(), "Initiate1: IsInitiated")
 CALL OK(v%SIZE() .EQ. 18, "Initiate1: Size")
 CALL OK(v%GetEngineName() .EQ. "LIS_OMP", "Initiate1: engine LIS_OMP")
-CALL OK(lis_vector_is_null(v%lis_ptr) .EQ. LIS_FALSE, &
-        "Initiate1: LIS vector created")
-CALL u%SetAll(VALUE=1.0_DFP)
-CALL v%SetAll(VALUE=2.0_DFP)
-CALL u%GetSingle(indx=1, VALUE=val)
-CALL OK(ABS(val - 1.0_DFP) .LT. 1.0E-12_DFP, "Initiate1: own LIS vector")
+CALL OK(v%lis_ptr .NE. 0, "Initiate1: LIS vector created")
+CALL OK(v%lis_ptr .NE. u%lis_ptr, "Initiate1: own LIS vector")
 
 ! Initiate an initiated field again with another layout
 CALL u%Initiate( &
@@ -77,19 +67,17 @@ CALL u%Initiate( &
   timeCompo=[2, 2], tPhysicalVarNames=2, physicalVarNames=["U", "T"], &
   tNodes=[6, 6], tSize=36, fedof=fedofs, geofedof=geofedofs)
 CALL OK(u%SIZE() .EQ. 36, "Initiate2 again: Size")
-CALL OK(lis_vector_is_null(u%lis_ptr) .EQ. LIS_FALSE, &
-        "Initiate2 again: LIS vector created")
+CALL OK(u%lis_ptr .NE. 0, "Initiate2 again: LIS vector created")
 
 ! DEALLOCATE destroys the LIS vector
 CALL v%DEALLOCATE()
 CALL OK(.NOT. v%IsInitiated(), "DEALLOCATE: not initiated")
-CALL OK(lis_vector_is_null(v%lis_ptr) .EQ. LIS_TRUE, &
-        "DEALLOCATE: lis_ptr is null")
+CALL OK(v%lis_ptr .EQ. 0, "DEALLOCATE: lis_ptr = 0")
 CALL OK(u%SIZE() .EQ. 36, "DEALLOCATE: u unchanged")
 
 CALL u%DEALLOCATE()
 CALL fedof%DEALLOCATE()
 CALL geofedof%DEALLOCATE()
 CALL dom%DEALLOCATE()
-CALL lisEngine%DEALLOCATE()
+CALL lis%DEALLOCATE()
 END PROGRAM main

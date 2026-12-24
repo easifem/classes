@@ -45,9 +45,6 @@ USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: I4B
 USE GlobalData, ONLY: LGT
 USE HDF5File_Class, ONLY: HDF5File_
-#ifdef USE_LIS
-USE lis, ONLY: LIS_MATRIX
-#endif
 IMPLICIT NONE
 PRIVATE
 
@@ -94,17 +91,10 @@ PUBLIC :: AbstractMatrixFieldSetFEDOF
 !     they use `tempVec` (easifem/classes#704).
 !   - 2026-12-05: Removed the deferred method `GetDirichletBCSubMat`
 !     (easifem/classes#710).
-!   - 2026-12-24: Added `lis_ptr`, a LIS matrix. It was an integer in
-!     [[AbstractField_]].
 !
 ! See also: [[MatrixField_]], [[AbstractNodeField_]]
 
 TYPE, ABSTRACT, EXTENDS(AbstractField_) :: AbstractMatrixField_
-#ifdef USE_LIS
-  TYPE(LIS_MATRIX) :: lis_ptr
-  !! LIS matrix, used only by the engines `LIS_OMP` and `LIS_MPI`
-  !! `Initiate(obj2=...)` does not copy it, a LIS child makes its own
-#endif
   LOGICAL(LGT) :: isPmatInitiated = .FALSE.
   !! True if the preconditioning matrix is initiated
   CLASS(FEDOF_), POINTER :: rowFedof => NULL()

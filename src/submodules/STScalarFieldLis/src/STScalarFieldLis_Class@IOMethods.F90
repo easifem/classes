@@ -18,11 +18,9 @@
 SUBMODULE(STScalarFieldLis_Class) IOMethods
 USE AbstractNodeField_Class, ONLY: AbstractNodeFieldGetPointer
 USE Display_Method, ONLY: Display
-USE lis, ONLY: CHKERR
-USE lis, ONLY: LIS_FALSE
-USE lis, ONLY: lis_vector_gather
-USE lis, ONLY: lis_vector_is_null
 IMPLICIT NONE
+
+#include "lisf.h"
 
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: modName = "STScalarFieldLis_Class@IOMethods.F90"
@@ -49,14 +47,14 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 CALL Display(msg, unitno=unitno)
 
-ierr = lis_vector_is_null(obj%lis_ptr)
+CALL lis_vector_is_null(obj%lis_ptr, ierr)
 
 isok = ierr .EQ. LIS_FALSE
 CALL Display(isok, "obj%lis_ptr associated: ", unitno=unitno)
 
 IF (isok) THEN
   realvec => AbstractNodeFieldGetPointer(obj)
-  ierr = lis_vector_gather(obj%lis_ptr, realvec)
+  CALL lis_vector_gather(obj%lis_ptr, realvec, ierr)
 #ifdef DEBUG_VER
   CALL CHKERR(ierr)
 #endif

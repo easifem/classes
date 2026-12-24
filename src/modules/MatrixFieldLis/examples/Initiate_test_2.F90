@@ -27,8 +27,6 @@ USE FEDOF_Class, ONLY: FEDOF_
 USE FEDomain_Class, ONLY: FEDomain_
 USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: I4B
-USE lis, ONLY: LIS_FALSE
-USE lis, ONLY: lis_matrix_is_null
 USE LisOmpEngine_Class, ONLY: LisOmpEngine_
 USE MatrixFieldLis_Class, ONLY: MatrixFieldLis_
 USE ScalarFieldLis_Class, ONLY: ScalarFieldLis_
@@ -37,14 +35,14 @@ IMPLICIT NONE
 
 CHARACTER(*), PARAMETER :: tomlFileName = "Initiate_test_2.toml"
 REAL(DFP), PARAMETER :: tol = 1.0E-12_DFP
-TYPE(LisOmpEngine_) :: lisEngine
+TYPE(LisOmpEngine_) :: lis
 TYPE(FEDomain_) :: dom
 TYPE(FEDOF_), TARGET :: u1fedof, u2fedof, u1geofedof, u2geofedof
 TYPE(ScalarFieldLis_) :: u1, u2
 TYPE(MatrixFieldLis_) :: obj
 
 CALL e%SetQuietMode(math%yes)
-CALL lisEngine%Initiate()
+CALL lis%Initiate()
 CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
 CALL u1%ImportFromToml(fedof=u1fedof, geofedof=u1geofedof, dom=dom, &
                        filename=tomlFileName, tomlName="u1")
@@ -65,8 +63,8 @@ END BLOCK
 
 ! Test 2: the LIS matrix has 8 rows and its own pointer
 BLOCK
-  CALL OK(lis_matrix_is_null(obj%lis_ptr) .EQ. LIS_FALSE, &
-          "LIS: matrix is created")
+  CALL OK(obj%lis_ptr .NE. 0, "LIS: matrix is created")
+  CALL OK(obj%lis_ptr .NE. u2%lis_ptr, "LIS: not the vector of u2")
   CALL OK(obj%local_n .EQ. 8, "LIS: local_n = 8")
   CALL OK(obj%global_n .EQ. 8, "LIS: global_n = 8")
   CALL OK(ALL(obj%lis_ia .EQ. obj%mat%csr%IA - 1), "LIS: lis_ia = IA - 1")
@@ -118,5 +116,5 @@ CALL u2geofedof%DEALLOCATE()
 CALL u1fedof%DEALLOCATE()
 CALL u2fedof%DEALLOCATE()
 CALL dom%DEALLOCATE()
-CALL lisEngine%DEALLOCATE()
+CALL lis%DEALLOCATE()
 END PROGRAM main

@@ -18,9 +18,6 @@ USE FEDOF_Class, ONLY: FEDOF_
 USE FEDomain_Class, ONLY: FEDomain_
 USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: I4B
-USE lis, ONLY: LIS_FALSE
-USE lis, ONLY: LIS_TRUE
-USE lis, ONLY: lis_vector_is_null
 USE LisOmpEngine_Class, ONLY: LisOmpEngine_
 USE STScalarFieldLis_Class, ONLY: STScalarFieldLis_
 USE Test_Method, ONLY: OK
@@ -29,7 +26,7 @@ IMPLICIT NONE
 
 CHARACTER(*), PARAMETER :: tomlFileName = "STScalarFieldLis_test.toml"
 REAL(DFP), PARAMETER :: tol = 1.0E-12_DFP
-TYPE(LisOmpEngine_) :: lisEngine
+TYPE(LisOmpEngine_) :: lis
 TYPE(FEDomain_) :: dom
 TYPE(FEDOF_), TARGET :: fedof, geofedof
 TYPE(TimeFEDOF_), TARGET :: timefedof
@@ -38,7 +35,7 @@ REAL(DFP) :: found(12)
 INTEGER(I4B) :: tsize
 
 CALL e%SetQuietMode(math%yes)
-CALL lisEngine%Initiate()
+CALL lis%Initiate()
 CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
 CALL u%ImportFromToml(tomlName="u", filename=tomlFileName, &
                       fedof=fedof, geofedof=geofedof, &
@@ -55,16 +52,14 @@ END BLOCK
 
 ! Test 2: lis_ptr is reset
 BLOCK
-  CALL OK(lis_vector_is_null(v%lis_ptr) .EQ. LIS_TRUE, &
-          "Deallocate: lis_ptr is null")
+  CALL OK(v%lis_ptr .EQ. 0, "Deallocate: lis_ptr = 0")
 END BLOCK
 
 ! Test 3: initiate again
 BLOCK
   CALL v%Initiate(NAME="v", engine="LIS_OMP", fedof=fedof, &
                   geofedof=geofedof, timefedof=timefedof)
-  CALL OK(v%IsInitiated() .AND. &
-          lis_vector_is_null(v%lis_ptr) .EQ. LIS_FALSE, &
+  CALL OK(v%IsInitiated() .AND. v%lis_ptr .NE. 0, &
           "Deallocate: initiate again")
   CALL v%SetAll(VALUE=3.0_DFP)
   CALL v%GetMultiple(istart=1, iend=12, stride=1, VALUE=found, &
@@ -79,5 +74,5 @@ CALL timefedof%DEALLOCATE()
 CALL fedof%DEALLOCATE()
 CALL geofedof%DEALLOCATE()
 CALL dom%DEALLOCATE()
-CALL lisEngine%DEALLOCATE()
+CALL lis%DEALLOCATE()
 END PROGRAM main
