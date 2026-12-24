@@ -22,6 +22,7 @@ USE ElemshapeData_Method, ONLY: Elemsd_Set => Set
 USE ElemshapeData_Method, ONLY: Elemsd_SetNormal => SetNormal
 USE LineInterpolationUtility, ONLY: InterpolationPoint_Line_
 USE LineInterpolationUtility, ONLY: LagrangeEvalAll_Line_
+USE QuadraturePoint_Method, ONLY: GetPoints
 USE QuadraturePoint_Method, ONLY: GetQuadratureWeights_
 USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints
 USE ReallocateUtility, ONLY: Reallocate
@@ -118,7 +119,7 @@ CALL InterpolationPoint_Tetrahedron_( &
   alpha=obj%alpha(1), beta=obj%beta(1), lambda=obj%lambda(1))
 
 CALL LagrangeEvalAll_Tetrahedron_( &
-  order=order, x=quad%points(1:quad%txi, 1:nips), &
+  order=order, x=GetPoints(quad), &
   xij=obj%xij(1:indx(1), 1:indx(2)), refTetrahedron=refTet, &
   ans=obj%temp(:, :, 1), nrow=indx(3), ncol=indx(4), &
   coeff=obj%coeff(1:tdof, 1:tdof), firstCall=obj%firstCall, &
@@ -130,7 +131,7 @@ DO CONCURRENT(ii=1:indx(4), jj=1:indx(3))
 END DO
 
 CALL LagrangeGradientEvalAll_Tetrahedron_( &
-  order=order, x=quad%points(1:quad%txi, 1:nips), &
+  order=order, x=GetPoints(quad), &
   xij=obj%xij(1:indx(1), 1:indx(2)), ans=obj%temp, dim1=indx(5), &
   dim2=indx(6), dim3=indx(7), refTetrahedron=refTet, &
   coeff=obj%coeff(1:tdof, 1:tdof), firstCall=.FALSE., &
@@ -203,7 +204,7 @@ CALL InterpolationPoint_Triangle_( &
   alpha=obj%alpha(1), beta=obj%beta(1), lambda=obj%lambda(1))
 
 CALL LagrangeEvalAll_Triangle_( &
-  order=order, x=facetQuad%points(1:facetQuad%txi, 1:nips), &
+  order=order, x=GetPoints(facetQuad), &
   xij=obj%xij(1:indx(1), 1:indx(2)), refTriangle=obj%refelemDomain, &
   ans=obj%temp(:, :, 1), nrow=indx(3), ncol=indx(4), &
   coeff=obj%facetCoeff(1:tdof, 1:tdof), firstCall=.TRUE., &
@@ -215,7 +216,7 @@ DO CONCURRENT(ii=1:indx(4), jj=1:indx(3))
 END DO
 
 CALL LagrangeGradientEvalAll_Triangle_( &
-  order=order, x=facetQuad%points(1:facetQuad%txi, 1:nips), &
+  order=order, x=GetPoints(facetQuad), &
   xij=obj%xij(1:indx(1), 1:indx(2)), ans=obj%temp, dim1=indx(5), &
   dim2=indx(6), dim3=indx(7), refTriangle=obj%refelemDomain, &
   coeff=obj%facetCoeff(1:tdof, 1:tdof), firstCall=.FALSE., &
@@ -421,7 +422,7 @@ CHARACTER(*), PARAMETER :: myName = &
 
 INTEGER(I4B) :: nips, tdof, order, nsd, ii, jj, indx(4)
 REAL(DFP) :: xi1, xi2, t, js
-REAL(DFP), ALLOCATABLE :: coeff(:, :)
+REAL(DFP), ALLOCATABLE :: coeff(:, :), x(:)
 LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
@@ -463,7 +464,7 @@ CALL InterpolationPoint_Line_( &
 
 CALL LagrangeEvalAll_Line_( &
   order=order, xij=obj%xij(1:indx(1), 1:indx(2)), &
-  x=quad%points(1:1, 1:nips), coeff=coeff, firstCall=.TRUE., &
+  x=GetPoints(quad), coeff=coeff, firstCall=.TRUE., &
   basisType=obj%basisType(1), alpha=obj%alpha(1), beta=obj%beta(1), &
   lambda=obj%lambda(1), ans=obj%temp(:, :, 1), nrow=indx(3), ncol=indx(4))
 
@@ -482,8 +483,9 @@ END IF
 
 ! Map the points to the physical edge
 js = NORM2(xij(1:nsd, 2) - xij(1:nsd, 1)) / (xi2 - xi1)
+x = GetPoints(quad, dim=1)
 DO jj = 1, nips
-  t = (quad%points(1, jj) - xi1) / (xi2 - xi1)
+  t = (x(jj) - xi1) / (xi2 - xi1)
   elemsd%coord(1:nsd, jj) = (1.0_DFP - t) * xij(1:nsd, 1) + t * xij(1:nsd, 2)
   elemsd%js(jj) = js
 END DO

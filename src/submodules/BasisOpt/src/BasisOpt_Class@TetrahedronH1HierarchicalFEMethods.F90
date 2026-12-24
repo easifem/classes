@@ -22,6 +22,7 @@ USE ElemshapeData_Method, ONLY: Elemsd_Set => Set
 USE ElemshapeData_Method, ONLY: Elemsd_SetNormal => SetNormal
 USE LineInterpolationUtility, ONLY: HeirarchicalBasis_Line_
 USE LineInterpolationUtility, ONLY: HeirarchicalBasisGradient_Line_
+USE QuadraturePoint_Method, ONLY: GetPoints
 USE QuadraturePoint_Method, ONLY: GetQuadratureWeights_
 USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints
 USE ReallocateUtility, ONLY: Reallocate
@@ -86,7 +87,7 @@ CALL HeirarchicalBasis_Tetrahedron_( &
   pe3=obj%edgeOrder(3), pe4=obj%edgeOrder(4), pe5=obj%edgeOrder(5), &
   pe6=obj%edgeOrder(6), ps1=obj%faceOrder(1, 1), &
   ps2=obj%faceOrder(1, 2), ps3=obj%faceOrder(1, 3), &
-  ps4=obj%faceOrder(1, 4), xij=quad%points(1:3, 1:nips), &
+  ps4=obj%faceOrder(1, 4), xij=GetPoints(quad), &
   refTetrahedron=refTet, ans=obj%temp(:, :, 1), &
   nrow=indx(1), ncol=indx(2), faceOrient=obj%faceOrient, &
   edgeOrient=obj%edgeOrient)
@@ -100,7 +101,7 @@ CALL HeirarchicalBasisGradient_Tetrahedron_( &
   pe3=obj%edgeOrder(3), pe4=obj%edgeOrder(4), pe5=obj%edgeOrder(5), &
   pe6=obj%edgeOrder(6), ps1=obj%faceOrder(1, 1), &
   ps2=obj%faceOrder(1, 2), ps3=obj%faceOrder(1, 3), &
-  ps4=obj%faceOrder(1, 4), xij=quad%points(1:3, 1:nips), &
+  ps4=obj%faceOrder(1, 4), xij=GetPoints(quad), &
   refTetrahedron=refTet, ans=obj%temp, dim1=indx(3), &
   dim2=indx(4), dim3=indx(5), faceOrient=obj%faceOrient, &
   edgeOrient=obj%edgeOrient)
@@ -217,7 +218,7 @@ CALL Reallocate(obj%temp, nips, tdof, 3, isExpand=.TRUE., expandFactor=2_I4B)
 
 CALL HeirarchicalBasis_Triangle_( &
   order=p, pe1=ord(1), pe2=ord(2), pe3=ord(3), &
-  xij=facetQuad%points(1:2, 1:nips), refTriangle=obj%refelemDomain, &
+  xij=GetPoints(facetQuad), refTriangle=obj%refelemDomain, &
   edgeOrient1=orient(1), edgeOrient2=orient(2), edgeOrient3=orient(3), &
   faceOrient=obj%faceOrient(1:2, localFaceNumber), &
   ans=obj%temp(:, :, 1), nrow=indx(1), ncol=indx(2))
@@ -228,7 +229,7 @@ END DO
 
 CALL HeirarchicalBasisGradient_Triangle_( &
   order=p, pe1=ord(1), pe2=ord(2), pe3=ord(3), &
-  xij=facetQuad%points(1:2, 1:nips), edgeOrient1=orient(1), &
+  xij=GetPoints(facetQuad), edgeOrient1=orient(1), &
   edgeOrient2=orient(2), edgeOrient3=orient(3), &
   faceOrient=obj%faceOrient(1:2, localFaceNumber), &
   refTriangle=obj%refelemDomain, ans=obj%temp, tsize1=indx(3), &
@@ -311,6 +312,7 @@ LOGICAL(LGT) :: isok
 
 INTEGER(I4B) :: order, tdof, nips, nsd, ii, jj, indx(3)
 REAL(DFP) :: xi1, side, t, js
+REAL(DFP), ALLOCATABLE :: x(:)
 CHARACTER(6) :: refLine
 
 #ifdef DEBUG_VER
@@ -353,7 +355,7 @@ side = obj%refelemCoord(1, 2) - xi1
 CALL Reallocate(obj%temp, nips, tdof, 3, isExpand=.TRUE., expandFactor=2_I4B)
 
 CALL HeirarchicalBasis_Line_( &
-  order=order, xij=quad%points(1:1, 1:nips), refLine=refLine, &
+  order=order, xij=GetPoints(quad), refLine=refLine, &
   orient=obj%edgeOrient(localEdgeNumber), ans=obj%temp(:, :, 1), &
   nrow=indx(1), ncol=indx(2))
 
@@ -362,7 +364,7 @@ DO CONCURRENT(ii=1:tdof, jj=1:nips)
 END DO
 
 CALL HeirarchicalBasisGradient_Line_( &
-  order=order, xij=quad%points(1:1, 1:nips), refLine=refLine, &
+  order=order, xij=GetPoints(quad), refLine=refLine, &
   orient=obj%edgeOrient(localEdgeNumber), ans=obj%temp, &
   dim1=indx(1), dim2=indx(2), dim3=indx(3))
 
@@ -372,8 +374,9 @@ END DO
 
 ! Map the points to the physical edge
 js = NORM2(xij(1:nsd, 2) - xij(1:nsd, 1)) / side
+x = GetPoints(quad, dim=1)
 DO jj = 1, nips
-  t = (quad%points(1, jj) - xi1) / side
+  t = (x(jj) - xi1) / side
   elemsd%coord(1:nsd, jj) = (1.0_DFP - t) * xij(1:nsd, 1) + t * xij(1:nsd, 2)
   elemsd%js(jj) = js
 END DO

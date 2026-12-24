@@ -31,8 +31,10 @@ USE LineInterpolationUtility, ONLY: QuadraturePoint_Line_
 USE QuadrangleInterpolationUtility, ONLY: HeirarchicalBasis_Quadrangle_
 USE QuadrangleInterpolationUtility, ONLY: &
   HeirarchicalBasisGradient_Quadrangle_
+USE QuadraturePoint_Method, ONLY: GetPoints
 USE QuadraturePoint_Method, ONLY: GetQuadratureWeights_
 USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints
+USE QuadraturePoint_Method, ONLY: QuadPoint_Initiate => Initiate
 USE ReallocateUtility, ONLY: Reallocate
 USE SwapUtility, ONLY: SWAP_
 IMPLICIT NONE
@@ -86,7 +88,7 @@ CALL Reallocate(obj%temp, nips, tdof, 3, isExpand=.TRUE., expandFactor=2_I4B)
 
 CALL HeirarchicalBasis_Hexahedron_( &
   cellOrder=obj%cellOrder, faceOrder=obj%faceOrder, &
-  edgeOrder=obj%edgeOrder, xij=quad%points(1:3, 1:nips), &
+  edgeOrder=obj%edgeOrder, xij=GetPoints(quad), &
   ans=obj%temp(:, :, 1), nrow=indx(1), ncol=indx(2), &
   edgeOrient=obj%edgeOrient, faceOrient=obj%faceOrient)
 
@@ -96,7 +98,7 @@ END DO
 
 CALL HeirarchicalBasisGradient_Hexahedron_( &
   cellOrder=obj%cellOrder, faceOrder=obj%faceOrder, &
-  edgeOrder=obj%edgeOrder, xij=quad%points(1:3, 1:nips), &
+  edgeOrder=obj%edgeOrder, xij=GetPoints(quad), &
   ans=obj%temp, dim1=indx(3), dim2=indx(4), dim3=indx(5), &
   edgeOrient=obj%edgeOrient, faceOrient=obj%faceOrient)
 
@@ -193,7 +195,7 @@ CALL Reallocate(obj%temp, nips, tdof, 3, isExpand=.TRUE., expandFactor=2_I4B)
 ! 2-3, 3-4 and 4-1
 CALL HeirarchicalBasis_Quadrangle_( &
   pb=p, qb=q, pe3=ord(1), pe4=ord(3), qe1=ord(4), qe2=ord(2), &
-  xij=facetQuad%points(1:2, 1:nips), pe3Orient=orient(1), &
+  xij=GetPoints(facetQuad), pe3Orient=orient(1), &
   pe4Orient=orient(3), qe1Orient=orient(4), qe2Orient=orient(2), &
   faceOrient=obj%faceOrient(1:3, localFaceNumber), &
   ans=obj%temp(:, :, 1), nrow=indx(1), ncol=indx(2))
@@ -204,7 +206,7 @@ END DO
 
 CALL HeirarchicalBasisGradient_Quadrangle_( &
   pb=p, qb=q, pe3=ord(1), pe4=ord(3), qe1=ord(4), qe2=ord(2), &
-  xij=facetQuad%points(1:2, 1:nips), pe3Orient=orient(1), &
+  xij=GetPoints(facetQuad), pe3Orient=orient(1), &
   pe4Orient=orient(3), qe1Orient=orient(4), qe2Orient=orient(2), &
   faceOrient=obj%faceOrient(1:3, localFaceNumber), &
   ans=obj%temp, dim1=indx(3), dim2=indx(4), dim3=indx(5))
@@ -287,6 +289,7 @@ REAL(DFP), PARAMETER :: lineCoord(1, 2) = RESHAPE( &
 INTEGER(I4B) :: ax, order, tdof, nips, nsd, ii, jj, indx(3), qorder(3), &
                 qtype(3), qnips(3)
 REAL(DFP) :: t, js, qalpha(3), qbeta(3), qlambda(3)
+REAL(DFP), ALLOCATABLE :: x(:)
 LOGICAL(LGT) :: isOrder
 
 #ifdef DEBUG_VER
@@ -319,12 +322,11 @@ nips = qnips(ax)
 IF (isOrder) nips = QuadratureNumber_Line(order=qorder(ax), &
                                           quadType=qtype(ax))
 
-CALL Reallocate(quad%points, 2, nips)
+CALL QuadPoint_Initiate(obj=quad, tXi=1_I4B, tpoints=nips)
 CALL QuadraturePoint_Line_( &
   nips=[nips], quadType=qtype(ax), layout="INCREASING", xij=lineCoord, &
   alpha=qalpha(ax), beta=qbeta(ax), lambda=qlambda(ax), ans=quad%points, &
   nrow=indx(1), ncol=indx(2))
-quad%txi = 1
 
 tdof = order + 1
 nsd = obj%nsd
@@ -335,7 +337,7 @@ CALL GetQuadratureWeights_(obj=quad, weights=elemsd%ws, tsize=nips)
 CALL Reallocate(obj%temp, nips, tdof, 3, isExpand=.TRUE., expandFactor=2_I4B)
 
 CALL HeirarchicalBasis_Line_( &
-  order=order, xij=quad%points(1:1, 1:nips), refLine="BIUNIT", &
+  order=order, xij=GetPoints(quad), refLine="BIUNIT", &
   orient=obj%edgeOrient(localEdgeNumber), ans=obj%temp(:, :, 1), &
   nrow=indx(1), ncol=indx(2))
 
@@ -344,7 +346,7 @@ DO CONCURRENT(ii=1:tdof, jj=1:nips)
 END DO
 
 CALL HeirarchicalBasisGradient_Line_( &
-  order=order, xij=quad%points(1:1, 1:nips), refLine="BIUNIT", &
+  order=order, xij=GetPoints(quad), refLine="BIUNIT", &
   orient=obj%edgeOrient(localEdgeNumber), ans=obj%temp, &
   dim1=indx(1), dim2=indx(2), dim3=indx(3))
 
@@ -354,8 +356,9 @@ END DO
 
 ! Map the points to the physical edge
 js = 0.5_DFP * NORM2(xij(1:nsd, 2) - xij(1:nsd, 1))
+x = GetPoints(quad, dim=1)
 DO jj = 1, nips
-  t = 0.5_DFP * (1.0_DFP + quad%points(1, jj))
+  t = 0.5_DFP * (1.0_DFP + x(jj))
   elemsd%coord(1:nsd, jj) = (1.0_DFP - t) * xij(1:nsd, 1) + t * xij(1:nsd, 2)
   elemsd%js(jj) = js
 END DO

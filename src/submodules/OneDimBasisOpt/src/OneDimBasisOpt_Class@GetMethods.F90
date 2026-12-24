@@ -27,6 +27,7 @@ USE LineInterpolationUtility, ONLY: HeirarchicalBasis_Line_
 USE LineInterpolationUtility, ONLY: HeirarchicalBasisGradient_Line_
 USE LineInterpolationUtility, ONLY: OrthogonalBasis_Line_
 USE LineInterpolationUtility, ONLY: OrthogonalBasisGradient_Line_
+USE QuadraturePoint_Method, ONLY: GetPoints
 USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints
 USE QuadraturePoint_Method, ONLY: GetQuadratureWeights_
 USE QuadraturePoint_Method, ONLY: QuadraturePoint_Initiate => Initiate
@@ -368,7 +369,7 @@ CALL e%RaiseDebug(modName//'::'//myName//' - '// &
 
 CALL LagrangeEvalAll_Line_( &
   order=obj%order, &
-  x=quad%points(1:quad%txi, 1:nips), &
+  x=GetPoints(quad), &
   xij=obj%xij(1:indx(1), 1:indx(2)), &
   ans=obj%temp(:, :, 1), &
   nrow=indx(3), ncol=indx(4), &
@@ -389,7 +390,7 @@ END DO
 
 CALL LagrangeGradientEvalAll_Line_( &
   order=obj%order, &
-  x=quad%points(1:quad%txi, 1:nips), &
+  x=GetPoints(quad), &
   xij=obj%xij(1:indx(1), 1:indx(2)), &
   ans=obj%temp, &
   dim1=indx(5), dim2=indx(6), dim3=indx(7), &
@@ -406,7 +407,7 @@ CALL SWAP_(a=elemsd%dNdXi, b=obj%temp(1:indx(5), 1:indx(6), 1:indx(7)), &
 ! Laplacian
 CALL LagrangeLaplacianEvalAll_Line_( &
   order=obj%order, &
-  x=quad%points(1:quad%txi, 1:nips), &
+  x=GetPoints(quad), &
   xij=obj%xij(1:indx(1), 1:indx(2)), &
   ans=obj%temp(:, :, 1), &
   nrow=indx(8), ncol=indx(9), &
@@ -463,7 +464,7 @@ CALL GetQuadratureWeights_(obj=quad, weights=elemsd%ws, tsize=nips)
 CALL Reallocate(obj%temp, nips, tdof, 3, isExpand=.TRUE., expandFactor=2_I4B)
 
 CALL HeirarchicalBasis_Line_( &
-  order=obj%order, xij=quad%points(1:quad%txi, 1:nips), &
+  order=obj%order, xij=GetPoints(quad), &
   refLine=obj%refelemDomain, orient=obj%cellOrient, ans=obj%temp(:, :, 1), &
   nrow=indx(3), ncol=indx(4))
 
@@ -472,7 +473,7 @@ DO CONCURRENT(ii=1:indx(4), jj=1:indx(3))
 END DO
 
 CALL HeirarchicalBasisGradient_Line_( &
-  order=obj%order, xij=quad%points(1:quad%txi, 1:nips), &
+  order=obj%order, xij=GetPoints(quad), &
   refLine=obj%refelemDomain, orient=obj%cellOrient, &
   ans=obj%temp, dim1=indx(5), dim2=indx(6), dim3=indx(7))
 
@@ -519,7 +520,7 @@ CALL GetQuadratureWeights_(obj=quad, weights=elemsd%ws, tsize=nips)
 CALL Reallocate(obj%temp, nips, tdof, 3, isExpand=.TRUE., expandFactor=2_I4B)
 
 CALL OrthogonalBasis_Line_( &
-  order=obj%order, xij=quad%points(1:quad%txi, 1:nips), &
+  order=obj%order, xij=GetPoints(quad), &
   refLine=obj%refelemDomain, basisType=obj%basisType, ans=obj%temp(:, :, 1), &
   nrow=indx(3), ncol=indx(4), alpha=obj%alpha, beta=obj%beta, &
   lambda=obj%lambda)
@@ -529,7 +530,7 @@ DO CONCURRENT(ii=1:indx(4), jj=1:indx(3))
 END DO
 
 CALL OrthogonalBasisGradient_Line_( &
-  order=obj%order, xij=quad%points(1:quad%txi, 1:nips), &
+  order=obj%order, xij=GetPoints(quad), &
   refLine=obj%refelemDomain, basisType=obj%basisType, ans=obj%temp, &
   dim1=indx(5), dim2=indx(6), dim3=indx(7), alpha=obj%alpha, &
   beta=obj%beta, lambda=obj%lambda)

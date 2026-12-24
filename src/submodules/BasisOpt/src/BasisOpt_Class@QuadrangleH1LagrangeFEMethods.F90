@@ -27,6 +27,7 @@ USE QuadrangleInterpolationUtility, ONLY: IJ2VEFC_Quadrangle_AntiClockwise
 USE QuadrangleInterpolationUtility, ONLY: InterpolationPoint_Quadrangle_
 USE QuadrangleInterpolationUtility, ONLY: LagrangeEvalAll_Quadrangle_
 USE QuadrangleInterpolationUtility, ONLY: LagrangeGradientEvalAll_Quadrangle_
+USE QuadraturePoint_Method, ONLY: GetPoints
 USE QuadraturePoint_Method, ONLY: GetQuadratureWeights_
 USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints
 USE ReallocateUtility, ONLY: Reallocate
@@ -115,7 +116,7 @@ CALL InterpolationPoint_Quadrangle_( &
 ! order, x, xij, ans, nrow, ncol, coeff, xx, firstCall, basisType, alpha, &
 ! beta, lambda)
 CALL LagrangeEvalAll_Quadrangle_( &
-  order=p, x=quad%points(1:quad%txi, 1:nips), &
+  order=p, x=GetPoints(quad), &
   xx=obj%xx(1:nips, 1:tdof), xij=obj%xij(1:indx(1), 1:indx(2)), &
   ans=obj%temp(:, :, 1), nrow=indx(3), ncol=indx(4), &
   coeff=obj%coeff(1:tdof, 1:tdof), firstCall=obj%firstCall, &
@@ -129,7 +130,7 @@ END DO
 ! order, x, xij, ans, dim1, dim2, dim3, coeff, firstCall, basisType, &
 ! alpha, beta, lambda
 CALL LagrangeGradientEvalAll_Quadrangle_( &
-  order=p, x=quad%points(1:quad%txi, 1:nips), &
+  order=p, x=GetPoints(quad), &
   xij=obj%xij(1:indx(1), 1:indx(2)), ans=obj%temp, dim1=indx(5), &
   dim2=indx(6), dim3=indx(7), coeff=obj%coeff(1:tdof, 1:tdof), &
   firstCall=.FALSE., basisType=obj%basisType(1), alpha=obj%alpha(1), &
@@ -174,11 +175,15 @@ SUBROUTINE GetAnisotropicShapes(obj, quad, p, q, nips, elemsd)
   !! Shape data, already allocated. The routine sets `N` and `dNdXi`.
 
   REAL(DFP) :: xnode(1, p + 1), ynode(1, q + 1), lineCoord(1, 2)
+  REAL(DFP) :: x(1, nips), y(1, nips)
   REAL(DFP) :: nx(nips, p + 1), ny(nips, q + 1)
   REAL(DFP) :: dnx(nips, p + 1, 1), dny(nips, q + 1, 1)
   REAL(DFP) :: xindx(p + 1, q + 1), yindx(p + 1, q + 1)
   REAL(DFP) :: lattice(2, (p + 1) * (q + 1))
   INTEGER(I4B) :: ii, jj, kk, ips, dims(3)
+
+  x(1, 1:nips) = GetPoints(quad, dim=1)
+  y(1, 1:nips) = GetPoints(quad, dim=2)
 
   ! Line functions in x, the side from vertex 1 to vertex 2
   lineCoord(1, 1:2) = obj%refelemCoord(1, 1:2)
@@ -189,12 +194,12 @@ SUBROUTINE GetAnisotropicShapes(obj, quad, p, q, nips, elemsd)
     ans=xnode, nrow=dims(1), ncol=dims(2))
 
   CALL LagrangeEvalAll_Line_( &
-    order=p, x=quad%points(1:1, 1:nips), xij=xnode, &
+    order=p, x=x, xij=xnode, &
     basisType=obj%basisType(1), alpha=obj%alpha(1), beta=obj%beta(1), &
     lambda=obj%lambda(1), ans=nx, nrow=dims(1), ncol=dims(2))
 
   CALL LagrangeGradientEvalAll_Line_( &
-    order=p, x=quad%points(1:1, 1:nips), xij=xnode, &
+    order=p, x=x, xij=xnode, &
     basisType=obj%basisType(1), alpha=obj%alpha(1), beta=obj%beta(1), &
     lambda=obj%lambda(1), ans=dnx, dim1=dims(1), dim2=dims(2), dim3=dims(3))
 
@@ -207,12 +212,12 @@ SUBROUTINE GetAnisotropicShapes(obj, quad, p, q, nips, elemsd)
     ans=ynode, nrow=dims(1), ncol=dims(2))
 
   CALL LagrangeEvalAll_Line_( &
-    order=q, x=quad%points(2:2, 1:nips), xij=ynode, &
+    order=q, x=y, xij=ynode, &
     basisType=obj%basisType(1), alpha=obj%alpha(1), beta=obj%beta(1), &
     lambda=obj%lambda(1), ans=ny, nrow=dims(1), ncol=dims(2))
 
   CALL LagrangeGradientEvalAll_Line_( &
-    order=q, x=quad%points(2:2, 1:nips), xij=ynode, &
+    order=q, x=y, xij=ynode, &
     basisType=obj%basisType(1), alpha=obj%alpha(1), beta=obj%beta(1), &
     lambda=obj%lambda(1), ans=dny, dim1=dims(1), dim2=dims(2), dim3=dims(3))
 
@@ -384,7 +389,7 @@ CALL InterpolationPoint_Line_( &
 
 CALL LagrangeEvalAll_Line_( &
   order=order, xij=obj%xij(1:indx(1), 1:indx(2)), &
-  x=facetQuad%points(1:facetQuad%txi, 1:nips), &
+  x=GetPoints(facetQuad), &
   coeff=obj%facetCoeff(1:tdof, 1:tdof), xx=obj%xx, firstCall=.TRUE., &
   basisType=obj%basisType(1), alpha=obj%alpha(1), beta=obj%beta(1), &
   lambda=obj%lambda(1), ans=obj%temp(:, :, 1), nrow=indx(3), ncol=indx(4))
@@ -394,7 +399,7 @@ DO CONCURRENT(ii=1:indx(4), jj=1:indx(3))
 END DO
 
 CALL LagrangeGradientEvalAll_Line_( &
-  order=order, x=facetQuad%points(1:facetQuad%txi, 1:nips), &
+  order=order, x=GetPoints(facetQuad), &
   xij=obj%xij(1:indx(1), 1:indx(2)), &
   ans=obj%temp, dim1=indx(5), dim2=indx(6), dim3=indx(7), &
   coeff=obj%facetCoeff(1:tdof, 1:tdof), firstCall=.FALSE., &
