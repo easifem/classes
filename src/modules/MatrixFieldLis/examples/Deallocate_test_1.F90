@@ -18,9 +18,6 @@ USE ExceptionHandler_Class, ONLY: e
 USE FEDOF_Class, ONLY: FEDOF_
 USE FEDomain_Class, ONLY: FEDomain_
 USE GlobalData, ONLY: DFP
-USE lis, ONLY: LIS_FALSE
-USE lis, ONLY: lis_matrix_is_null
-USE lis, ONLY: LIS_TRUE
 USE LisOmpEngine_Class, ONLY: LisOmpEngine_
 USE MatrixFieldLis_Class, ONLY: MatrixFieldLis_
 USE ScalarFieldLis_Class, ONLY: ScalarFieldLis_
@@ -28,14 +25,14 @@ USE Test_Method, ONLY: OK
 IMPLICIT NONE
 
 CHARACTER(*), PARAMETER :: tomlFileName = "MatrixFieldLis_test.toml"
-TYPE(LisOmpEngine_) :: lisEngine
+TYPE(LisOmpEngine_) :: lis
 TYPE(FEDomain_) :: dom
 TYPE(FEDOF_), TARGET :: fedof, geofedof
 TYPE(ScalarFieldLis_) :: u
 TYPE(MatrixFieldLis_) :: obj
 
 CALL e%SetQuietMode(math%yes)
-CALL lisEngine%Initiate()
+CALL lis%Initiate()
 CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
 CALL u%ImportFromToml(fedof=fedof, geofedof=geofedof, dom=dom, &
                       filename=tomlFileName, tomlName="u")
@@ -46,8 +43,7 @@ CALL obj%ApplyDirichletBC(dbcPtrs=[1, 2])
 
 ! Test 1: the LIS submatrix exists before DEALLOCATE
 BLOCK
-  CALL OK(lis_matrix_is_null(obj%submat_lis_ptr) .EQ. LIS_FALSE, &
-          "before: LIS submatrix exists")
+  CALL OK(obj%submat_lis_ptr .NE. 0, "before: LIS submatrix exists")
   CALL OK(ALLOCATED(obj%submat_lis_ia), "before: submat_lis_ia")
 END BLOCK
 
@@ -61,8 +57,7 @@ BLOCK
           "DEALLOCATE: submat_lis_ia")
   CALL OK(.NOT. ALLOCATED(obj%submat_lis_ja), &
           "DEALLOCATE: submat_lis_ja")
-  CALL OK(lis_matrix_is_null(obj%submat_lis_ptr) .EQ. LIS_TRUE, &
-          "DEALLOCATE: submat_lis_ptr is null")
+  CALL OK(obj%submat_lis_ptr .EQ. 0, "DEALLOCATE: submat_lis_ptr = 0")
   CALL OK(obj%submat_is .EQ. 0, "DEALLOCATE: submat_is = 0")
   CALL OK(obj%submat_ie .EQ. 0, "DEALLOCATE: submat_ie = 0")
 END BLOCK
@@ -71,10 +66,8 @@ END BLOCK
 BLOCK
   CALL obj%Initiate(obj2=u)
   CALL OK(obj%IsInitiated(), "initiate again: IsInitiated")
-  CALL OK(lis_matrix_is_null(obj%lis_ptr) .EQ. LIS_FALSE, &
-          "initiate again: LIS matrix")
-  CALL OK(lis_matrix_is_null(obj%submat_lis_ptr) .EQ. LIS_TRUE, &
-          "initiate again: no LIS submatrix")
+  CALL OK(obj%lis_ptr .NE. 0, "initiate again: LIS matrix")
+  CALL OK(obj%submat_lis_ptr .EQ. 0, "initiate again: no LIS submatrix")
 END BLOCK
 
 ! Test 4: DEALLOCATE twice does nothing the second time
@@ -88,5 +81,5 @@ CALL u%DEALLOCATE()
 CALL fedof%DEALLOCATE()
 CALL geofedof%DEALLOCATE()
 CALL dom%DEALLOCATE()
-CALL lisEngine%DEALLOCATE()
+CALL lis%DEALLOCATE()
 END PROGRAM main

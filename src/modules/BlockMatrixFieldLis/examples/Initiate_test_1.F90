@@ -19,22 +19,20 @@ USE BlockMatrixFieldLis_Class, ONLY: BlockMatrixFieldLis_
 USE ExceptionHandler_Class, ONLY: e
 USE FEDOF_Class, ONLY: FEDOF_
 USE FEDomain_Class, ONLY: FEDomain_
-USE lis, ONLY: LIS_FALSE
-USE lis, ONLY: lis_matrix_is_null
 USE LisOmpEngine_Class, ONLY: LisOmpEngine_
 USE ScalarFieldLis_Class, ONLY: ScalarFieldLis_
 USE Test_Method, ONLY: OK
 IMPLICIT NONE
 
 CHARACTER(*), PARAMETER :: tomlFileName = "BlockMatrixFieldLis_test.toml"
-TYPE(LisOmpEngine_) :: lisEngine
+TYPE(LisOmpEngine_) :: lis
 TYPE(FEDomain_) :: dom
 TYPE(FEDOF_), TARGET :: fedof, geofedof
 TYPE(ScalarFieldLis_) :: u
 TYPE(BlockMatrixFieldLis_) :: obj
 
 CALL e%SetQuietMode(math%yes)
-CALL lisEngine%Initiate()
+CALL lis%Initiate()
 CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
 CALL u%ImportFromToml(fedof=fedof, geofedof=geofedof, dom=dom, &
                       filename=tomlFileName, tomlName="u")
@@ -46,8 +44,7 @@ BLOCK
   CALL OK(ALL(obj%SHAPE() .EQ. [6, 6]), "Initiate: shape = [6, 6]")
   CALL OK(obj%mat%csr%nnz .EQ. 28, "Initiate: nnz = 28")
   CALL OK(obj%GetEngineName() .EQ. "LIS_OMP", "Initiate: engine")
-  CALL OK(lis_matrix_is_null(obj%lis_ptr) .EQ. LIS_FALSE, &
-          "Initiate: LIS matrix is created")
+  CALL OK(obj%lis_ptr .NE. 0, "Initiate: LIS matrix is created")
 END BLOCK
 
 ! Test 2: the LIS arrays are the zero-based CSR arrays
@@ -70,5 +67,5 @@ CALL u%DEALLOCATE()
 CALL fedof%DEALLOCATE()
 CALL geofedof%DEALLOCATE()
 CALL dom%DEALLOCATE()
-CALL lisEngine%DEALLOCATE()
+CALL lis%DEALLOCATE()
 END PROGRAM main

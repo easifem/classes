@@ -14,8 +14,7 @@ USE FEDOF_Class, ONLY: FEDOF_
 USE FEDomain_Class, ONLY: FEDomain_
 USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: I4B
-USE lis, ONLY: LIS_TRUE
-USE lis, ONLY: lis_vector_is_null
+USE GlobalData, ONLY: INT64
 USE LisOmpEngine_Class, ONLY: LisOmpEngine_
 USE ScalarFieldLis_Class, ONLY: ScalarFieldLis_
 USE Test_Method, ONLY: OK
@@ -23,13 +22,13 @@ IMPLICIT NONE
 
 CHARACTER(*), PARAMETER :: tomlFileName = "ScalarFieldLis_test.toml"
 REAL(DFP), PARAMETER :: tol = 1.0E-12_DFP
-TYPE(LisOmpEngine_) :: lisEngine
+TYPE(LisOmpEngine_) :: lis
 TYPE(FEDomain_) :: dom
 TYPE(FEDOF_), TARGET :: fedof, geofedof
 TYPE(ScalarFieldLis_) :: u
 
 CALL e%SetQuietMode(math%yes)
-CALL lisEngine%Initiate()
+CALL lis%Initiate()
 CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
 CALL u%ImportFromToml(fedof=fedof, geofedof=geofedof, dom=dom, &
                       filename=tomlFileName, tomlName="u")
@@ -38,8 +37,7 @@ CALL u%ImportFromToml(fedof=fedof, geofedof=geofedof, dom=dom, &
 BLOCK
   CALL u%DEALLOCATE()
   CALL OK(.NOT. u%IsInitiated(), "DEALLOCATE: not initiated")
-  CALL OK(lis_vector_is_null(u%lis_ptr) .EQ. LIS_TRUE, &
-          "DEALLOCATE: lis_ptr is null")
+  CALL OK(u%lis_ptr .EQ. 0_INT64, "DEALLOCATE: lis_ptr = 0")
   CALL OK(u%SIZE() .EQ. 0, "DEALLOCATE: Size = 0")
 END BLOCK
 
@@ -47,8 +45,7 @@ END BLOCK
 BLOCK
   CALL u%DEALLOCATE()
   CALL OK(.NOT. u%IsInitiated(), "DEALLOCATE twice: not initiated")
-  CALL OK(lis_vector_is_null(u%lis_ptr) .EQ. LIS_TRUE, &
-          "DEALLOCATE twice: lis_ptr is null")
+  CALL OK(u%lis_ptr .EQ. 0_INT64, "DEALLOCATE twice: lis_ptr = 0")
 END BLOCK
 
 ! Test 3: the field can be initiated again and used
@@ -71,5 +68,5 @@ CALL u%DEALLOCATE()
 CALL fedof%DEALLOCATE()
 CALL geofedof%DEALLOCATE()
 CALL dom%DEALLOCATE()
-CALL lisEngine%DEALLOCATE()
+CALL lis%DEALLOCATE()
 END PROGRAM main

@@ -66,6 +66,7 @@ CALL Display(obj%global_n, msg='global_n: ', unitNo=unitNo)
 CALL Display(obj%local_n, msg='local_n: ', unitNo=unitNo)
 CALL Display(obj%is, msg='is: ', unitNo=unitNo)
 CALL Display(obj%ie, msg='ie: ', unitNo=unitNo)
+CALL Display(obj%lis_ptr, msg='lis_ptr: ', unitNo=unitNo)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

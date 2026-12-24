@@ -19,6 +19,8 @@ SUBMODULE(MatrixFieldLis_Class) IOMethods
 USE Display_Method, ONLY: Display
 IMPLICIT NONE
 
+#include "lisf.h"
+
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: modName = &
                            "MatrixFieldLis_Class@IOMethods.F90"

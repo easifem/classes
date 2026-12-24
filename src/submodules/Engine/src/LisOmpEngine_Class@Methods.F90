@@ -19,10 +19,9 @@
 SUBMODULE(LisOmpEngine_Class) Methods
 USE EngineOpt_Class, ONLY: TypeEngineOpt
 USE Display_Method, ONLY: Display
-USE lis, ONLY: CHKERR
-USE lis, ONLY: lis_finalize
-USE lis, ONLY: lis_initialize
 IMPLICIT NONE
+
+#include "lisf.h"
 
 INTEGER(I4B), SAVE :: totalActive = 0_I4B
 !! number of initiated engines; Lis runs while it is positive
@@ -48,7 +47,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 IF (.NOT. obj%isInitiated) THEN
 
   IF (totalActive .EQ. 0_I4B) THEN
-    ierr = lis_initialize()
+    CALL lis_initialize(ierr)
 
 #ifdef DEBUG_VER
     CALL CHKERR(ierr)
@@ -87,7 +86,7 @@ IF (obj%isInitiated) THEN
   totalActive = totalActive - 1_I4B
 
   IF (totalActive .EQ. 0_I4B) THEN
-    ierr = lis_finalize()
+    CALL lis_finalize(ierr)
 
 #ifdef DEBUG_VER
     CALL CHKERR(ierr)

@@ -16,8 +16,6 @@ USE FEDomain_Class, ONLY: FEDomain_
 USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: I4B
 USE HDF5File_Class, ONLY: HDF5File_
-USE lis, ONLY: LIS_FALSE
-USE lis, ONLY: lis_vector_is_null
 USE LisOmpEngine_Class, ONLY: LisOmpEngine_
 USE STVectorFieldLis_Class, ONLY: STVectorFieldLis_
 USE Test_Method, ONLY: OK
@@ -27,7 +25,7 @@ IMPLICIT NONE
 CHARACTER(*), PARAMETER :: tomlFileName = "STVectorFieldLis_test.toml"
 CHARACTER(*), PARAMETER :: h5FileName = "Export_test_1.h5"
 REAL(DFP), PARAMETER :: tol = 1.0E-12_DFP
-TYPE(LisOmpEngine_) :: lisEngine
+TYPE(LisOmpEngine_) :: lis
 TYPE(FEDomain_) :: dom
 TYPE(FEDOF_), TARGET :: fedof, geofedof
 TYPE(TimeFEDOF_), TARGET :: timefedof
@@ -37,7 +35,7 @@ REAL(DFP) :: found(24), found2(24)
 INTEGER(I4B) :: tsize, ii, s, t
 
 CALL e%SetQuietMode(math%yes)
-CALL lisEngine%Initiate()
+CALL lis%Initiate()
 CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
 CALL u%ImportFromToml(tomlName="u", filename=tomlFileName, &
                       fedof=fedof, geofedof=geofedof, &
@@ -67,8 +65,8 @@ CALL OK(v%IsInitiated(), "Import: IsInitiated")
 CALL OK(v%spaceCompo .EQ. 2 .AND. v%timeCompo .EQ. 2, &
         "Import: components")
 CALL OK(v%SIZE() .EQ. 24, "Import: Size")
-CALL OK(lis_vector_is_null(v%lis_ptr) .EQ. LIS_FALSE, &
-        "Import: LIS vector created")
+CALL OK(v%lis_ptr .NE. 0 .AND. v%lis_ptr .NE. u%lis_ptr, &
+        "Import: own LIS vector")
 CALL u%GetMultiple(istart=1, iend=24, stride=1, VALUE=found, &
                    tsize=tsize)
 CALL v%GetMultiple(istart=1, iend=24, stride=1, VALUE=found2, &
@@ -84,5 +82,5 @@ CALL timefedof%DEALLOCATE()
 CALL fedof%DEALLOCATE()
 CALL geofedof%DEALLOCATE()
 CALL dom%DEALLOCATE()
-CALL lisEngine%DEALLOCATE()
+CALL lis%DEALLOCATE()
 END PROGRAM main

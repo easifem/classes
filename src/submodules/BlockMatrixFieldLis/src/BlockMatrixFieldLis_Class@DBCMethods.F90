@@ -21,17 +21,9 @@
 SUBMODULE(BlockMatrixFieldLis_Class) DBCMethods
 USE BaseType, ONLY: math => TypeMathOpt
 USE InputUtility, ONLY: Input
-USE lis, ONLY: CHKERR
-USE lis, ONLY: LIS_FALSE
-USE lis, ONLY: lis_matrix_is_null
-USE lis, ONLY: lis_matvec
-USE lis, ONLY: lis_matvech
-USE lis, ONLY: LIS_VECTOR
-USE lis, ONLY: lis_vector_axpy
-USE lis, ONLY: lis_vector_destroy
-USE lis, ONLY: lis_vector_duplicate
-USE lis, ONLY: lis_vector_scale
 IMPLICIT NONE
+
+#include "lisf.h"
 
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: modName = &
@@ -87,7 +79,7 @@ LOGICAL(LGT) :: isok
 
 LOGICAL(LGT) :: addContribution0, isTranspose0
 INTEGER(I4B) :: ierr
-TYPE(LIS_VECTOR) :: temp_lis_ptr
+INTEGER(INT64) :: temp_lis_ptr
 REAL(DFP) :: scale0
 
 #ifdef DEBUG_VER
@@ -96,8 +88,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 #ifdef DEBUG_VER
-isok = obj%isSubmatInit .AND. &
-       (lis_matrix_is_null(obj%submat_lis_ptr) .EQ. LIS_FALSE)
+isok = obj%isSubmatInit .AND. (obj%submat_lis_ptr .NE. 0)
 CALL AssertError1(isok, myName, &
                   "The LIS submatrix is not initiated, call "// &
                   "ApplyDirichletBC first")
@@ -119,7 +110,7 @@ scale0 = Input(option=scale, default=math%one)
 
 IF (addContribution0) THEN
   ! initiating temp_lis_ptr from y
-  ierr = lis_vector_duplicate(y%lis_ptr, temp_lis_ptr)
+  CALL lis_vector_duplicate(y%lis_ptr, temp_lis_ptr, ierr)
 
 #ifdef DEBUG_VER
   CALL CHKERR(ierr)
@@ -129,13 +120,13 @@ IF (addContribution0) THEN
   CALL SubmatMatvec(temp_lis_ptr)
 
   ! y = y + scale * op(S) x
-  ierr = lis_vector_axpy(scale0, temp_lis_ptr, y%lis_ptr)
+  CALL lis_vector_axpy(scale0, temp_lis_ptr, y%lis_ptr, ierr)
 
 #ifdef DEBUG_VER
   CALL CHKERR(ierr)
 #endif
 
-  ierr = lis_vector_destroy(temp_lis_ptr)
+  CALL lis_vector_destroy(temp_lis_ptr, ierr)
 
 #ifdef DEBUG_VER
   CALL CHKERR(ierr)
@@ -153,7 +144,7 @@ END IF
 CALL SubmatMatvec(y%lis_ptr)
 
 IF (scale0 .NE. math%one) THEN
-  ierr = lis_vector_scale(scale0, y%lis_ptr)
+  CALL lis_vector_scale(scale0, y%lis_ptr, ierr)
 
 #ifdef DEBUG_VER
   CALL CHKERR(ierr)
@@ -170,13 +161,13 @@ CONTAINS
 
 ! ans = op(S) x, where S is the LIS submatrix of the Dirichlet columns
 SUBROUTINE SubmatMatvec(ans)
-  TYPE(LIS_VECTOR), INTENT(INOUT) :: ans
+  INTEGER(INT64), INTENT(INOUT) :: ans
   !! LIS vector of the result
 
   IF (isTranspose0) THEN
-    ierr = lis_matvech(obj%submat_lis_ptr, x%lis_ptr, ans)
+    CALL lis_matvech(obj%submat_lis_ptr, x%lis_ptr, ans, ierr)
   ELSE
-    ierr = lis_matvec(obj%submat_lis_ptr, x%lis_ptr, ans)
+    CALL lis_matvec(obj%submat_lis_ptr, x%lis_ptr, ans, ierr)
   END IF
 
 #ifdef DEBUG_VER

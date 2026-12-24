@@ -48,6 +48,7 @@ BLOCK
   CALL OK(h5%PathExists("/x/Bool0/isInit"), "Export: isInit")
   CALL OK(h5%PathExists("/x/IntR0/fieldType"), "Export: fieldType")
   CALL OK(h5%PathExists("/x/IntR0/numProcs"), "Export: numProcs")
+  CALL OK(h5%PathExists("/x/IntR0/lis_ptr"), "Export: lis_ptr")
   CALL OK(h5%PathExists("/x/StringR0/name"), "Export: name")
   CALL OK(h5%PathExists("/x/StringR0/engine"), "Export: engine")
 END BLOCK
@@ -60,6 +61,8 @@ BLOCK
   CALL OK(ival .EQ. 5, "Export: local_n value")
   CALL h5%READ(dsetname="/x/IntR0/global_n", vals=ival)
   CALL OK(ival .EQ. 7, "Export: global_n value")
+  CALL h5%READ(dsetname="/x/IntR0/lis_ptr", vals=ival)
+  CALL OK(ival .EQ. 0, "Export: lis_ptr is written as 0")
   CALL h5%READ(dsetname="/x/StringR0/name", vals=sval)
   CALL OK(sval%chars() .EQ. "u", "Export: name value")
 END BLOCK

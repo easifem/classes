@@ -17,20 +17,9 @@
 !
 
 SUBMODULE(BlockNodeFieldLis_Class) BlasMethods
-USE lis, ONLY: CHKERR
-USE lis, ONLY: LIS_FALSE
-USE lis, ONLY: lis_vector_axpy
-USE lis, ONLY: lis_vector_copy
-USE lis, ONLY: lis_vector_dot
-USE lis, ONLY: lis_vector_is_null
-USE lis, ONLY: lis_vector_nrm1
-USE lis, ONLY: lis_vector_nrm2
-USE lis, ONLY: lis_vector_nrmi
-USE lis, ONLY: lis_vector_pmul
-USE lis, ONLY: lis_vector_reciprocal
-USE lis, ONLY: lis_vector_scale
-USE lis, ONLY: lis_vector_swap
 IMPLICIT NONE
+
+#include "lisf.h"
 
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: modName = &
@@ -63,19 +52,19 @@ CALL AssertError2(obj%SIZE(), x%SIZE(), myName, &
 #endif
 
 #ifdef DEBUG_VER
-ierr = lis_vector_is_null(obj%lis_ptr)
+CALL lis_vector_is_null(obj%lis_ptr, ierr)
 CALL AssertError1(ierr .EQ. LIS_FALSE, myName, &
                   "the LIS vector of obj is not created")
 #endif
 
 #ifdef DEBUG_VER
-ierr = lis_vector_is_null(x%lis_ptr)
+CALL lis_vector_is_null(x%lis_ptr, ierr)
 CALL AssertError1(ierr .EQ. LIS_FALSE, myName, &
                   "the LIS vector of x is not created")
 #endif
 
 ! alpha, x, y, ierr
-ierr = lis_vector_axpy(scale, x%lis_ptr, obj%lis_ptr)
+CALL lis_vector_axpy(scale, x%lis_ptr, obj%lis_ptr, ierr)
 
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
@@ -116,30 +105,30 @@ CALL AssertError2(obj%SIZE(), x2%SIZE(), myName, &
 #endif
 
 #ifdef DEBUG_VER
-ierr = lis_vector_is_null(obj%lis_ptr)
+CALL lis_vector_is_null(obj%lis_ptr, ierr)
 CALL AssertError1(ierr .EQ. LIS_FALSE, myName, &
                   "the LIS vector of obj is not created")
 #endif
 
 #ifdef DEBUG_VER
-ierr = lis_vector_is_null(x1%lis_ptr)
+CALL lis_vector_is_null(x1%lis_ptr, ierr)
 CALL AssertError1(ierr .EQ. LIS_FALSE, myName, &
                   "the LIS vector of x1 is not created")
 #endif
 
 #ifdef DEBUG_VER
-ierr = lis_vector_is_null(x2%lis_ptr)
+CALL lis_vector_is_null(x2%lis_ptr, ierr)
 CALL AssertError1(ierr .EQ. LIS_FALSE, myName, &
                   "the LIS vector of x2 is not created")
 #endif
 
 ! alpha, x, y, ierr
-ierr = lis_vector_axpy(a1, x1%lis_ptr, obj%lis_ptr)
+CALL lis_vector_axpy(a1, x1%lis_ptr, obj%lis_ptr, ierr)
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
 #endif
 
-ierr = lis_vector_axpy(a2, x2%lis_ptr, obj%lis_ptr)
+CALL lis_vector_axpy(a2, x2%lis_ptr, obj%lis_ptr, ierr)
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
 #endif
@@ -185,39 +174,39 @@ CALL AssertError2(obj%SIZE(), x3%SIZE(), myName, &
 #endif
 
 #ifdef DEBUG_VER
-ierr = lis_vector_is_null(obj%lis_ptr)
+CALL lis_vector_is_null(obj%lis_ptr, ierr)
 CALL AssertError1(ierr .EQ. LIS_FALSE, myName, &
                   "the LIS vector of obj is not created")
 #endif
 
 #ifdef DEBUG_VER
-ierr = lis_vector_is_null(x1%lis_ptr)
+CALL lis_vector_is_null(x1%lis_ptr, ierr)
 CALL AssertError1(ierr .EQ. LIS_FALSE, myName, &
                   "the LIS vector of x1 is not created")
 #endif
 
 #ifdef DEBUG_VER
-ierr = lis_vector_is_null(x2%lis_ptr)
+CALL lis_vector_is_null(x2%lis_ptr, ierr)
 CALL AssertError1(ierr .EQ. LIS_FALSE, myName, &
                   "the LIS vector of x2 is not created")
 #endif
 
 #ifdef DEBUG_VER
-ierr = lis_vector_is_null(x3%lis_ptr)
+CALL lis_vector_is_null(x3%lis_ptr, ierr)
 CALL AssertError1(ierr .EQ. LIS_FALSE, myName, &
                   "the LIS vector of x3 is not created")
 #endif
 
 ! alpha, x, y, ierr
-ierr = lis_vector_axpy(a1, x1%lis_ptr, obj%lis_ptr)
+CALL lis_vector_axpy(a1, x1%lis_ptr, obj%lis_ptr, ierr)
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
 #endif
-ierr = lis_vector_axpy(a2, x2%lis_ptr, obj%lis_ptr)
+CALL lis_vector_axpy(a2, x2%lis_ptr, obj%lis_ptr, ierr)
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
 #endif
-ierr = lis_vector_axpy(a3, x3%lis_ptr, obj%lis_ptr)
+CALL lis_vector_axpy(a3, x3%lis_ptr, obj%lis_ptr, ierr)
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
 #endif
@@ -244,13 +233,13 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 #ifdef DEBUG_VER
-ierr = lis_vector_is_null(obj%lis_ptr)
+CALL lis_vector_is_null(obj%lis_ptr, ierr)
 CALL AssertError1(ierr .EQ. LIS_FALSE, myName, &
                   "the LIS vector of obj is not created")
 #endif
 
 ! alpha, x, ierr
-ierr = lis_vector_scale(scale, obj%lis_ptr)
+CALL lis_vector_scale(scale, obj%lis_ptr, ierr)
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
 #endif
@@ -285,18 +274,18 @@ CALL AssertError2(obj%SIZE(), obj2%SIZE(), myName, &
 #endif
 
 #ifdef DEBUG_VER
-ierr = lis_vector_is_null(obj%lis_ptr)
+CALL lis_vector_is_null(obj%lis_ptr, ierr)
 CALL AssertError1(ierr .EQ. LIS_FALSE, myName, &
                   "the LIS vector of obj is not created")
 #endif
 
 #ifdef DEBUG_VER
-ierr = lis_vector_is_null(obj2%lis_ptr)
+CALL lis_vector_is_null(obj2%lis_ptr, ierr)
 CALL AssertError1(ierr .EQ. LIS_FALSE, myName, &
                   "the LIS vector of obj2 is not created")
 #endif
 
-ierr = lis_vector_copy(obj2%lis_ptr, obj%lis_ptr)
+CALL lis_vector_copy(obj2%lis_ptr, obj%lis_ptr, ierr)
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
 #endif
@@ -329,13 +318,13 @@ CALL AssertError1(obj%GetEngineName() .EQ. obj2%GetEngineName(), &
 #endif
 
 #ifdef DEBUG_VER
-ierr = lis_vector_is_null(obj%lis_ptr)
+CALL lis_vector_is_null(obj%lis_ptr, ierr)
 CALL AssertError1(ierr .EQ. LIS_FALSE, myName, &
                   "the LIS vector of obj is not created")
 #endif
 
 #ifdef DEBUG_VER
-ierr = lis_vector_is_null(obj2%lis_ptr)
+CALL lis_vector_is_null(obj2%lis_ptr, ierr)
 CALL AssertError1(ierr .EQ. LIS_FALSE, myName, &
                   "the LIS vector of obj2 is not created")
 #endif
@@ -345,7 +334,7 @@ CALL AssertError2(obj%SIZE(), obj2%SIZE(), myName, &
                   'a=obj%Size(), b=obj2%Size()')
 #endif
 
-ierr = lis_vector_swap(obj%lis_ptr, obj2%lis_ptr)
+CALL lis_vector_swap(obj%lis_ptr, obj2%lis_ptr, ierr)
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
 #endif
@@ -372,13 +361,13 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 #ifdef DEBUG_VER
-ierr = lis_vector_is_null(obj%lis_ptr)
+CALL lis_vector_is_null(obj%lis_ptr, ierr)
 CALL AssertError1(ierr .EQ. LIS_FALSE, myName, &
                   "the LIS vector of obj is not created")
 #endif
 
 ans = 0.0_DFP
-ierr = lis_vector_nrm2(obj%lis_ptr, ans)
+CALL lis_vector_nrm2(obj%lis_ptr, ans, ierr)
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
 #endif
@@ -405,13 +394,13 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 #ifdef DEBUG_VER
-ierr = lis_vector_is_null(obj%lis_ptr)
+CALL lis_vector_is_null(obj%lis_ptr, ierr)
 CALL AssertError1(ierr .EQ. LIS_FALSE, myName, &
                   "the LIS vector of obj is not created")
 #endif
 
 ans = 0.0_DFP
-ierr = lis_vector_nrm1(obj%lis_ptr, ans)
+CALL lis_vector_nrm1(obj%lis_ptr, ans, ierr)
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
 #endif
@@ -438,13 +427,13 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 #ifdef DEBUG_VER
-ierr = lis_vector_is_null(obj%lis_ptr)
+CALL lis_vector_is_null(obj%lis_ptr, ierr)
 CALL AssertError1(ierr .EQ. LIS_FALSE, myName, &
                   "the LIS vector of obj is not created")
 #endif
 
 ans = 0.0_DFP
-ierr = lis_vector_nrmi(obj%lis_ptr, ans)
+CALL lis_vector_nrmi(obj%lis_ptr, ans, ierr)
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
 #endif
@@ -479,19 +468,19 @@ CALL AssertError2(obj%SIZE(), obj2%SIZE(), myName, &
 #endif
 
 #ifdef DEBUG_VER
-ierr = lis_vector_is_null(obj%lis_ptr)
+CALL lis_vector_is_null(obj%lis_ptr, ierr)
 CALL AssertError1(ierr .EQ. LIS_FALSE, myName, &
                   "the LIS vector of obj is not created")
 #endif
 
 #ifdef DEBUG_VER
-ierr = lis_vector_is_null(obj2%lis_ptr)
+CALL lis_vector_is_null(obj2%lis_ptr, ierr)
 CALL AssertError1(ierr .EQ. LIS_FALSE, myName, &
                   "the LIS vector of obj2 is not created")
 #endif
 
 ans = 0.0_DFP
-ierr = lis_vector_dot(obj%lis_ptr, obj2%lis_ptr, ans)
+CALL lis_vector_dot(obj%lis_ptr, obj2%lis_ptr, ans, ierr)
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
 #endif
@@ -531,24 +520,24 @@ CALL AssertError2(obj%SIZE(), obj2%SIZE(), myName, &
 #endif
 
 #ifdef DEBUG_VER
-ierr = lis_vector_is_null(obj%lis_ptr)
+CALL lis_vector_is_null(obj%lis_ptr, ierr)
 CALL AssertError1(ierr .EQ. LIS_FALSE, myName, &
                   "the LIS vector of obj is not created")
 #endif
 
 #ifdef DEBUG_VER
-ierr = lis_vector_is_null(obj1%lis_ptr)
+CALL lis_vector_is_null(obj1%lis_ptr, ierr)
 CALL AssertError1(ierr .EQ. LIS_FALSE, myName, &
                   "the LIS vector of obj1 is not created")
 #endif
 
 #ifdef DEBUG_VER
-ierr = lis_vector_is_null(obj2%lis_ptr)
+CALL lis_vector_is_null(obj2%lis_ptr, ierr)
 CALL AssertError1(ierr .EQ. LIS_FALSE, myName, &
                   "the LIS vector of obj2 is not created")
 #endif
 
-ierr = lis_vector_pmul(obj1%lis_ptr, obj2%lis_ptr, obj%lis_ptr)
+CALL lis_vector_pmul(obj1%lis_ptr, obj2%lis_ptr, obj%lis_ptr, ierr)
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
 #endif
@@ -575,12 +564,12 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 #ifdef DEBUG_VER
-ierr = lis_vector_is_null(obj%lis_ptr)
+CALL lis_vector_is_null(obj%lis_ptr, ierr)
 CALL AssertError1(ierr .EQ. LIS_FALSE, myName, &
                   "the LIS vector of obj is not created")
 #endif
 
-ierr = lis_vector_reciprocal(obj%lis_ptr)
+CALL lis_vector_reciprocal(obj%lis_ptr, ierr)
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
 #endif

@@ -5,9 +5,9 @@
 ! Lis has one state for the whole program. The first engine starts it
 ! and the last engine stops it.
 !
-! When Lis stops, it frees all its vectors. The C function lis_is_malloc
-! tells if Lis still knows the memory of a vector, without reading it.
-! The test uses this to see if Lis is running.
+! When Lis stops, it forgets all its vectors. Then lis_vector_is_null
+! returns 1 for a vector that was made before. It returns 0 while Lis
+! still knows the vector. The test uses this to see if Lis is running.
 !
 ! Without USE_LIS the engine is a stub, so there is nothing to check.
 
@@ -15,30 +15,17 @@ PROGRAM main
 USE BaseType, ONLY: math => TypeMathOpt
 USE ExceptionHandler_Class, ONLY: e
 USE GlobalData, ONLY: I4B
-#ifdef USE_LIS
-USE lis, ONLY: LIS_COMM_WORLD
-USE lis, ONLY: LIS_INT
-USE lis, ONLY: LIS_VECTOR
-USE lis, ONLY: lis_vector_create
-USE lis, ONLY: lis_vector_destroy
-USE lis, ONLY: lis_vector_set_size
-#endif
+USE GlobalData, ONLY: INT64
 USE LisOmpEngine_Class, ONLY: LisOmpEngine_
 USE Test_Method, ONLY: OK
 IMPLICIT NONE
 
 #ifdef USE_LIS
-TYPE(LisOmpEngine_) :: a, b
-TYPE(LIS_VECTOR) :: vec
-INTEGER(I4B) :: ierr
+#include "lisf.h"
 
-INTERFACE
-  FUNCTION lis_is_malloc(p) RESULT(ans) BIND(C)
-    IMPORT :: LIS_INT, LIS_VECTOR
-    TYPE(LIS_VECTOR), VALUE :: p
-    INTEGER(LIS_INT) :: ans
-  END FUNCTION lis_is_malloc
-END INTERFACE
+TYPE(LisOmpEngine_) :: a, b
+INTEGER(INT64) :: vec
+INTEGER(I4B) :: ierr
 
 CALL e%SetQuietMode(math%yes)
 
@@ -68,7 +55,7 @@ BLOCK
   CALL a%Initiate()
   CALL MakeVector(vec)
   CALL OK(IsKnown(vec), "Initiate: Lis is running again")
-  ierr = lis_vector_destroy(vec)
+  CALL lis_vector_destroy(vec, ierr)
   CALL a%DEALLOCATE()
 END BLOCK
 
@@ -76,17 +63,20 @@ CONTAINS
 
 ! Makes a Lis vector of size 4
 SUBROUTINE MakeVector(v)
-  TYPE(LIS_VECTOR), INTENT(INOUT) :: v
+  INTEGER(INT64), INTENT(OUT) :: v
   INTEGER(I4B) :: ierr0
-  ierr0 = lis_vector_create(LIS_COMM_WORLD, v)
-  ierr0 = lis_vector_set_size(v, 0_I4B, 4_I4B)
+  v = 0_INT64
+  CALL lis_vector_create(LIS_COMM_WORLD, v, ierr0)
+  CALL lis_vector_set_size(v, 0_I4B, 4_I4B, ierr0)
 END SUBROUTINE MakeVector
 
 ! True if Lis still knows the vector
 FUNCTION IsKnown(v) RESULT(ans)
-  TYPE(LIS_VECTOR), INTENT(IN) :: v
+  INTEGER(INT64), INTENT(IN) :: v
   LOGICAL :: ans
-  ans = lis_is_malloc(v) .NE. 0
+  INTEGER(I4B) :: isnull
+  CALL lis_vector_is_null(v, isnull)
+  ans = isnull .EQ. 0_I4B
 END FUNCTION IsKnown
 
 #else

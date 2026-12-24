@@ -31,9 +31,6 @@ USE GlobalData, ONLY: I4B
 USE GlobalData, ONLY: LGT
 USE GlobalData, ONLY: INT8
 USE HDF5File_Class, ONLY: HDF5File_
-#ifdef USE_LIS
-USE lis, ONLY: LIS_VECTOR
-#endif
 USE NeumannBC_Class, ONLY: NeumannBCPointer_
 USE NeumannBC_Class, ONLY: NeumannBC_
 USE String_Class, ONLY: String
@@ -125,15 +122,8 @@ INTEGER(I4B), PARAMETER :: MYSTORAGEFORMAT = TypeFieldOpt%storageFormatDOF
 !     engine (#617).
 !   - 2026-12-22: Added `isBCOwner`. `Deallocate` frees the boundary
 !     conditions that the field owns.
-!   - 2026-12-24: Added `lis_ptr`, a LIS vector. It was an integer in
-!     [[AbstractField_]].
 
 TYPE, ABSTRACT, EXTENDS(AbstractField_) :: AbstractNodeField_
-#ifdef USE_LIS
-  TYPE(LIS_VECTOR) :: lis_ptr
-  !! LIS vector, used only by the engines `LIS_OMP` and `LIS_MPI`
-  !! `Initiate(obj2=...)` does not copy it, a LIS child makes its own
-#endif
   LOGICAL(LGT) :: isMaxTotalNodeNumForBCSet = math%no
   !! true after the field gets a value for `maxTotalNodeNumForBC`
   !! see `nodeNum`, `nodalValue` and `GetMaxTotalNodeNumForBC`

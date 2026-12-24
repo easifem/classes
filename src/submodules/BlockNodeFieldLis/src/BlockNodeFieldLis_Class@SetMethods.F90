@@ -19,18 +19,10 @@ USE BaseType, ONLY: math => TypeMathOpt
 USE DOF_Method, ONLY: GetIDOF
 USE DOF_Method, ONLY: GetNodeLoc
 USE InputUtility, ONLY: Input
-USE lis, ONLY: CHKERR
-USE lis, ONLY: LIS_ADD_VALUE
-USE lis, ONLY: LIS_INS_VALUE
-USE lis, ONLY: lis_vector_set_all
-USE lis, ONLY: lis_vector_set_value
-USE lis, ONLY: lis_vector_set_value_strided
-USE lis, ONLY: lis_vector_set_values_from_vector
-USE lis, ONLY: lis_vector_set_values_indexed
-USE lis, ONLY: lis_vector_set_values_strided
-USE lis, ONLY: lis_vector_shift
 USE ScalarField_Class, ONLY: ScalarField_
 IMPLICIT NONE
+
+#include "lisf.h"
 
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: modName = &
@@ -113,7 +105,7 @@ ELSE
   code = LIS_INS_VALUE
 END IF
 
-ierr = lis_vector_set_value(code, indx, areal, obj%lis_ptr)
+CALL lis_vector_set_value(code, indx, areal, obj%lis_ptr, ierr)
 
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
@@ -152,8 +144,8 @@ ELSE
   code = LIS_INS_VALUE
 END IF
 
-ierr = lis_vector_set_values_indexed(code, SIZE(indx), indx, VALUE, &
-                                     obj%lis_ptr, areal)
+CALL lis_vector_set_values_indexed(code, SIZE(indx), indx, VALUE, &
+                                   obj%lis_ptr, areal, ierr)
 
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
@@ -193,8 +185,8 @@ END IF
 areal = Input(option=scale, default=math%one)
 tsize = (iend - istart) / stride + 1
 
-ierr = lis_vector_set_values_strided(code, istart, stride, tsize, VALUE, &
-                                     obj%lis_ptr, areal, 1_I4B, 1_I4B)
+CALL lis_vector_set_values_strided(code, istart, stride, tsize, VALUE, &
+                                   obj%lis_ptr, areal, 1_I4B, 1_I4B, ierr)
 
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
@@ -240,9 +232,9 @@ CALL AssertError2((iend_value - istart_value) / stride_value + 1, tsize, &
                   myName, "a=size of the range of VALUE, b=tsize")
 #endif
 
-ierr = lis_vector_set_values_strided(code, istart, stride, tsize, VALUE, &
-                                     obj%lis_ptr, areal, istart_value, &
-                                     stride_value)
+CALL lis_vector_set_values_strided(code, istart, stride, tsize, VALUE, &
+                                   obj%lis_ptr, areal, istart_value, &
+                                   stride_value, ierr)
 
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
@@ -283,8 +275,8 @@ areal = Input(option=scale, default=math%one)
 areal = areal * VALUE
 
 tsize = (iend - istart) / stride + 1
-ierr = lis_vector_set_value_strided(code, istart, stride, tsize, areal, &
-                                    obj%lis_ptr)
+CALL lis_vector_set_value_strided(code, istart, stride, tsize, areal, &
+                                  obj%lis_ptr, ierr)
 
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
@@ -355,9 +347,9 @@ ELSE IF (isLis) THEN
     code = LIS_INS_VALUE
   END IF
 
-  ierr = lis_vector_set_values_from_vector(code, istart, stride, tsize, &
-                                           VALUE%lis_ptr, obj%lis_ptr, &
-                                           areal, istart_value, stride_value)
+  CALL lis_vector_set_values_from_vector(code, istart, stride, tsize, &
+                                         VALUE%lis_ptr, obj%lis_ptr, areal, &
+                                         istart_value, stride_value, ierr)
 
 #ifdef DEBUG_VER
   CALL CHKERR(ierr)
@@ -402,7 +394,7 @@ areal = Input(option=scale, default=math%one)
 areal = areal * VALUE
 
 IF (.NOT. abool) THEN
-  ierr = lis_vector_set_all(areal, obj%lis_ptr)
+  CALL lis_vector_set_all(areal, obj%lis_ptr, ierr)
 
 #ifdef DEBUG_VER
   CALL CHKERR(ierr)
@@ -418,7 +410,7 @@ END IF
 
 ! lis_vector_shift computes x_i - sigma on the local block of each
 ! process, so sigma = -areal adds areal to every entry
-ierr = lis_vector_shift(-areal, obj%lis_ptr)
+CALL lis_vector_shift(-areal, obj%lis_ptr, ierr)
 
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)

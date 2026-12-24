@@ -19,8 +19,7 @@ USE FEDOF_Class, ONLY: FEDOF_
 USE FEDomain_Class, ONLY: FEDomain_
 USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: I4B
-USE lis, ONLY: LIS_FALSE
-USE lis, ONLY: lis_vector_is_null
+USE GlobalData, ONLY: INT64
 USE LisOmpEngine_Class, ONLY: LisOmpEngine_
 USE Test_Method, ONLY: OK
 USE VectorFieldLis_Class, ONLY: VectorFieldLis_
@@ -28,7 +27,7 @@ IMPLICIT NONE
 
 CHARACTER(*), PARAMETER :: tomlFileName = "VectorFieldLis_test.toml"
 REAL(DFP), PARAMETER :: tol = 1.0E-12_DFP
-TYPE(LisOmpEngine_) :: lisEngine
+TYPE(LisOmpEngine_) :: lis
 TYPE(FEDomain_) :: dom
 TYPE(FEDOF_), TARGET :: fedof, geofedof
 TYPE(VectorFieldLis_) :: u, v, w
@@ -36,7 +35,7 @@ REAL(DFP) :: raw(12)
 INTEGER(I4B) :: tsize
 
 CALL e%SetQuietMode(math%yes)
-CALL lisEngine%Initiate()
+CALL lis%Initiate()
 CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
 CALL u%ImportFromToml(fedof=fedof, geofedof=geofedof, dom=dom, &
                       filename=tomlFileName, tomlName="u")
@@ -52,14 +51,9 @@ CALL OK(v%SIZE() .EQ. 2 * fedof%GetTotalDOF(), "v: Size = 2 * total DOF")
 CALL OK(v%GetTotalPhysicalVars() .EQ. 1, "v: one physical variable")
 
 ! Test 2: each field has its own LIS vector
-CALL OK(lis_vector_is_null(u%lis_ptr) .EQ. LIS_FALSE, &
-        "u: LIS vector is created")
-CALL OK(lis_vector_is_null(v%lis_ptr) .EQ. LIS_FALSE, &
-        "v: LIS vector is created")
-CALL u%SetAll(VALUE=1.0_DFP)
-CALL v%SetAll(VALUE=2.0_DFP)
-CALL u%GetMultiple(istart=1, iend=12, stride=1, VALUE=raw, tsize=tsize)
-CALL OK(ALL(ABS(raw - 1.0_DFP) .LT. tol), "u and v: different LIS vectors")
+CALL OK(u%lis_ptr .NE. 0_INT64, "u: LIS vector is created")
+CALL OK(v%lis_ptr .NE. 0_INT64, "v: LIS vector is created")
+CALL OK(u%lis_ptr .NE. v%lis_ptr, "u and v: different LIS vectors")
 
 ! Test 3: Initiate(obj2) makes a new LIS vector with the values of v
 BLOCK
@@ -67,8 +61,8 @@ BLOCK
   CALL w%Initiate(obj2=v)
   CALL OK(w%spaceCompo .EQ. 2, "Initiate(obj2): spaceCompo")
   CALL OK(w%SIZE() .EQ. 12, "Initiate(obj2): Size")
-  CALL OK(lis_vector_is_null(w%lis_ptr) .EQ. LIS_FALSE, &
-          "Initiate(obj2): LIS vector created")
+  CALL OK(w%lis_ptr .NE. 0_INT64 .AND. w%lis_ptr .NE. v%lis_ptr, &
+          "Initiate(obj2): own LIS vector")
   CALL w%GetMultiple(istart=1, iend=12, stride=1, VALUE=raw, &
                      tsize=tsize)
   CALL OK(ALL(ABS(raw - 3.0_DFP) .LT. tol), "Initiate(obj2): values")
@@ -93,5 +87,5 @@ CALL u%DEALLOCATE()
 CALL fedof%DEALLOCATE()
 CALL geofedof%DEALLOCATE()
 CALL dom%DEALLOCATE()
-CALL lisEngine%DEALLOCATE()
+CALL lis%DEALLOCATE()
 END PROGRAM main

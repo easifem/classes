@@ -20,18 +20,9 @@
 
 SUBMODULE(BlockMatrixFieldLis_Class) ConstructorMethods
 USE CSRMatrix_Method, ONLY: GetNNZ
-USE lis, ONLY: CHKERR
-USE lis, ONLY: LIS_FALSE
-USE lis, ONLY: lis_matrix_assemble
-USE lis, ONLY: lis_matrix_create
-USE lis, ONLY: lis_matrix_destroy
-USE lis, ONLY: lis_matrix_get_range
-USE lis, ONLY: lis_matrix_get_size
-USE lis, ONLY: lis_matrix_is_null
-USE lis, ONLY: lis_matrix_set_csr
-USE lis, ONLY: lis_matrix_set_size
-USE lis, ONLY: lis_matrix_unset
 IMPLICIT NONE
+
+#include "lisf.h"
 
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: modName = &
@@ -127,12 +118,12 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-ierr = lis_matrix_create(comm, lis_ptr)
+CALL lis_matrix_create(comm, lis_ptr, ierr)
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
 #endif
 
-ierr = lis_matrix_set_size(lis_ptr, local_n, global_n)
+CALL lis_matrix_set_size(lis_ptr, local_n, global_n, ierr)
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
 #endif
@@ -142,22 +133,22 @@ nnz = GetNNZ(mat)
 ia = mat%csr%ia - 1
 ja = mat%csr%ja - 1
 
-ierr = lis_matrix_set_csr(nnz, ia, ja, mat%a, lis_ptr)
+CALL lis_matrix_set_csr(nnz, ia, ja, mat%a, lis_ptr, ierr)
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
 #endif
 
-ierr = lis_matrix_assemble(lis_ptr)
+CALL lis_matrix_assemble(lis_ptr, ierr)
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
 #endif
 
-ierr = lis_matrix_get_size(lis_ptr, local_n, global_n)
+CALL lis_matrix_get_size(lis_ptr, local_n, global_n, ierr)
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
 #endif
 
-ierr = lis_matrix_get_range(lis_ptr, is, ie)
+CALL lis_matrix_get_range(lis_ptr, is, ie, ierr)
 #ifdef DEBUG_VER
 CALL CHKERR(ierr)
 #endif
@@ -186,17 +177,19 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 ! a null pointer means that there is no LIS matrix
-isok = lis_matrix_is_null(lis_ptr) .EQ. LIS_FALSE
+isok = lis_ptr .NE. 0
 IF (isok) THEN
-  ierr = lis_matrix_unset(lis_ptr)
+  CALL lis_matrix_unset(lis_ptr, ierr)
 #ifdef DEBUG_VER
   CALL CHKERR(ierr)
 #endif
 
-  ierr = lis_matrix_destroy(lis_ptr)
+  CALL lis_matrix_destroy(lis_ptr, ierr)
 #ifdef DEBUG_VER
   CALL CHKERR(ierr)
 #endif
+
+  lis_ptr = 0
 END IF
 
 #ifdef DEBUG_VER
