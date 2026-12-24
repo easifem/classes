@@ -348,6 +348,10 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: &
     GetElemNumberInBox_ => obj_GetElemNumberInBox_
   !! Get the elements around nodes in a box without allocation
+  PROCEDURE, PUBLIC, PASS(obj) :: GetNodeNumInBox_ => obj_GetNodeNumInBox_
+  !! Get the nodes in one or more boxes without allocation
+  PROCEDURE, PUBLIC, PASS(obj) :: GetElemNumInBox_ => obj_GetElemNumInBox_
+  !! Get the elements which have all nodes in a box, without allocation
   PROCEDURE, PUBLIC, PASS(obj) :: GetInternalNptrs => obj_GetInternalNptrs
   !! Get the global numbers of internal nodes
   PROCEDURE, PUBLIC, PASS(obj) :: GetInternalNptrs_ => obj_GetInternalNptrs_
@@ -2595,6 +2599,88 @@ INTERFACE
     INTEGER(I4B), INTENT(OUT) :: tNodes
     !! number of nodes found
   END SUBROUTINE obj_GetElemNumberInBox_
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                               GetNodeNumInBox_@GetMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-24
+! summary: Get the nodes in one or more boxes without allocation
+!
+! Writes the global numbers of the nodes in the boxes into `ans`.
+! A node on the side of a box is in the box. A node is written once, even if
+! several boxes have it.
+!
+! The routine tests every node of the mesh. It does not make the kd-tree.
+! [[obj_GetNptrsInBox_]] searches in the ball around the box, and can lose
+! nodes at the corners of the box due to round-off. This routine does not.
+!
+! Without `ans` the routine only counts them. Use this to find the size of
+! `ans`.
+!
+! `box` can be an allocatable array which is not allocated. It is then
+! absent, and `tsize` is 0.
+!
+! Examples
+!
+! - [test 1](|classes|FEMesh/examples/GetElemNumInBox_test_1.F90)
+!
+! See also: [[obj_GetElemNumInBox_]], [[obj_GetNptrsInBox_]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_GetNodeNumInBox_(obj, box, ans, tsize)
+    CLASS(AbstractMesh_), INTENT(IN) :: obj
+    !! mesh object
+    TYPE(BoundingBox_), OPTIONAL, INTENT(IN) :: box(:)
+    !! bounding boxes
+    INTEGER(I4B), OPTIONAL, INTENT(INOUT) :: ans(:)
+    !! global node numbers, the size must be at least `tsize`
+    INTEGER(I4B), INTENT(OUT) :: tsize
+    !! number of entries found
+  END SUBROUTINE obj_GetNodeNumInBox_
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                               GetElemNumInBox_@GetMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-24
+! summary: Get the elements which have all nodes in a box, without allocation
+!
+! Writes the global numbers of the active elements in the boxes into `ans`.
+! An element is in a box if the box has all nodes of the element. A node on
+! the side of a box is in the box. An element is written once, even if several
+! boxes have it.
+!
+! [[obj_GetElemNumberInBox_]] is different: it returns the elements which
+! have at least one node in the box.
+!
+! Without `ans` the routine only counts them. Use this to find the size of
+! `ans`.
+!
+! `box` can be an allocatable array which is not allocated. It is then
+! absent, and `tsize` is 0.
+!
+! Examples
+!
+! - [test 1](|classes|FEMesh/examples/GetElemNumInBox_test_1.F90)
+!
+! See also: [[obj_GetNodeNumInBox_]], [[obj_GetElemNumberInBox_]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_GetElemNumInBox_(obj, box, ans, tsize)
+    CLASS(AbstractMesh_), INTENT(IN) :: obj
+    !! mesh object
+    TYPE(BoundingBox_), OPTIONAL, INTENT(IN) :: box(:)
+    !! bounding boxes
+    INTEGER(I4B), OPTIONAL, INTENT(INOUT) :: ans(:)
+    !! global element numbers, the size must be at least `tsize`
+    INTEGER(I4B), INTENT(OUT) :: tsize
+    !! number of entries found
+  END SUBROUTINE obj_GetElemNumInBox_
 END INTERFACE
 
 !----------------------------------------------------------------------------

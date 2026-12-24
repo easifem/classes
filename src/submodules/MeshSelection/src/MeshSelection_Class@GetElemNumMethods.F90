@@ -78,7 +78,7 @@ CHARACTER(*), PARAMETER :: myName = "obj_GetTotalElemNum2()"
 #endif
 
 CLASS(AbstractMesh_), POINTER :: meshptr
-INTEGER(I4B) :: ii
+INTEGER(I4B) :: ii, jj
 LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
@@ -102,34 +102,38 @@ END IF
 
 SELECT CASE (dim)
 
-! isSelectionByMeshID
+! isSelectionByMeshID, then isSelectionByBox
 CASE (0)
   DO ii = 1, obj%pointMeshID%tsize
     ans = ans + meshptr%GetTotalElements(meshid=obj%pointMeshID%val(ii))
   END DO
-  ! TODO enhance GetElemNum in MeshSelection_ so that it works
-  ! when isSelectionByNodeNum and isSelectionByBox is true.
+
+  CALL meshptr%GetElemNumInBox_(box=obj%pointBox, tsize=jj)
+  ans = ans + jj
 
 CASE (1)
   DO ii = 1, obj%curveMeshID%tsize
     ans = ans + meshptr%GetTotalElements(meshid=obj%curveMeshID%val(ii))
   END DO
-  ! TODO enhance GetElemNum in MeshSelection_ so that it works
-  ! when isSelectionByNodeNum and isSelectionByBox is true.
+
+  CALL meshptr%GetElemNumInBox_(box=obj%curveBox, tsize=jj)
+  ans = ans + jj
 
 CASE (2)
   DO ii = 1, obj%surfaceMeshID%tsize
     ans = ans + meshptr%GetTotalElements(meshid=obj%surfaceMeshID%val(ii))
   END DO
-  ! TODO enhance GetElemNum in MeshSelection_ so that it works
-  ! when isSelectionByNodeNum and isSelectionByBox is true.
+
+  CALL meshptr%GetElemNumInBox_(box=obj%surfaceBox, tsize=jj)
+  ans = ans + jj
 
 CASE (3)
   DO ii = 1, obj%volumeMeshID%tsize
     ans = ans + meshptr%GetTotalElements(meshid=obj%volumeMeshID%val(ii))
   END DO
-  ! TODO enhance GetElemNum in MeshSelection_ so that it works
-  ! when isSelectionByNodeNum and isSelectionByBox is true.
+
+  CALL meshptr%GetElemNumInBox_(box=obj%volumeBox, tsize=jj)
+  ans = ans + jj
 
 CASE DEFAULT
 #ifdef DEBUG_VER
@@ -287,7 +291,7 @@ IF (.NOT. isok) THEN
   RETURN
 END IF
 
-! isSelectionByMeshID
+! isSelectionByMeshID, then isSelectionByBox
 SELECT CASE (dim)
 CASE (0)
   DO ii = 1, obj%pointMeshID%tsize
@@ -297,6 +301,10 @@ CASE (0)
     tsize = tsize + jj
   END DO
 
+  CALL meshptr%GetElemNumInBox_(box=obj%pointBox, ans=ans(tsize + 1:), &
+                                tsize=jj)
+  tsize = tsize + jj
+
 CASE (1)
   DO ii = 1, obj%curveMeshID%tsize
     CALL meshptr%GetElemNum_(meshid=obj%curveMeshID%val(ii), &
@@ -304,6 +312,10 @@ CASE (1)
                              islocal=math%no)
     tsize = tsize + jj
   END DO
+
+  CALL meshptr%GetElemNumInBox_(box=obj%curveBox, ans=ans(tsize + 1:), &
+                                tsize=jj)
+  tsize = tsize + jj
 
 CASE (2)
   DO ii = 1, obj%surfaceMeshID%tsize
@@ -313,6 +325,10 @@ CASE (2)
     tsize = tsize + jj
   END DO
 
+  CALL meshptr%GetElemNumInBox_(box=obj%surfaceBox, ans=ans(tsize + 1:), &
+                                tsize=jj)
+  tsize = tsize + jj
+
 CASE (3)
   DO ii = 1, obj%volumeMeshID%tsize
     CALL meshptr%GetElemNum_(meshid=obj%volumeMeshID%val(ii), &
@@ -321,14 +337,17 @@ CASE (3)
     tsize = tsize + jj
   END DO
 
+  CALL meshptr%GetElemNumInBox_(box=obj%volumeBox, ans=ans(tsize + 1:), &
+                                tsize=jj)
+  tsize = tsize + jj
+
 CASE DEFAULT
 #ifdef DEBUG_VER
   CALL AssertError1(math%no, myName, "No case found for dim")
 #endif
 END SELECT
 
-! TODO: enhance GetElemNum in [[MeshSelection_]] so that it works
-! when isSelectionByNodeNum and isSelectionByBox is true.
+meshptr => NULL()
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

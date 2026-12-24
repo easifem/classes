@@ -9,6 +9,7 @@ USE BoundingBox_Method, ONLY: BoundingBox_Initiate => Initiate
 USE ExceptionHandler_Class, ONLY: e
 USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: I4B
+USE GlobalData, ONLY: LGT
 USE HDF5File_Class, ONLY: HDF5File_
 USE MeshSelection_Class, ONLY: MeshSelection_
 USE Test_Method, ONLY: OK
@@ -83,20 +84,34 @@ BLOCK
   CALL hdf5file%DEALLOCATE()
 END BLOCK
 
-! Test 4: the box flag is written, the boxes are not
+! Test 4: Export writes the boxes and Import reads them
 BLOCK
-  TYPE(BoundingBox_) :: box(1)
+  TYPE(BoundingBox_) :: box(1), box2(2)
   TYPE(MeshSelection_) :: withBox, back
+  CHARACTER(256) :: want, got, msg
+  INTEGER(I4B) :: unit1, unit2, ios1, ios2
+  LOGICAL(LGT) :: isSame
 
   CALL BoundingBox_Initiate(box(1), nsd=2_I4B, &
                             lim=[0.0_DFP, 1.0_DFP, 0.0_DFP, 1.0_DFP, &
                                  0.0_DFP, 0.0_DFP])
   CALL withBox%Initiate()
   CALL withBox%Add(dim=2, box=box)
+  CALL BoundingBox_Initiate(box2(1), nsd=3_I4B, &
+                            lim=[1.0_DFP, 2.0_DFP, 3.0_DFP, 4.0_DFP, &
+                                 5.0_DFP, 6.0_DFP])
+  CALL BoundingBox_Initiate(box2(2), nsd=1_I4B, &
+                            lim=[-1.0_DFP, 0.1_DFP, 0.0_DFP, 0.0_DFP, &
+                                 0.0_DFP, 0.0_DFP])
+  CALL withBox%Add(dim=1, box=box2)
 
   CALL hdf5file%Initiate(filename=filename, mode="OVERWRITE")
   CALL hdf5file%OPEN()
   CALL withBox%Export(hdf5=hdf5file, group="box")
+  CALL OK(hdf5file%PathExists("box/SurfaceBox"), "Export: surface box")
+  CALL OK(hdf5file%PathExists("box/CurveBox"), "Export: curve box")
+  CALL OK(.NOT. hdf5file%PathExists("box/PointBox"), &
+          "Export: skips empty boxes")
   CALL hdf5file%DEALLOCATE()
 
   CALL hdf5file%Initiate(filename=filename, mode="READ")
@@ -104,6 +119,25 @@ BLOCK
   CALL back%IMPORT(hdf5=hdf5file, group="box")
   CALL hdf5file%DEALLOCATE()
   CALL OK(back%IsSelectionByBox(), "Import: box flag is restored")
+
+  ! The boxes have no getter, so compare the output of Display
+  OPEN (NEWUNIT=unit1, STATUS="SCRATCH", ACTION="READWRITE")
+  OPEN (NEWUNIT=unit2, STATUS="SCRATCH", ACTION="READWRITE")
+  CALL withBox%Display("", unitNo=unit1)
+  CALL back%Display("", unitNo=unit2)
+  REWIND (unit1)
+  REWIND (unit2)
+  isSame = math%yes
+  lines: DO
+    READ (unit1, "(A)", IOSTAT=ios1, IOMSG=msg) want
+    READ (unit2, "(A)", IOSTAT=ios2, IOMSG=msg) got
+    IF (ios1 .NE. ios2) isSame = math%no
+    IF (ios1 .NE. 0 .OR. ios2 .NE. 0) EXIT lines
+    IF (want .NE. got) isSame = math%no
+  END DO lines
+  CLOSE (unit1)
+  CLOSE (unit2)
+  CALL OK(isSame, "Import: boxes are restored")
 END BLOCK
 
 CALL obj%DEALLOCATE()

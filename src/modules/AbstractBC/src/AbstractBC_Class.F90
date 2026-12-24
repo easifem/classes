@@ -1668,8 +1668,10 @@ END INTERFACE
 ! The method also sets `isElemToFace` and `isElemToEdge` to `.TRUE.`.
 ! If a flag is already `.TRUE.`, the method skips that part.
 !
-! The boundary selection must use the mesh id.
-! The face data stays empty if the boundary has no face mesh id.
+! The boundary elements come from the mesh ids, the element numbers and the
+! boxes of the boundary. An element in more than one of these is used once.
+! A selection by node number has no elements.
+! The face data stays empty if the boundary selects no face.
 ! It also stays empty if the domain has fewer than two space dimensions.
 ! The edge data stays empty unless the domain is three dimensional.
 !
@@ -1680,6 +1682,8 @@ END INTERFACE
 !
 ! Changes:
 !   - 2026-12-17: Add the edges of the boundary faces in 3D.
+!   - 2026-12-24: Use the elements selected by element number and by box,
+!     not only by mesh id.
 !
 ! Hierarchical elements need this data to apply a boundary condition on
 ! their faces and edges.
@@ -1687,6 +1691,8 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|AbstractBC/examples/SetElemToLocalBoundary_test_1.F90)
+! - [test 2](|classes|AbstractBC/examples/SetElemToLocalBoundary_test_2.F90)
+!   selection by element number and by box
 !
 ! See also: [[AbstractBC_:GetElemToFace]], [[AbstractBC_:GetElemToEdge]]
 

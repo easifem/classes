@@ -21,6 +21,7 @@ USE BaseType, ONLY: fevaropt => TypeFEVariableOpt
 USE BaseType, ONLY: TypeMeshOpt
 USE Display_Method, ONLY: ToString
 USE GlobalData, ONLY: CHAR_LF
+USE IntegerUtility, ONLY: RemoveDuplicates_
 USE ReallocateUtility, ONLY: Reallocate
 IMPLICIT NONE
 
@@ -356,7 +357,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_SetElemToLocalBoundary
 
 !----------------------------------------------------------------------------
-!
+!                                                          set_elem_to_faces
 !----------------------------------------------------------------------------
 
 SUBROUTINE set_elem_to_faces(obj)
@@ -371,9 +372,8 @@ SUBROUTINE set_elem_to_faces(obj)
 
   ! INTEGER(I4B), PARAMETER :: expandFactor = 2
 
-  INTEGER(I4B) :: ii, jj, nsd, tsize, indx(4), tmeshid, maxnode2elem, &
+  INTEGER(I4B) :: ii, jj, nsd, tsize, indx(4), tbndy, maxnode2elem, &
                   localFaceNumber, localCellNumber
-  INTEGER(I4B), ALLOCATABLE :: intptr(:)
   CLASS(AbstractMesh_), POINTER :: bmesh, cmesh
   INTEGER(I4B), ALLOCATABLE :: bndy2cell(:), bndy_con(:), n2e(:), &
                                cell_con(:)
@@ -405,18 +405,17 @@ SUBROUTINE set_elem_to_faces(obj)
 
   obj%isElemToFace = .TRUE.
   nsd = obj%dom%GetNSD()
-  tsize = nsd - 1
-  intptr = obj%boundary%GetMeshID(dim=tsize)
-  tmeshid = SIZE(intptr)
-  ! The above statement tells us that this method works
-  ! when isSelectionByMeshID is set to .true. in the boundary object
 
-  isok = (tmeshid .EQ. 0) .OR. (nsd .LT. 2)
+  tbndy = 0
+  IF (nsd .GE. 2) THEN
+    tbndy = obj%boundary%GetTotalElemNum(dim=nsd - 1, dom=obj%dom)
+  END IF
+
+  isok = tbndy .EQ. 0
 
   IF (isok) THEN
     obj%tElemToFace = 0
     CALL Reallocate(obj%elemToFace, 0, 0)
-    IF (ALLOCATED(intptr)) DEALLOCATE (intptr)
 #ifdef DEBUG_VER
     CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                             '[END] ')
@@ -434,22 +433,19 @@ SUBROUTINE set_elem_to_faces(obj)
 
   ALLOCATE (n2e(maxnode2elem))
 
-  ! here tsize = nsd - 1
-  bmesh => obj%dom%GetMeshPointer(dim=tsize)
+  bmesh => obj%dom%GetMeshPointer(dim=nsd - 1)
 
   indx = 0
 
-  ! Here we are getting the total number of boundary elements
-  ! which have meshid given in intptr
-  indx(1) = bmesh%GetTotalElements(meshid=intptr(1:tmeshid))
-  tsize = indx(1)
-  ALLOCATE (bndy2cell(tsize))
-  CALL Reallocate(obj%elemToFace, 2, tsize)
-  obj%tElemToFace = tsize
+  ! Global numbers of the selected elements. An element can be selected by
+  ! mesh ID, element number and box, but it must be used once
+  ALLOCATE (bndy2cell(tbndy))
+  CALL obj%boundary%GetElemNum(dim=nsd - 1, dom=obj%dom, ans=bndy2cell, &
+                               tsize=tsize)
+  CALL RemoveDuplicates_(obj=bndy2cell(1:tsize), tsize=tbndy, isSorted=no)
 
-  ! info: here we are getting the local element number of boundary
-  CALL bmesh%GetElemNum_(meshid=intptr, islocal=yes, ans=bndy2cell, &
-                         tsize=indx(2))
+  CALL Reallocate(obj%elemToFace, 2, tbndy)
+  obj%tElemToFace = tbndy
 
   tsize = cmesh%GetMaxNNE()
 
@@ -461,17 +457,14 @@ SUBROUTINE set_elem_to_faces(obj)
   ALLOCATE (bndy_con(tsize), cell_con(tsize))
 
   ! info: Now we start a loop over all boundary elements
-  !       here,tsize is total num of boundary elems returned by GetElemNum_
-  tsize = indx(2)
-
-  boundary_loop: DO ii = 1, tsize
+  boundary_loop: DO ii = 1, tbndy
 
     ! info: Here we are getting connectivity of boundary elements
     !       only vertex connectivity is needed
-    !       here islocal is set to yes because globalElement is local
+    !       here islocal is set to no because bndy2cell has global numbers
     CALL bmesh%GetConnectivity_(globalElement=bndy2cell(ii), &
                                 ans=bndy_con, tsize=indx(3), &
-                                islocal=yes, opt="V")
+                                islocal=no, opt="V")
 
     isok = indx(3) .EQ. 0
     IF (isok) CYCLE boundary_loop
@@ -520,7 +513,6 @@ SUBROUTINE set_elem_to_faces(obj)
   IF (ALLOCATED(bndy_con)) DEALLOCATE (bndy_con)
   IF (ALLOCATED(cell_con)) DEALLOCATE (cell_con)
   IF (ALLOCATED(bndy2cell)) DEALLOCATE (bndy2cell)
-  IF (ALLOCATED(intptr)) DEALLOCATE (intptr)
   bmesh => NULL()
   cmesh => NULL()
 
@@ -547,9 +539,8 @@ SUBROUTINE set_elem_to_edges(obj)
 
   ! INTEGER(I4B), PARAMETER :: expandFactor = 2
 
-  INTEGER(I4B) :: ii, jj, tsize, indx(4), tmeshid, maxnode2elem, &
+  INTEGER(I4B) :: ii, jj, tsize, indx(4), tbndy, maxnode2elem, &
                   localEdgeNumber, localCellNumber, nsd
-  INTEGER(I4B), ALLOCATABLE  :: intptr(:)
   CLASS(AbstractMesh_), POINTER :: bmesh, cmesh
   INTEGER(I4B), ALLOCATABLE :: bndy2cell(:), bndy_con(:), n2e(:), &
                                cell_con(:)
@@ -577,10 +568,12 @@ SUBROUTINE set_elem_to_edges(obj)
 
   nsd = obj%dom%GetNSD()
 
-  intptr = obj%boundary%GetMeshID(dim=dim)
-  tmeshid = SIZE(intptr)
+  tbndy = 0
+  IF (nsd .EQ. 3) THEN
+    tbndy = obj%boundary%GetTotalElemNum(dim=dim, dom=obj%dom)
+  END IF
 
-  isok = tmeshid .EQ. 0 .OR. (nsd .NE. 3)
+  isok = tbndy .EQ. 0
 
   IF (isok) THEN
     obj%tElemToEdge = 0
@@ -591,7 +584,6 @@ SUBROUTINE set_elem_to_edges(obj)
     IF (ALLOCATED(bndy_con)) DEALLOCATE (bndy_con)
     IF (ALLOCATED(cell_con)) DEALLOCATE (cell_con)
     IF (ALLOCATED(bndy2cell)) DEALLOCATE (bndy2cell)
-    IF (ALLOCATED(intptr)) DEALLOCATE (intptr)
     bmesh => NULL()
     cmesh => NULL()
 
@@ -610,26 +602,25 @@ SUBROUTINE set_elem_to_edges(obj)
 
   indx = 0
 
-  indx(1) = bmesh%GetTotalElements(meshid=intptr(1:tmeshid))
-  tsize = indx(1)
-  ALLOCATE (bndy2cell(tsize))
-  CALL Reallocate(obj%elemToEdge, 2, tsize)
-  obj%tElemToEdge = tsize
+  ! Global numbers of the selected elements. An element can be selected by
+  ! mesh ID, element number and box, but it must be used once
+  ALLOCATE (bndy2cell(tbndy))
+  CALL obj%boundary%GetElemNum(dim=dim, dom=obj%dom, ans=bndy2cell, &
+                               tsize=tsize)
+  CALL RemoveDuplicates_(obj=bndy2cell(1:tsize), tsize=tbndy, isSorted=no)
 
-  ! INFO: here we are getting the local element number of boundary
-  CALL bmesh%GetElemNum_(meshid=intptr, islocal=yes, ans=bndy2cell, &
-                         tsize=indx(2))
+  CALL Reallocate(obj%elemToEdge, 2, tbndy)
+  obj%tElemToEdge = tbndy
 
   tsize = cmesh%GetMaxNNE()
   ALLOCATE (bndy_con(tsize), cell_con(tsize))
 
-  ! INFO: A loop over all boundary elements, tsize is total num of bndy elem
-  tsize = indx(2)
-  boundary_loop: DO ii = 1, tsize
+  ! INFO: A loop over all boundary elements
+  boundary_loop: DO ii = 1, tbndy
 
     CALL bmesh%GetConnectivity_(globalElement=bndy2cell(ii), &
                                 ans=bndy_con, tsize=indx(3), &
-                                islocal=yes, opt="V")
+                                islocal=no, opt="V")
 
     isok = indx(3) .NE. 0
     IF (.NOT. isok) CYCLE boundary_loop
@@ -662,7 +653,6 @@ SUBROUTINE set_elem_to_edges(obj)
   IF (ALLOCATED(bndy_con)) DEALLOCATE (bndy_con)
   IF (ALLOCATED(cell_con)) DEALLOCATE (cell_con)
   IF (ALLOCATED(bndy2cell)) DEALLOCATE (bndy2cell)
-  IF (ALLOCATED(intptr)) DEALLOCATE (intptr)
   bmesh => NULL()
   cmesh => NULL()
 

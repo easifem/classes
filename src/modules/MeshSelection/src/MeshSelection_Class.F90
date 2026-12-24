@@ -23,6 +23,7 @@
 !
 ! Changes:
 ! - 2026-11-06: Documented every method and added tests in examples/
+! - 2026-12-24: The selection by box works
 
 MODULE MeshSelection_Class
 USE AbstractDomain_Class, ONLY: AbstractDomain_
@@ -68,8 +69,11 @@ PUBLIC :: TypeMeshSelection
 ! 2. `Add` the data of each list.
 ! 3. Call `Set` to finish the selection.
 !
-! The `Get` methods with a `dom` argument turn mesh IDs into elements or
-! nodes of the domain.
+! The `Get` methods with a `dom` argument turn mesh IDs and boxes into
+! elements or nodes of the domain.
+!
+! A box selects the nodes which are inside it or on its sides. It selects an
+! element if all nodes of the element are in the box.
 !
 ! Examples
 !
@@ -825,12 +829,15 @@ END INTERFACE
 ! selection flag. You do not need to call `Set` afterwards.
 !
 ! @note
-! It does not read boxes. The box flag can therefore be true while the
-! object holds no boxes.
+! Files written before 2026-12-24 have no boxes. The box flag can then be
+! true while the object holds no boxes.
 ! @endnote
 !
 ! In a debug build, `obj` must not be initiated. The file must be open
 ! with read access.
+!
+! Changes:
+!   - 2026-12-24: The routine reads the boxes
 !
 ! Examples
 !
@@ -975,14 +982,20 @@ END INTERFACE
 ! - `PointMeshID`, `CurveMeshID`, `SurfaceMeshID` and `VolumeMeshID`
 ! - `PointElemNum`, `CurveElemNum`, `SurfaceElemNum` and `VolumeElemNum`
 ! - `NodeNum`
+! - `PointBox`, `CurveBox`, `SurfaceBox` and `VolumeBox`: one column for each
+!   box, with xmin, xmax, ymin, ymax, zmin and zmax
+! - `PointBoxNSD`, `CurveBoxNSD`, `SurfaceBoxNSD` and `VolumeBoxNSD`: the
+!   spatial dimension of each box
 !
 ! @note
-! It does not write boxes. It does not write the node lists of each
-! dimension either. Call `Set` before `Export` to collect them in
-! `NodeNum`.
+! It does not write the node lists of each dimension. Call `Set` before
+! `Export` to collect them in `NodeNum`.
 ! @endnote
 !
 ! In a debug build, the file must be open with write access.
+!
+! Changes:
+!   - 2026-12-24: The routine writes the boxes
 !
 ! Examples
 !
@@ -1310,7 +1323,7 @@ END INTERFACE
 ! summary: Returns the size of the element list of a dimension
 !
 ! Returns the number of entries in the element number list of `dim`.
-! It does not count the elements of mesh IDs.
+! It does not count the elements of mesh IDs or boxes.
 ! For that, use [[obj_GetTotalElemNum2]].
 !
 ! @note
@@ -1347,19 +1360,22 @@ END INTERFACE
 ! summary: Returns the number of selected elements of a dimension
 !
 ! Returns the number of elements selected in dimension `dim`.
-! It adds two counts.
+! It adds three counts.
 !
 ! 1. The size of the element number list of `dim`.
 ! 2. The number of elements in each mesh ID of `dim`, taken from `dom`.
+! 3. The number of elements which have all their nodes in a box of `dim`.
+!    An element in several boxes is counted once.
 !
-! An element that is in both selections is counted twice.
-! Selections by node number and by box are not used.
+! An element that is in more than one of these counts is counted each time.
+! Selection by node number is not used.
 !
-! If `dom` has no mesh of dimension `dim`, the mesh IDs are skipped.
+! If `dom` has no mesh of dimension `dim`, the mesh IDs and boxes are skipped.
 ! The result is then the size of the element number list.
 !
 ! Changes:
 !   - 2026-11-06: A dimension with no mesh in dom is skipped
+!   - 2026-12-24: The selection by box is used
 !
 ! Returns:
 !   ans : INTEGER(I4B) - size needed by [[obj_GetElemNum2]]
@@ -1367,6 +1383,8 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|MeshSelection/examples/GetElemNum_test_1.F90)
+! - [test 2](|classes|MeshSelection/examples/GetElemNum_test_2.F90)
+!   selection by box
 !
 ! See also: [[obj_GetElemNum2]]
 
@@ -1393,7 +1411,7 @@ END INTERFACE
 !
 ! Returns the number of entries in the element number lists of all
 ! dimensions. It adds the sizes of the lists for dimensions 0 to 3.
-! It does not count the elements of mesh IDs.
+! It does not count the elements of mesh IDs or boxes.
 ! For that, use [[obj_GetTotalElemNum4]].
 !
 ! Returns:
@@ -1425,11 +1443,12 @@ END INTERFACE
 ! Returns the number of elements selected in all dimensions.
 ! It adds the counts of [[obj_GetTotalElemNum2]] for dimensions 0 to 3.
 !
-! If `dom` has no mesh of some dimension, the mesh IDs of that dimension
-! are skipped.
+! If `dom` has no mesh of some dimension, the mesh IDs and boxes of that
+! dimension are skipped.
 !
 ! Changes:
 !   - 2026-11-06: A dimension with no mesh in dom is skipped
+!   - 2026-12-24: The selection by box is used
 !
 ! Returns:
 !   ans : INTEGER(I4B) - size needed by [[obj_GetElemNum4]]
@@ -1463,7 +1482,7 @@ END INTERFACE
 ! `tsize` is the number of entries written.
 ! It is 0 if the list is empty.
 !
-! It does not use mesh IDs.
+! It does not use mesh IDs or boxes.
 ! For that, use [[obj_GetElemNum2]].
 !
 ! @note
@@ -1502,12 +1521,14 @@ END INTERFACE
 !
 ! 1. It writes the element number list of `dim`.
 ! 2. It appends the elements of each mesh ID of `dim`, taken from `dom`.
+! 3. It appends the elements which have all their nodes in a box of `dim`.
+!    An element in several boxes is written once.
 !
 ! The numbers are global element numbers.
-! An element that is in both selections appears twice.
-! Selections by node number and by box are not used.
+! An element that is in more than one selection is repeated.
+! Selection by node number is not used.
 !
-! If `dom` has no mesh of dimension `dim`, the mesh IDs are skipped.
+! If `dom` has no mesh of dimension `dim`, the mesh IDs and boxes are skipped.
 ! Only the element number list is then written.
 !
 ! @note
@@ -1516,10 +1537,13 @@ END INTERFACE
 !
 ! Changes:
 !   - 2026-11-06: A dimension with no mesh in dom is skipped
+!   - 2026-12-24: The selection by box is used
 !
 ! Examples
 !
 ! - [test 1](|classes|MeshSelection/examples/GetElemNum_test_1.F90)
+! - [test 2](|classes|MeshSelection/examples/GetElemNum_test_2.F90)
+!   selection by box
 !
 ! See also: [[obj_GetTotalElemNum2]]
 
@@ -1550,7 +1574,7 @@ END INTERFACE
 ! Copies the element number lists of dimensions 0 to 3 into `ans`, one
 ! after the other. `tsize` is the number of entries written.
 !
-! It does not use mesh IDs.
+! It does not use mesh IDs or boxes.
 ! For that, use [[obj_GetElemNum4]].
 !
 ! @note
@@ -1586,8 +1610,8 @@ END INTERFACE
 ! dimension after the other. `tsize` is the number of entries written.
 !
 ! For each dimension, it writes what [[obj_GetElemNum2]] writes.
-! If `dom` has no mesh of some dimension, the mesh IDs of that dimension
-! are skipped.
+! If `dom` has no mesh of some dimension, the mesh IDs and boxes of that
+! dimension are skipped.
 !
 ! @note
 ! `ans` must be large enough, see [[obj_GetTotalElemNum4]].
@@ -1595,6 +1619,7 @@ END INTERFACE
 !
 ! Changes:
 !   - 2026-11-06: A dimension with no mesh in dom is skipped
+!   - 2026-12-24: The selection by box is used
 !
 ! Examples
 !
@@ -1625,7 +1650,7 @@ END INTERFACE
 !
 ! Returns the number of entries in `nodeNum`, the list of global node
 ! numbers of the selection.
-! It does not count the nodes of mesh IDs or of elements.
+! It does not count the nodes of mesh IDs, elements or boxes.
 ! For those, use [[obj_GetTotalNodeNum2]].
 !
 ! @note
@@ -1659,22 +1684,25 @@ END INTERFACE
 ! summary: Returns the number of selected nodes of a dimension
 !
 ! Returns the number of nodes selected in dimension `dim`.
-! It adds three counts.
+! It adds four counts.
 !
 ! 1. The size of `nodeNum`, if the selection by node number is active.
 !    It is skipped if `onlydim` is true.
 ! 2. The number of nodes of each mesh ID of `dim`, taken from `dom`.
 ! 3. The number of nodes of the element number list of `dim`.
 !    A node shared by these elements is counted once.
+! 4. The number of nodes in the boxes of `dim`.
+!    A node in several boxes is counted once.
 !
 ! A node that appears in more than one of these counts is counted each
-! time. Selection by box is not used.
+! time.
 !
 ! If `dom` has no mesh of dimension `dim`, only the count of `nodeNum`
 ! is returned.
 !
 ! Changes:
 !   - 2026-11-06: `onlydim` is read by value, so `.FALSE.` keeps `nodeNum`
+!   - 2026-12-24: The selection by box is used
 !
 ! Returns:
 !   ans : INTEGER(I4B) - size needed by [[obj_GetNodeNum2]]
@@ -1682,6 +1710,8 @@ END INTERFACE
 ! Examples
 !
 ! - [test 1](|classes|MeshSelection/examples/GetNodeNum_test_1.F90)
+! - [test 2](|classes|MeshSelection/examples/GetNodeNum_test_2.F90)
+!   selection by box
 !
 ! See also: [[obj_GetNodeNum2]]
 
@@ -1713,6 +1743,9 @@ END INTERFACE
 ! to the spatial dimension of `dom`.
 ! The size of `nodeNum` is added once.
 ! Lists of a dimension above the spatial dimension are skipped.
+!
+! Changes:
+!   - 2026-12-24: The selection by box is used
 !
 ! Returns:
 !   ans : INTEGER(I4B) - size needed by [[obj_GetNodeNum3]]
@@ -1746,7 +1779,7 @@ END INTERFACE
 ! `tsize` is the number of entries written.
 ! It is 0 if the list is empty.
 !
-! It does not use mesh IDs or element numbers.
+! It does not use mesh IDs, element numbers or boxes.
 ! For those, use [[obj_GetNodeNum2]].
 !
 ! @note
@@ -1786,9 +1819,10 @@ END INTERFACE
 !    It skips this step if `onlydim` is true.
 ! 2. It appends the nodes of each mesh ID of `dim`, taken from `dom`.
 ! 3. It appends the nodes of the element number list of `dim`.
+! 4. It appends the nodes of the mesh of `dim` which are in the boxes of
+!    `dim`. A node on the side of a box is in the box.
 !
 ! The result can hold repeated nodes, see [[obj_GetTotalNodeNum2]].
-! Selection by box is not used.
 ! If `dom` has no mesh of dimension `dim`, only `nodeNum` is written.
 !
 ! @note
@@ -1797,10 +1831,13 @@ END INTERFACE
 !
 ! Changes:
 !   - 2026-11-06: `onlydim` is read by value, so `.FALSE.` keeps `nodeNum`
+!   - 2026-12-24: The selection by box is used
 !
 ! Examples
 !
 ! - [test 1](|classes|MeshSelection/examples/GetNodeNum_test_1.F90)
+! - [test 2](|classes|MeshSelection/examples/GetNodeNum_test_2.F90)
+!   selection by box
 !
 ! See also: [[obj_GetTotalNodeNum2]]
 
@@ -1840,6 +1877,9 @@ END INTERFACE
 ! @note
 ! `ans` must be large enough, see [[obj_GetTotalNodeNum3]].
 ! @endnote
+!
+! Changes:
+!   - 2026-12-24: The selection by box is used
 !
 ! Examples
 !
