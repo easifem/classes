@@ -108,6 +108,10 @@ CASE (0)
     ans = ans + mysize
   END IF
 
+  ! IsSelectionByBox
+  CALL meshptr%GetNodeNumInBox_(box=obj%pointBox, tsize=mysize)
+  ans = ans + mysize
+
 CASE (1)
 
   ! IsSelectionByMeshID
@@ -124,6 +128,10 @@ CASE (1)
              globalElement=obj%curveElemNum%val(1:jj), islocal=math%no)
     ans = ans + mysize
   END IF
+
+  ! IsSelectionByBox
+  CALL meshptr%GetNodeNumInBox_(box=obj%curveBox, tsize=mysize)
+  ans = ans + mysize
 
 CASE (2)
 
@@ -143,6 +151,10 @@ CASE (2)
     ans = ans + mysize
   END IF
 
+  ! IsSelectionByBox
+  CALL meshptr%GetNodeNumInBox_(box=obj%surfaceBox, tsize=mysize)
+  ans = ans + mysize
+
 CASE (3)
 
   ! IsSelectionByMeshID
@@ -159,6 +171,10 @@ CASE (3)
              globalElement=obj%volumeElemNum%val(1:jj), islocal=math%no)
     ans = ans + mysize
   END IF
+
+  ! IsSelectionByBox
+  CALL meshptr%GetNodeNumInBox_(box=obj%volumeBox, tsize=mysize)
+  ans = ans + mysize
 
 CASE DEFAULT
 #ifdef DEBUG_VER
@@ -278,6 +294,10 @@ CASE (0)
     tsize = tsize + mysize
   END IF
 
+  CALL meshptr%GetNodeNumInBox_(box=obj%pointBox, ans=ans(tsize + 1:), &
+                                tsize=mysize)
+  tsize = tsize + mysize
+
 CASE (1)
   DO ii = 1, obj%curveMeshID%tsize
     kk = obj%curveMeshID%val(ii)
@@ -292,6 +312,10 @@ CASE (1)
                            tsize=mysize)
     tsize = tsize + mysize
   END IF
+
+  CALL meshptr%GetNodeNumInBox_(box=obj%curveBox, ans=ans(tsize + 1:), &
+                                tsize=mysize)
+  tsize = tsize + mysize
 
 CASE (2)
   DO ii = 1, obj%surfaceMeshID%tsize
@@ -308,6 +332,10 @@ CASE (2)
     tsize = tsize + mysize
   END IF
 
+  CALL meshptr%GetNodeNumInBox_(box=obj%surfaceBox, ans=ans(tsize + 1:), &
+                                tsize=mysize)
+  tsize = tsize + mysize
+
 CASE (3)
   DO ii = 1, obj%volumeMeshID%tsize
     kk = obj%volumeMeshID%val(ii)
@@ -322,6 +350,10 @@ CASE (3)
                            tsize=mysize)
     tsize = tsize + mysize
   END IF
+
+  CALL meshptr%GetNodeNumInBox_(box=obj%volumeBox, ans=ans(tsize + 1:), &
+                                tsize=mysize)
+  tsize = tsize + mysize
 
 CASE DEFAULT
 #ifdef DEBUG_VER

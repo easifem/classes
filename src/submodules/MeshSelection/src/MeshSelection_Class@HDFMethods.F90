@@ -19,6 +19,9 @@
 ! summary: This module defines a data type for mesh selection
 
 SUBMODULE(MeshSelection_Class) HDFMethods
+USE BoundingBox_Method, ONLY: BoundingBox_Deallocate => DEALLOCATE
+USE BoundingBox_Method, ONLY: BoundingBox_Initiate => Initiate
+USE BoundingBox_Method, ONLY: BoundingBox_Reallocate => Reallocate
 USE IntVector_Method, ONLY: ASSIGNMENT(=)
 USE IntVector_Method, ONLY: IsAllocated
 IMPLICIT NONE
@@ -36,9 +39,9 @@ CONTAINS
 MODULE PROCEDURE obj_Import
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_Import()"
-LOGICAL(LGT) :: isok
 #endif
 
+LOGICAL(LGT) :: isok
 TYPE(String) :: dsetname
 INTEGER(I4B), ALLOCATABLE :: intvec(:)
 
@@ -164,6 +167,23 @@ IF (hdf5%pathExists(dsetname%chars())) THEN
   obj%ms(3) = .TRUE.
 END IF
 
+! READ the boxes
+CALL ImportBox(box=obj%pointBox, hdf5=hdf5, &
+               dsetname=TRIM(group)//"/PointBox", isFound=isok)
+IF (isok) obj%ms(4) = .TRUE.
+
+CALL ImportBox(box=obj%curveBox, hdf5=hdf5, &
+               dsetname=TRIM(group)//"/CurveBox", isFound=isok)
+IF (isok) obj%ms(4) = .TRUE.
+
+CALL ImportBox(box=obj%surfaceBox, hdf5=hdf5, &
+               dsetname=TRIM(group)//"/SurfaceBox", isFound=isok)
+IF (isok) obj%ms(4) = .TRUE.
+
+CALL ImportBox(box=obj%volumeBox, hdf5=hdf5, &
+               dsetname=TRIM(group)//"/VolumeBox", isFound=isok)
+IF (isok) obj%ms(4) = .TRUE.
+
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END]')
@@ -286,11 +306,137 @@ IF (IsAllocated(obj%nodeNum)) THEN
   CALL hdf5%WRITE(dsetname=dsetname%chars(), vals=intvec)
 END IF
 
+! WRITE the boxes
+CALL ExportBox(box=obj%pointBox, hdf5=hdf5, &
+               dsetname=TRIM(group)//"/PointBox")
+CALL ExportBox(box=obj%curveBox, hdf5=hdf5, &
+               dsetname=TRIM(group)//"/CurveBox")
+CALL ExportBox(box=obj%surfaceBox, hdf5=hdf5, &
+               dsetname=TRIM(group)//"/SurfaceBox")
+CALL ExportBox(box=obj%volumeBox, hdf5=hdf5, &
+               dsetname=TRIM(group)//"/VolumeBox")
+
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_Export
+
+!----------------------------------------------------------------------------
+!                                                                  ImportBox
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-24
+! summary: Read the boxes written by ExportBox
+!
+! If the file has no dataset `dsetname`, then `isFound` is false and `box` is
+! deallocated.
+
+SUBROUTINE ImportBox(box, hdf5, dsetname, isFound)
+  TYPE(BoundingBox_), ALLOCATABLE, INTENT(INOUT) :: box(:)
+  !! boxes read from the file
+  TYPE(HDF5File_), INTENT(INOUT) :: hdf5
+  !! HDF5 file, it must be open
+  CHARACTER(*), INTENT(IN) :: dsetname
+  !! name of the dataset
+  LOGICAL(LGT), INTENT(OUT) :: isFound
+  !! true if the file has the boxes
+
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "ImportBox()"
+#endif
+
+  REAL(DFP), ALLOCATABLE :: lim(:, :)
+  INTEGER(I4B), ALLOCATABLE :: nsd(:)
+  INTEGER(I4B) :: ii, tsize
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
+  CALL BoundingBox_Deallocate(box)
+
+  isFound = hdf5%PathExists(dsetname)
+  IF (.NOT. isFound) THEN
+#ifdef DEBUG_VER
+    CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                            '[END] ')
+#endif
+    RETURN
+  END IF
+
+  CALL hdf5%READ(dsetname=dsetname, vals=lim)
+  CALL hdf5%READ(dsetname=dsetname//"NSD", vals=nsd)
+
+  tsize = SIZE(nsd)
+  CALL BoundingBox_Reallocate(box, tsize)
+  DO ii = 1, tsize
+    CALL BoundingBox_Initiate(obj=box(ii), nsd=nsd(ii), lim=lim(:, ii))
+  END DO
+
+  DEALLOCATE (lim, nsd)
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+END SUBROUTINE ImportBox
+
+!----------------------------------------------------------------------------
+!                                                                  ExportBox
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-24
+! summary: Write boxes to the file
+!
+! Column `ii` of the dataset `dsetname` has the limits of box `ii`: xmin,
+! xmax, ymin, ymax, zmin, zmax. The dataset `dsetname`NSD has the spatial
+! dimension of each box. If there is no box, nothing is written.
+
+SUBROUTINE ExportBox(box, hdf5, dsetname)
+  TYPE(BoundingBox_), ALLOCATABLE, INTENT(IN) :: box(:)
+  !! boxes
+  TYPE(HDF5File_), INTENT(INOUT) :: hdf5
+  !! HDF5 file, it must be open with write access
+  CHARACTER(*), INTENT(IN) :: dsetname
+  !! name of the dataset
+
+#ifdef DEBUG_VER
+  CHARACTER(*), PARAMETER :: myName = "ExportBox()"
+#endif
+
+  REAL(DFP), ALLOCATABLE :: lim(:, :)
+  INTEGER(I4B) :: ii, tsize
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[START] ')
+#endif
+
+  tsize = 0
+  IF (ALLOCATED(box)) tsize = SIZE(box)
+
+  IF (tsize .GT. 0) THEN
+    ALLOCATE (lim(6, tsize))
+    DO ii = 1, tsize
+      lim(1:2, ii) = box(ii)%box(1:2, 1)
+      lim(3:4, ii) = box(ii)%box(1:2, 2)
+      lim(5:6, ii) = box(ii)%box(1:2, 3)
+    END DO
+
+    CALL hdf5%WRITE(dsetname=dsetname, vals=lim)
+    CALL hdf5%WRITE(dsetname=dsetname//"NSD", vals=box(1:tsize)%nsd)
+    DEALLOCATE (lim)
+  END IF
+
+#ifdef DEBUG_VER
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+#endif
+END SUBROUTINE ExportBox
 
 !----------------------------------------------------------------------------
 !                                                             Include Error
