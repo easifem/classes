@@ -23,7 +23,8 @@ USE FEDOF_Class, ONLY: FEDOF_
 USE FEDomain_Class, ONLY: FEDomain_
 USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: I4B
-USE GlobalData, ONLY: INT64
+USE lis, ONLY: LIS_FALSE
+USE lis, ONLY: lis_vector_is_null
 USE LisOmpEngine_Class, ONLY: LisOmpEngine_
 USE Test_Method, ONLY: OK
 USE VectorField_Class, ONLY: VectorField_
@@ -32,7 +33,7 @@ IMPLICIT NONE
 
 CHARACTER(*), PARAMETER :: tomlFileName = "VectorFieldLis_test.toml"
 REAL(DFP), PARAMETER :: tol = 1.0E-12_DFP
-TYPE(LisOmpEngine_) :: lis
+TYPE(LisOmpEngine_) :: lisEngine
 TYPE(FEDomain_) :: dom
 TYPE(FEDOF_), TARGET :: fedof, geofedof
 TYPE(VectorFieldLis_) :: u, w
@@ -41,7 +42,7 @@ REAL(DFP) :: want(12), found(12)
 INTEGER(I4B) :: ii, tsize
 
 CALL e%SetQuietMode(math%yes)
-CALL lis%Initiate()
+CALL lisEngine%Initiate()
 CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
 ! u sets up fedof and geofedof from the toml file
 CALL u%ImportFromToml(fedof=fedof, geofedof=geofedof, dom=dom, &
@@ -56,7 +57,8 @@ CALL w%Initiate(obj2=n)
 ! Test 1: engine and LIS vector of the copy
 BLOCK
   CALL OK(w%GetEngineName() .EQ. "LIS_OMP", "Initiate(native): engine")
-  CALL OK(w%lis_ptr .NE. 0_INT64, "Initiate(native): LIS vector created")
+  CALL OK(lis_vector_is_null(w%lis_ptr) .EQ. LIS_FALSE, &
+          "Initiate(native): LIS vector created")
 END BLOCK
 
 ! Test 2: spaceCompo and Size
@@ -86,5 +88,5 @@ CALL u%DEALLOCATE()
 CALL fedof%DEALLOCATE()
 CALL geofedof%DEALLOCATE()
 CALL dom%DEALLOCATE()
-CALL lis%DEALLOCATE()
+CALL lisEngine%DEALLOCATE()
 END PROGRAM main

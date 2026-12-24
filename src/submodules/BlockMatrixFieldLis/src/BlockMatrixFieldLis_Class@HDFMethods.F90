@@ -22,8 +22,6 @@ SUBMODULE(BlockMatrixFieldLis_Class) HDFMethods
 USE String_Class, ONLY: String
 IMPLICIT NONE
 
-#include "lisf.h"
-
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: modName = &
                            "BlockMatrixFieldLis_Class@HDFMethods.F90"

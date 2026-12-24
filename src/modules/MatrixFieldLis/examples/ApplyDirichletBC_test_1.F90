@@ -27,6 +27,8 @@ USE FEDomain_Class, ONLY: FEDomain_
 USE FieldOpt_Class, ONLY: TypeFieldOpt
 USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: I4B
+USE lis, ONLY: LIS_FALSE
+USE lis, ONLY: lis_matrix_is_null
 USE LisOmpEngine_Class, ONLY: LisOmpEngine_
 USE MatrixFieldLis_Class, ONLY: MatrixFieldLis_
 USE ScalarFieldLis_Class, ONLY: ScalarFieldLis_
@@ -38,7 +40,7 @@ REAL(DFP), PARAMETER :: tol = 1.0E-12_DFP
 REAL(DFP), PARAMETER :: rhs(6) = [1.0_DFP, 2.0_DFP, 2.0_DFP, 1.0_DFP, &
                                   3.0_DFP, 3.0_DFP]
 !! S x, the sum of the columns 1 and 2 of A, times x(1) = 1 and x(2) = 2
-TYPE(LisOmpEngine_) :: lis
+TYPE(LisOmpEngine_) :: lisEngine
 TYPE(FEDomain_) :: dom
 TYPE(FEDOF_), TARGET :: fedof, geofedof
 TYPE(ScalarFieldLis_) :: x, y
@@ -46,7 +48,7 @@ TYPE(MatrixFieldLis_) :: obj
 INTEGER(I4B) :: ii
 
 CALL e%SetQuietMode(math%yes)
-CALL lis%Initiate()
+CALL lisEngine%Initiate()
 CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
 CALL x%ImportFromToml(fedof=fedof, geofedof=geofedof, dom=dom, &
                       filename=tomlFileName, tomlName="u")
@@ -65,7 +67,8 @@ BLOCK
 
   CALL obj%ApplyDirichletBC(dbcPtrs=[1, 2])
   CALL OK(obj%IsSubmatInitiated(), "IsSubmatInitiated")
-  CALL OK(obj%submat_lis_ptr .NE. 0, "LIS submatrix is created")
+  CALL OK(lis_matrix_is_null(obj%submat_lis_ptr) .EQ. LIS_FALSE, &
+          "LIS submatrix is created")
   CALL obj%Get(iNodeNum=1, jNodeNum=1, islocal=math%yes, idof=1, &
                jdof=1, VALUE=val)
   CALL OK(ABS(val - 1.0_DFP) .LT. tol, "diagonal (1,1) = 1")
@@ -133,7 +136,7 @@ CALL x%DEALLOCATE()
 CALL fedof%DEALLOCATE()
 CALL geofedof%DEALLOCATE()
 CALL dom%DEALLOCATE()
-CALL lis%DEALLOCATE()
+CALL lisEngine%DEALLOCATE()
 
 CONTAINS
 

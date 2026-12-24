@@ -21,6 +21,8 @@ USE FEDomain_Class, ONLY: FEDomain_
 USE FieldOpt_Class, ONLY: TypeFieldOpt
 USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: I4B
+USE lis, ONLY: LIS_FALSE
+USE lis, ONLY: lis_vector_is_null
 USE LisOmpEngine_Class, ONLY: LisOmpEngine_
 USE STScalarFieldLis_Class, ONLY: STScalarFieldLis_
 USE Test_Method, ONLY: OK
@@ -29,7 +31,7 @@ IMPLICIT NONE
 
 CHARACTER(*), PARAMETER :: tomlFileName = "STScalarFieldLis_test.toml"
 REAL(DFP), PARAMETER :: tol = 1.0E-12_DFP
-TYPE(LisOmpEngine_) :: lis
+TYPE(LisOmpEngine_) :: lisEngine
 TYPE(FEDomain_) :: dom
 TYPE(FEDOF_), TARGET :: fedof, geofedof
 TYPE(TimeFEDOF_), TARGET :: timefedof
@@ -38,7 +40,7 @@ REAL(DFP) :: src(12), found(12), v2(6, 6)
 INTEGER(I4B) :: ii, nrow, ncol, tsize
 
 CALL e%SetQuietMode(math%yes)
-CALL lis%Initiate()
+CALL lisEngine%Initiate()
 CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
 CALL w%ImportFromToml(tomlName="u", filename=tomlFileName, &
                       fedof=fedof, geofedof=geofedof, &
@@ -50,7 +52,8 @@ CALL u%SetMultiple(istart=1, iend=12, stride=1, VALUE=src)
 
 ! Test 1: the engine is LIS_OMP, whatever engine is given
 CALL OK(u%GetEngineName() .EQ. "LIS_OMP", "Initiate: engine LIS_OMP")
-CALL OK(u%lis_ptr .NE. 0, "Initiate: LIS vector created")
+CALL OK(lis_vector_is_null(u%lis_ptr) .EQ. LIS_FALSE, &
+        "Initiate: LIS vector created")
 
 ! Test 2: Get2, all values in NODES and DOF format
 BLOCK
@@ -101,5 +104,5 @@ CALL timefedof%DEALLOCATE()
 CALL fedof%DEALLOCATE()
 CALL geofedof%DEALLOCATE()
 CALL dom%DEALLOCATE()
-CALL lis%DEALLOCATE()
+CALL lisEngine%DEALLOCATE()
 END PROGRAM main
