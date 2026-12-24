@@ -2,8 +2,8 @@
 ! date: 2026-12-17
 ! summary: Testing the colour palettes of GnuPlot_
 !
-! GetColorPaletteScript is private, so the tests call surf with
-! paletteName and read the palette from the script. They check the first
+! The tests call surf with paletteName and read the palette from the
+! script, so they test how surf writes it too. They check the first
 ! and the last colour of palettes with 8, 9 and 17 colours, and that no
 ! colour appears twice.
 
