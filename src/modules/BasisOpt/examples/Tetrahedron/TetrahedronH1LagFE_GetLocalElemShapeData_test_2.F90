@@ -18,6 +18,7 @@ USE BasisOpt_Class, ONLY: BasisOpt_
 USE ExceptionHandler_Class, ONLY: e
 USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: I4B
+USE QuadraturePoint_Method, ONLY: QuadPoint_Set => Set
 USE Test_Method, ONLY: OK
 USE TetrahedronInterpolationUtility, ONLY: InterpolationPoint_Tetrahedron_
 IMPLICIT NONE
@@ -51,10 +52,8 @@ BLOCK
     order=2_I4B, ipType=TypeInterpolationOpt%Equidistance, ans=nodes, &
     nrow=nrow, ncol=ncol, layout="VEFC", xij=unitCoord(1:3, 1:4))
 
-  quad%txi = 3
-  ALLOCATE (quad%points(4, 10))
-  quad%points(1:3, :) = nodes
-  quad%points(4, :) = 1.0_DFP
+  CALL QuadPoint_Set(obj=quad, points=nodes, &
+                     weights=SPREAD(1.0_DFP, 1, 10))
 
   CALL obj%TetrahedronH1LagFE_GetLocalElemShapeData(elemsd=shapes, quad=quad)
   eye = 0.0_DFP
@@ -67,7 +66,6 @@ BLOCK
           "unit domain: N(i, j) is one at node i and zero elsewhere")
   CALL OK(ALL(ABS(SUM(shapes%dNdXi(1:10, 1:3, 1:10), DIM=1)) .LT. tol), &
           "unit domain: gradients add up to zero")
-  DEALLOCATE (quad%points)
 END BLOCK
 
 ! Test 2: anisoOrder(1) = 2 gives the same shapes as order 2

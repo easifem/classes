@@ -21,6 +21,7 @@ USE ExceptionHandler_Class, ONLY: e
 USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: I4B
 USE HexahedronInterpolationUtility, ONLY: InterpolationPoint_Hexahedron_
+USE QuadraturePoint_Method, ONLY: QuadPoint_Set => Set
 USE Test_Method, ONLY: OK
 IMPLICIT NONE
 
@@ -80,10 +81,8 @@ SUBROUTINE CheckNodes(ord, ipType, msg)
     xij=coord(1:3, 1:8))
   n = ncol
 
-  ALLOCATE (quad%points(4, n))
-  quad%points(1:3, 1:n) = nodes(1:3, 1:n)
-  quad%points(4, 1:n) = 1.0_DFP
-  quad%txi = 3
+  CALL QuadPoint_Set(obj=quad, points=nodes(1:3, 1:n), &
+                     weights=SPREAD(1.0_DFP, 1, n))
 
   CALL obj%HexahedronH1LagFE_GetLocalElemShapeData(elemsd=shapes, quad=quad)
 
