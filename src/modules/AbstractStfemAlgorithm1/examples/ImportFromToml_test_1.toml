@@ -1,0 +1,16 @@
+[algoK]
+scalingOpt = "k"
+
+[algoMass]
+scalingOpt = "Mass"
+
+[algoI]
+scalingOpt = "I"
+
+# no scalingOpt: the default "M"
+[algoDefault]
+name = "UStfemAlgorithm1"
+
+# empty scalingOpt: a blank
+[algoEmpty]
+scalingOpt = ""
