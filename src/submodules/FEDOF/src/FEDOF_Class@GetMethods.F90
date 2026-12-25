@@ -1229,9 +1229,8 @@ IF (xidim .EQ. 3) THEN
   elemType = obj%mesh%GetElemTopology(globalElement=localElement, &
                                       islocal=math%yes)
   CALL RefElemGetGeoParam(elemType=elemType, tEdges=tEdges, &
-                          edgeCon=edgeCon, edgeOpt=math%one_i, &
-                          faceCon=faceCon, faceElemType=faceElemType, &
-                          order=math%one_i)
+                          edgeCon=edgeCon, faceCon=faceCon, &
+                          faceElemType=faceElemType, order=math%one_i)
   IF (IsQuadrangle(faceElemType(localFaceNumber))) tVertices = 4
 END IF
 

@@ -1412,8 +1412,8 @@ SUBROUTINE Elemdata_GetEdgeConnectivity(obj, ans, tsize, ii)
                           '[START] ')
 #endif
 
-  CALL GetEdgeConnectivity(elemType=obj%name, con=con, opt=1_I4B, &
-                           nrow=tsize, ncol=ncol)
+  CALL GetEdgeConnectivity(elemType=obj%name, con=con, nrow=tsize, &
+                           ncol=ncol)
 
 #ifdef DEBUG_VER
   problem = ii .GT. ncol
@@ -2571,7 +2571,6 @@ SUBROUTINE Elemdata_FindEdge(obj, edgeCon, isEdge, localEdgeNumber, &
   !! if true, the search runs for a boundary element and skips others
 
   LOGICAL(LGT) :: isok
-  INTEGER(I4B), PARAMETER :: edgeOpt = 1
   INTEGER(I4B) :: tEdges, localEdges0(2, TypeRefelemOpt%maxEdges), &
                   iedge, found(2), want(2), aint
 
@@ -2589,8 +2588,7 @@ SUBROUTINE Elemdata_FindEdge(obj, edgeCon, isEdge, localEdgeNumber, &
 
   ! get the local Edge number
   CALL RefElemGetGeoParam(elemType=obj%name, tEdges=tEdges, &
-                          edgeCon=localEdges0, &
-                          edgeOpt=edgeOpt)
+                          edgeCon=localEdges0)
 
   want(1:2) = Sort(edgeCon(1:2))
 
