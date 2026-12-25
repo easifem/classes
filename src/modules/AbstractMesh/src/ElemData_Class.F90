@@ -727,7 +727,7 @@ SUBROUTINE Elemdata_GetGlobalFaceCon(obj, globalFaceCon, localFaceCon)
   INTEGER(I4B), OPTIONAL, INTENT(INOUT) :: localFaceCon(:, :)
   !! rotated vertex numbers of the faces, same shape as `globalFaceCon`
 
-  INTEGER(I4B), PARAMETER :: faceOpt = 1, order = 1
+  INTEGER(I4B), PARAMETER :: order = 1
   INTEGER(I4B) :: tFaces, localFaces0(4, TypeRefelemOpt%maxFaces), &
                   faceElemType(TypeRefelemOpt%maxFaces), iface, tsize, &
                   face0(4), sorted0(4), rotated0(4)
@@ -736,8 +736,8 @@ SUBROUTINE Elemdata_GetGlobalFaceCon(obj, globalFaceCon, localFaceCon)
   ! tFaceNodes of RefElemGetGeoParam also counts the nodes of higher order,
   ! so the number of vertices comes from the shape of the face
   CALL RefElemGetGeoParam(elemType=obj%name, tFaces=tFaces, &
-                          faceCon=localFaces0, faceOpt=faceOpt, &
-                          faceElemType=faceElemType, order=order)
+                          faceCon=localFaces0, faceElemType=faceElemType, &
+                          order=order)
 
   isok = PRESENT(localFaceCon)
 
@@ -2473,7 +2473,6 @@ SUBROUTINE Elemdata_FindFace(obj, faceCon, isFace, &
   !! if true, the search runs for a boundary element and skips others
 
   LOGICAL(LGT) :: isok
-  INTEGER(I4B), PARAMETER :: faceopt = 1
   INTEGER(I4B) :: tFaces, localFaces0(4, TypeRefelemOpt%maxFaces), &
                   faceElemType(TypeRefelemOpt%maxFaces), iface, &
                   found(4), want(4), tsize
@@ -2493,8 +2492,7 @@ SUBROUTINE Elemdata_FindFace(obj, faceCon, isFace, &
   ! get the local face number
   CALL RefElemGetGeoParam(elemType=obj%name, &
                           tFaces=tFaces, faceCon=localFaces0, &
-                          faceOpt=faceopt, faceElemType=faceElemType, &
-                          order=1_I4B)
+                          faceElemType=faceElemType, order=1_I4B)
 
   faceloop: DO iface = 1, tFaces
 
