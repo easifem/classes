@@ -57,12 +57,12 @@ SUBROUTINE Check(label)
   REAL(DFP), ALLOCATABLE :: ans(:, :)
   INTEGER(I4B) :: nrow, ncol, nips
 
-  nips = SIZE(quad%points, 2)
+  nips = quad%ncol
   ALLOCATE (ans(obj%nrow + 1, nips + 1))
   ans = -99.0_DFP
 
-  CALL obj%GetBt_(fe=fe, xi=quad%points(1, :), dt=dt, ans=ans, &
-                  nrow=nrow, ncol=ncol)
+  CALL obj%GetBt_(fe=fe, xi=quad%points(1, 1:nips), dt=dt, &
+                  ans=ans, nrow=nrow, ncol=ncol)
   CALL OK(nrow .EQ. obj%nrow, label//": nrow")
   CALL OK(ncol .EQ. nips, label//": ncol")
   CALL OK(ALL(ABS(ans(1:nrow, 1:ncol) - obj%bt(1:nrow, 1:nips)) .LT. tol), &
