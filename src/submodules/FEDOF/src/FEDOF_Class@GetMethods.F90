@@ -1230,8 +1230,8 @@ IF (xidim .EQ. 3) THEN
                                       islocal=math%yes)
   CALL RefElemGetGeoParam(elemType=elemType, tEdges=tEdges, &
                           edgeCon=edgeCon, edgeOpt=math%one_i, &
-                          faceCon=faceCon, faceOpt=math%one_i, &
-                          faceElemType=faceElemType, order=math%one_i)
+                          faceCon=faceCon, faceElemType=faceElemType, &
+                          order=math%one_i)
   IF (IsQuadrangle(faceElemType(localFaceNumber))) tVertices = 4
 END IF
 

@@ -3740,8 +3740,7 @@ CASE (2_I4B)
   order = ElementOrder(elemType)
 
   tsize = order + 1
-  CALL GetFaceConnectivity(elemType=elemType, con=con, order=order, &
-                           opt=1_I4B)
+  CALL GetFaceConnectivity(elemType=elemType, con=con, order=order)
 
   DO ii = 1, tsize
     ans(ii) = obj%elementData(iel)%ptr%globalNodes(con(ii, iface))
@@ -3754,8 +3753,7 @@ CASE DEFAULT
   order = ElementOrder(elemType)
 
   CALL RefElemGetGeoParam(elemType=elemType, faceCon=con, &
-                          faceOpt=1_I4B, order=order, &
-                          tFaceNodes=tFaceNodes)
+                          order=order, tFaceNodes=tFaceNodes)
 
   tsize = tFaceNodes(iface)
   DO ii = 1, tsize
@@ -3806,8 +3804,7 @@ CASE DEFAULT
   temp4 = TotalEntities(elemType)
   order = ElementOrder(elemType)
   CALL RefElemGetGeoParam(elemType=elemType, faceCon=con, &
-                          faceOpt=1_I4B, order=order, &
-                          tFaceNodes=tFaceNodes)
+                          order=order, tFaceNodes=tFaceNodes)
   ans = tFaceNodes(iface)
 END SELECT
 

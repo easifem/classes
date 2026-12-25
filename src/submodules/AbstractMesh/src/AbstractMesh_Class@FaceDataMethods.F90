@@ -134,7 +134,7 @@ SUBROUTINE InitiateFaceConnectivity2D(obj)
     elemType = obj%elementData(iel)%ptr%name
 
     CALL RefElemGetGeoParam(elemType=elemType, tFaces=tFaces, &
-                            faceCon=localFaces, faceOpt=1_I4B, order=1_I4B)
+                            faceCon=localFaces, order=1_I4B)
 
     CALL Reallocate(obj%elementData(iel)%ptr%globalFaces, tFaces)
     CALL Reallocate(obj%elementData(iel)%ptr%faceOrient, 1_I4B, tFaces)
@@ -246,8 +246,8 @@ SUBROUTINE InitiateFaceConnectivity3D(obj)
     elemType = obj%elementData(iel)%ptr%name
 
     CALL RefElemGetGeoParam(elemType=elemType, tFaces=tFaces, tNodes=tNodes, &
-                            faceCon=localFaces, faceOpt=1_I4B, &
-                            faceElemType=faceElemType, order=1_I4B)
+                            faceCon=localFaces, faceElemType=faceElemType, &
+                            order=1_I4B)
 
     CALL Reallocate(obj%elementData(iel)%ptr%globalFaces, tFaces)
     CALL Reallocate(obj%elementData(iel)%ptr%faceOrient, 3_I4B, tFaces)
