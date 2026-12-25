@@ -21,7 +21,6 @@ USE BaseType, ONLY: math => TypeMathOpt
 USE GlobalData, ONLY: INT8
 USE ReallocateUtility, ONLY: Reallocate
 USE ReferenceElement_Method, ONLY: RefElemGetGeoParam
-USE ReferenceLine_Method, ONLY: MaxOrder_Line
 USE SortUtility, ONLY: Sort
 IMPLICIT NONE
 
@@ -44,100 +43,101 @@ CONTAINS
 
 MODULE PROCEDURE obj_InitiateEdgeConnectivity
 #ifdef DEBUG_VER
-  CHARACTER(*), PARAMETER :: myName = "obj_InitiateEdgeConnectivity()"
+CHARACTER(*), PARAMETER :: myName = "obj_InitiateEdgeConnectivity()"
 #endif
 
-  INTEGER(I4B) :: tElements, iel, elemType, tEdges, &
-    localEdges(MaxOrder_Line + 1, TypeRefelemOpt%maxEdges), &
-    edge(2), sorted_edge(2), &
-    tNodes, iedge, edgeId, totalEdges
-  INTEGER(I4B), ALLOCATABLE :: head(:), nextEdge(:), edgeNode2(:)
+INTEGER(I4B) :: tElements, iel, elemType, tEdges, &
+                localEdges(TypeRefelemOpt%maxOrderLine + 1, &
+                TypeRefelemOpt%maxEdges), &
+                edge(2), sorted_edge(2), &
+                tNodes, iedge, edgeId, totalEdges
+INTEGER(I4B), ALLOCATABLE :: head(:), nextEdge(:), edgeNode2(:)
   !! buckets of edges, see the comment above
-  LOGICAL(LGT) :: isok
+LOGICAL(LGT) :: isok
 
 #ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
-                          '[START] ')
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
 #endif
 
-  isok = obj%isEdgeConnectivityInitiated
-  IF (isok) THEN
+isok = obj%isEdgeConnectivityInitiated
+IF (isok) THEN
 #ifdef DEBUG_VER
-    CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
-                            '[END] ')
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
 #endif
 
-    RETURN
-  END IF
+  RETURN
+END IF
 
 #ifdef DEBUG_VER
-  isok = ALLOCATED(obj%elementData)
-  CALL AssertError1(isok, myName, &
-                    'AbstractMesh_::obj%elementData not allocated')
+isok = ALLOCATED(obj%elementData)
+CALL AssertError1(isok, myName, &
+                  'AbstractMesh_::obj%elementData not allocated')
 #endif
 
-  tElements = obj%GetTotalElements()
+tElements = obj%GetTotalElements()
 
-  ! every edge of every element is a new edge in the worst case
-  CALL Reallocate(head, obj%maxNptrs)
-  CALL Reallocate(nextEdge, tElements * TypeRefelemOpt%maxEdges)
-  CALL Reallocate(edgeNode2, tElements * TypeRefelemOpt%maxEdges)
-  totalEdges = 0
+! every edge of every element is a new edge in the worst case
+CALL Reallocate(head, obj%maxNptrs)
+CALL Reallocate(nextEdge, tElements * TypeRefelemOpt%maxEdges)
+CALL Reallocate(edgeNode2, tElements * TypeRefelemOpt%maxEdges)
+totalEdges = 0
 
-  obj%isEdgeConnectivityInitiated = math%yes
+obj%isEdgeConnectivityInitiated = math%yes
 
-  DO iel = 1, tElements
-    isok = .NOT. obj%elementData(iel)%ptr%isActive
-    IF (isok) CYCLE
+DO iel = 1, tElements
+  isok = .NOT. obj%elementData(iel)%ptr%isActive
+  IF (isok) CYCLE
 
-    elemType = obj%elementData(iel)%ptr%name
-    CALL RefElemGetGeoParam(elemType=elemType, tEdges=tEdges, tNodes=tNodes, &
-                            edgeCon=localEdges, edgeOpt=math%one_i)
+  elemType = obj%elementData(iel)%ptr%name
+  CALL RefElemGetGeoParam(elemType=elemType, tEdges=tEdges, tNodes=tNodes, &
+                          edgeCon=localEdges, edgeOpt=math%one_i)
 
-    CALL Reallocate(obj%elementData(iel)%ptr%globalEdges, tEdges)
-    CALL Reallocate(obj%elementData(iel)%ptr%edgeOrient, tEdges)
+  CALL Reallocate(obj%elementData(iel)%ptr%globalEdges, tEdges)
+  CALL Reallocate(obj%elementData(iel)%ptr%edgeOrient, tEdges)
 
-    DO iedge = 1, tEdges
+  DO iedge = 1, tEdges
 
-      edge = obj%elementData(iel)%ptr%globalNodes(localEdges(1:2, iedge))
-      sorted_edge = SORT(edge)
+    edge = obj%elementData(iel)%ptr%globalNodes(localEdges(1:2, iedge))
+    sorted_edge = SORT(edge)
 
-      IF (edge(1) .GT. edge(2)) THEN
-        obj%elementData(iel)%ptr%edgeOrient(iedge) = -1_INT8
-      ELSE
-        obj%elementData(iel)%ptr%edgeOrient(iedge) = 1_INT8
-      END IF
+    IF (edge(1) .GT. edge(2)) THEN
+      obj%elementData(iel)%ptr%edgeOrient(iedge) = -1_INT8
+    ELSE
+      obj%elementData(iel)%ptr%edgeOrient(iedge) = 1_INT8
+    END IF
 
-      ! search the bucket of the smaller node
-      edgeId = head(sorted_edge(1))
-      bucketloop: DO
-        IF (edgeId .EQ. 0) EXIT bucketloop
-        IF (edgeNode2(edgeId) .EQ. sorted_edge(2)) EXIT bucketloop
-        edgeId = nextEdge(edgeId)
-      END DO bucketloop
+    ! search the bucket of the smaller node
+    edgeId = head(sorted_edge(1))
+    bucketloop: DO
+      IF (edgeId .EQ. 0) EXIT bucketloop
+      IF (edgeNode2(edgeId) .EQ. sorted_edge(2)) EXIT bucketloop
+      edgeId = nextEdge(edgeId)
+    END DO bucketloop
 
-      ! new edge
-      IF (edgeId .EQ. 0) THEN
-        totalEdges = totalEdges + 1
-        edgeId = totalEdges
-        edgeNode2(edgeId) = sorted_edge(2)
-        nextEdge(edgeId) = head(sorted_edge(1))
-        head(sorted_edge(1)) = edgeId
-      END IF
+    ! new edge
+    IF (edgeId .EQ. 0) THEN
+      totalEdges = totalEdges + 1
+      edgeId = totalEdges
+      edgeNode2(edgeId) = sorted_edge(2)
+      nextEdge(edgeId) = head(sorted_edge(1))
+      head(sorted_edge(1)) = edgeId
+    END IF
 
-      obj%elementData(iel)%ptr%globalEdges(iedge) = edgeId
-
-    END DO
+    obj%elementData(iel)%ptr%globalEdges(iedge) = edgeId
 
   END DO
 
-  obj%tEdges = totalEdges
+END DO
 
-  DEALLOCATE (head, nextEdge, edgeNode2)
+obj%tEdges = totalEdges
+
+DEALLOCATE (head, nextEdge, edgeNode2)
 
 #ifdef DEBUG_VER
-  CALL e%RaiseInformation(modName // '::' // myName // ' - ' // &
-                          '[END] ')
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
 #endif
 
 END PROCEDURE obj_InitiateEdgeConnectivity
