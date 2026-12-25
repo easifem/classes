@@ -40,7 +40,7 @@ CALL OK(ABS(SUM(quad%points(3, :) * quad%points(1, :)**2 &
 CALL obj%Quadrangle_GetFacetQuadraturePoints(quad=quad, &
                                              facetQuad=facetQuad, &
                                              localFaceNumber=1)
-CALL OK(ALL(ABS(quad%points(2, :) + 1.0_DFP) .LT. tol), &
+CALL OK(ALL(ABS(quad%points(2, 1:quad%ncol) + 1.0_DFP) .LT. tol), &
         "Quadrangle: biunit, edge 1")
 
 ! Test 3: the unit square; the integral of x**2 * y**2 is 1/9

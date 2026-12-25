@@ -121,7 +121,7 @@ CONTAINS
 !---------------------------------------------------------------------------
 
 ! Check the number of quadrature points (if nwant > 0) and the sum of the
-! weights (the last row of quad%points), which is the area of the
+! weights (row nrow of quad%points), which is the area of the
 ! reference triangle.
 
   SUBROUTINE check_quad(nwant, area, msg)
@@ -130,10 +130,10 @@ CONTAINS
     CHARACTER(*), INTENT(IN) :: msg
     INTEGER(I4B) :: nips, nrow
 
-    nrow = SIZE(quad%points, 1)
-    nips = SIZE(quad%points, 2)
+    nrow = quad%nrow
+    nips = quad%ncol
     IF (nwant .GT. 0) CALL OK(nips .EQ. nwant, msg // " number of points")
-    CALL OK(ABS(SUM(quad%points(nrow, :)) - area) .LT. 1.0E-8_DFP, &
+    CALL OK(ABS(SUM(quad%points(nrow, 1:nips)) - area) .LT. 1.0E-8_DFP, &
             msg // " sum of weights")
   END SUBROUTINE check_quad
 

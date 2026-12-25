@@ -78,7 +78,7 @@ CONTAINS
 
     CALL feptr%GetQuadraturePoints(quad=quad)
 
-    CALL check_quad(3_I4B, 2.0_DFP, testname // " test1")
+    CALL check_quad(3_I4B, 0.5_DFP, testname // " test1")
   END SUBROUTINE test1
 
 !---------------------------------------------------------------------------
@@ -100,7 +100,7 @@ CONTAINS
     CALL obj%SetFE(globalElement=1, islocal=math%yes)
     feptr => obj%GetFEPointer(globalElement=1, islocal=math%yes)
     CALL feptr%GetQuadraturePoints(quad=quad)
-    CALL check_quad(6_I4B, 2.0_DFP, testname // " test2")
+    CALL check_quad(6_I4B, 0.5_DFP, testname // " test2")
   END SUBROUTINE test2
 
 !---------------------------------------------------------------------------
@@ -122,7 +122,7 @@ CONTAINS
     CALL obj%SetFE(globalElement=1, islocal=math%yes)
     feptr => obj%GetFEPointer(globalElement=1, islocal=math%yes)
     CALL feptr%GetQuadraturePoints(quad=quad)
-    CALL check_quad(0_I4B, 2.0_DFP, testname // " test3")
+    CALL check_quad(0_I4B, 0.5_DFP, testname // " test3")
   END SUBROUTINE test3
 
 !---------------------------------------------------------------------------
@@ -130,7 +130,7 @@ CONTAINS
 !---------------------------------------------------------------------------
 
 ! Check the number of quadrature points (if nwant > 0) and the sum of the
-! weights (the last row of quad%points), which is the area of the
+! weights (row nrow of quad%points), which is the area of the
 ! reference triangle.
 
   SUBROUTINE check_quad(nwant, area, msg)
@@ -139,10 +139,10 @@ CONTAINS
     CHARACTER(*), INTENT(IN) :: msg
     INTEGER(I4B) :: nips, nrow
 
-    nrow = SIZE(quad%points, 1)
-    nips = SIZE(quad%points, 2)
+    nrow = quad%nrow
+    nips = quad%ncol
     IF (nwant .GT. 0) CALL OK(nips .EQ. nwant, msg // " number of points")
-    CALL OK(ABS(SUM(quad%points(nrow, :)) - area) .LT. 1.0E-8_DFP, &
+    CALL OK(ABS(SUM(quad%points(nrow, 1:nips)) - area) .LT. 1.0E-8_DFP, &
             msg // " sum of weights")
   END SUBROUTINE check_quad
 

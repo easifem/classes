@@ -40,8 +40,9 @@ CALL OK(ABS(SUM(quad%points(3, :) * quad%points(1, :)) &
 CALL obj%Triangle_GetFacetQuadraturePoints(quad=quad, &
                                            facetQuad=facetQuad, &
                                            localFaceNumber=2)
-CALL OK(ALL(ABS(quad%points(1, :) + quad%points(2, :) - 1.0_DFP) &
-            .LT. tol), "Triangle: unit, edge 2")
+CALL OK(ALL(ABS(quad%points(1, 1:quad%ncol) &
+                + quad%points(2, 1:quad%ncol) - 1.0_DFP) .LT. tol), &
+        "Triangle: unit, edge 2")
 
 ! Test 3: the biunit triangle; the integral of x is -2/3
 CALL obj%SetParam(refelemDomain="B")

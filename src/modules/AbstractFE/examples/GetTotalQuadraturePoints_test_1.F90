@@ -34,7 +34,7 @@ BLOCK
   nips4 = obj%GetTotalQuadraturePoints()
   CALL obj%GetQuadraturePoints(quad=quad)
   CALL OK(nips4 .GT. 0_I4B, "order 4: positive count")
-  CALL OK(SIZE(quad%points, 2) .EQ. nips4, "order 4: same as quad")
+  CALL OK(quad%ncol .EQ. nips4, "order 4: same as quad")
 END BLOCK
 
 ! Test 2: a higher quadrature order gives more points
@@ -42,7 +42,7 @@ BLOCK
   CALL obj%SetQuadratureOrder(order1=8_I4B)
   nips8 = obj%GetTotalQuadraturePoints()
   CALL obj%GetQuadraturePoints(quad=quad)
-  CALL OK(SIZE(quad%points, 2) .EQ. nips8, "order 8: same as quad")
+  CALL OK(quad%ncol .EQ. nips8, "order 8: same as quad")
   CALL OK(nips8 .GT. nips4, "order 8: more points than order 4")
 END BLOCK
 
