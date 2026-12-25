@@ -3,8 +3,8 @@
 ! summary: Get the nodes of an edge and count the DOF inside entities
 !
 ! Elemdata_GetEdgeConnectivity returns the global nodes of a local edge
-! of an element. The edge order is the one of the reference element
-! with option 1. For a quadrangle it is [1,2], [4,3], [1,4], [2,3].
+! of an element. The edge order is the one of the reference element.
+! For a quadrangle it is [1,2], [4,3], [1,4], [2,3].
 !
 ! Elemdata_GetTotalEdgeDOF, Elemdata_GetTotalFaceDOF and
 ! Elemdata_GetTotalCellDOF count the DOF inside an edge, a face or the

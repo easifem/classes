@@ -92,7 +92,7 @@ DO iel = 1, tElements
 
   elemType = obj%elementData(iel)%ptr%name
   CALL RefElemGetGeoParam(elemType=elemType, tEdges=tEdges, tNodes=tNodes, &
-                          edgeCon=localEdges, edgeOpt=math%one_i)
+                          edgeCon=localEdges)
 
   CALL Reallocate(obj%elementData(iel)%ptr%globalEdges, tEdges)
   CALL Reallocate(obj%elementData(iel)%ptr%edgeOrient, tEdges)
