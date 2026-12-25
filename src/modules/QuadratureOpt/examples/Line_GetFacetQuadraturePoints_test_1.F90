@@ -39,8 +39,8 @@ BLOCK
     CALL obj%Line_GetFacetQuadraturePoints(quad=quad, &
                                            facetQuad=facetQuad, &
                                            localFaceNumber=iface)
-    CALL OK(ALL(SHAPE(quad%points) .EQ. [2, 1]) .AND. &
-            ALL(SHAPE(facetQuad%points) .EQ. [2, 1]), &
+    CALL OK(quad%nrow .EQ. 2 .AND. quad%ncol .EQ. 1 .AND. &
+            facetQuad%nrow .EQ. 2 .AND. facetQuad%ncol .EQ. 1, &
             "LineFacet: one point")
     CALL OK(quad%txi .EQ. 1 .AND. facetQuad%txi .EQ. 1, "LineFacet: txi")
     CALL OK(ABS(quad%points(1, 1) - xij(1, iface)) .LT. tol, &
@@ -71,9 +71,10 @@ BLOCK
   CALL obj%Line_GetFacetQuadraturePoints(quad=quad, &
                                          facetQuad=facetQuad, &
                                          localFaceNumber=2)
-  CALL OK(ALL(SHAPE(quad%points) .EQ. [3, 1]) .AND. quad%txi .EQ. 2, &
+  CALL OK(quad%nrow .EQ. 3 .AND. quad%ncol .EQ. 1 .AND. &
+          quad%txi .EQ. 2, &
           "LineFacet: xidim 2, size")
-  CALL OK(ALL(ABS(quad%points(:, 1) - [2.0_DFP, 3.0_DFP, 1.0_DFP]) &
+  CALL OK(ALL(ABS(quad%points(1:3, 1) - [2.0_DFP, 3.0_DFP, 1.0_DFP]) &
               .LT. tol), "LineFacet: xidim 2, point and weight")
   CALL obj%DEALLOCATE()
 END BLOCK

@@ -189,7 +189,7 @@ CALL AssertError1(isok, myName, &
                   "obj%xidim is zero.")
 #endif
 
-CALL QuadPoint_Initiate(obj=quad, tXi=obj%xidim, tpoints=nips(1))
+CALL QuadPoint_Initiate(obj=quad, txi=obj%xidim, tpoints=nips(1))
 
 xij = GetVertexCoord(obj, TypeElemNameOpt%line)
 

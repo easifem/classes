@@ -58,8 +58,8 @@ isok = .TRUE.
 DO iface = 1, 6
   CALL obj%Hexahedron_GetFacetQuadraturePoints( &
     quad=quad, facetQuad=facetQuad, localFaceNumber=iface)
-  n = SIZE(quad%points, 2)
-  isok = isok .AND. (n .EQ. SIZE(facetQuad%points, 2)) .AND. (n .GT. 0)
+  n = quad%ncol
+  isok = isok .AND. (n .EQ. facetQuad%ncol) .AND. (n .GT. 0)
   isok = isok .AND. ALL(ABS(quad%points(fixedDir(iface), 1:n) &
                             - fixedVal(iface)) .LT. tol)
   isok = isok .AND. ALL(ABS(quad%points(1:3, 1:n)) .LE. 1.0_DFP + tol)
@@ -68,7 +68,7 @@ DO iface = 1, 6
 END DO
 CALL OK(isok, "HexFacet: points on the face planes, reference weights")
 CALL OK(quad%txi .EQ. 3 .AND. facetQuad%txi .EQ. 2, "HexFacet: txi")
-CALL OK(SIZE(quad%points, 1) .EQ. 4 .AND. SIZE(facetQuad%points, 1) .EQ. 3, &
+CALL OK(quad%nrow .EQ. 4 .AND. facetQuad%nrow .EQ. 3, &
         "HexFacet: rows")
 CALL OK(ABS(SUM(facetQuad%points(3, 1:n)) - 4.0_DFP) .LT. tol, &
         "HexFacet: weights add up to 4")
@@ -76,7 +76,7 @@ CALL OK(ABS(SUM(facetQuad%points(3, 1:n)) - 4.0_DFP) .LT. tol, &
 ! Test 2: face 1 maps (s, t) to (t, s, -1)
 CALL obj%Hexahedron_GetFacetQuadraturePoints( &
   quad=quad, facetQuad=facetQuad, localFaceNumber=1)
-n = SIZE(quad%points, 2)
+n = quad%ncol
 CALL OK(ALL(ABS(quad%points(1, 1:n) - facetQuad%points(2, 1:n)) .LT. tol) &
         .AND. ALL(ABS(quad%points(2, 1:n) - facetQuad%points(1, 1:n)) &
                   .LT. tol), "HexFacet: face 1, (s, t) -> (t, s, -1)")
@@ -88,15 +88,16 @@ CALL obj%Initiate(isHomogeneous=math%no, quadratureType=[gl, gl, gl], &
                   xidim=3, refelemDomain="B")
 CALL obj%Hexahedron_GetFacetQuadraturePoints( &
   quad=quad, facetQuad=facetQuad, localFaceNumber=1)
-CALL OK(SIZE(quad%points, 2) .EQ. 6, "HexFacet: face 1 has 3 * 2 points")
-CALL OK(COUNT(ABS(quad%points(1, :) - quad%points(1, 1)) .LT. tol) .EQ. 3, &
+CALL OK(quad%ncol .EQ. 6, "HexFacet: face 1 has 3 * 2 points")
+CALL OK(COUNT(ABS(quad%points(1, 1:quad%ncol) - quad%points(1, 1)) &
+              .LT. tol) .EQ. 3, &
         "HexFacet: face 1 has 2 values of x")
 CALL obj%Hexahedron_GetFacetQuadraturePoints( &
   quad=quad, facetQuad=facetQuad, localFaceNumber=3)
-CALL OK(SIZE(quad%points, 2) .EQ. 12, "HexFacet: face 3 has 4 * 3 points")
+CALL OK(quad%ncol .EQ. 12, "HexFacet: face 3 has 4 * 3 points")
 CALL obj%Hexahedron_GetFacetQuadraturePoints( &
   quad=quad, facetQuad=facetQuad, localFaceNumber=5)
-CALL OK(SIZE(quad%points, 2) .EQ. 8, "HexFacet: face 5 has 2 * 4 points")
+CALL OK(quad%ncol .EQ. 8, "HexFacet: face 5 has 2 * 4 points")
 CALL obj%DEALLOCATE()
 
 ! Test 4: unit cube, face 2 maps (s, t) to (s, t, 1)
@@ -105,7 +106,7 @@ CALL obj%Initiate(isHomogeneous=math%yes, quadratureType=[gl], &
                   xidim=3, refelemDomain="U")
 CALL obj%Hexahedron_GetFacetQuadraturePoints( &
   quad=quad, facetQuad=facetQuad, localFaceNumber=2)
-n = SIZE(quad%points, 2)
+n = quad%ncol
 CALL OK(ALL(facetQuad%points(1:2, 1:n) .GE. -tol .AND. &
             facetQuad%points(1:2, 1:n) .LE. 1.0_DFP + tol), &
         "HexFacet: unit square points")
