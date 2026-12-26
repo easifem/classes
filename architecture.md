@@ -95,7 +95,10 @@ plugin (skill `easifem-conventions`) for the coding rules.
 - Time integration options/coefficients, one directory per class:
   semi-discrete `SDAlgorithm1` (first order in time),
   `SDAlgorithm2` (second order in time), composite semi-discrete
-  `CSDAlgorithm2`;
+  `CSDAlgorithm2`; single step second order
+  `AbstractSingleStepSDAlgorithm2` → `SingleSolveSDAlgorithm2`
+  (Newmark-beta, HHT-alpha, generalized-alpha, collocation, Houbolt),
+  created by method name in `SDAlgorithm2Factory`;
   time-discontinuous Galerkin `TDGAlgorithm1`, `TDGAlgorithm2`;
   space-time second order `AbstractStfemAlgorithm2` →
   `UStfemAlgorithm2`, `VStfemAlgorithm2`, created by name in

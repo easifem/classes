@@ -1,0 +1,11 @@
+[gena]
+methodName = "GeneralizedAlpha"
+dt = 0.1
+[gena.GeneralizedAlpha]
+rhoInf = 0.5
+
+[houbolt]
+methodName = "Houbolt"
+
+[noname]
+form = "A"
