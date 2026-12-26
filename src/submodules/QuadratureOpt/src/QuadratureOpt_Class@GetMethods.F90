@@ -20,15 +20,10 @@ SUBMODULE(QuadratureOpt_Class) GetMethods
 USE BaseType, ONLY: math => TypeMathOpt
 USE BaseType, ONLY: TypeElemNameOpt
 USE Display_Method, ONLY: ToString
-USE HexahedronInterpolationUtility, ONLY: FacetConnectivity_Hexahedron
 USE HexahedronInterpolationUtility, ONLY: QuadratureNumber_Hexahedron
 USE HexahedronInterpolationUtility, ONLY: QuadraturePoint_Hexahedron_
 USE LineInterpolationUtility, ONLY: QuadratureNumber_Line
 USE LineInterpolationUtility, ONLY: QuadraturePoint_Line_
-USE MappingUtility, ONLY: BarycentricCoordTriangle_
-USE MappingUtility, ONLY: FromBiUnitLine2Segment_
-USE MappingUtility, ONLY: FromBiUnitQuadrangle2Quadrangle_
-USE QuadrangleInterpolationUtility, ONLY: FacetConnectivity_Quadrangle
 USE QuadrangleInterpolationUtility, ONLY: QuadratureNumber_Quadrangle
 USE QuadrangleInterpolationUtility, ONLY: QuadraturePoint_Quadrangle_
 USE QuadraturePoint_Method, ONLY: GetPoints
@@ -37,11 +32,10 @@ USE QuadraturePoint_Method, ONLY: GetQuadratureWeights_
 USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints
 USE QuadraturePoint_Method, ONLY: QuadPoint_Initiate => Initiate
 USE QuadraturePoint_Method, ONLY: QuadPoint_Set => Set
+USE ReferenceElement_Method, ONLY: FaceToCellCoord_
 USE ReferenceElement_Method, ONLY: RefCoord_
-USE TetrahedronInterpolationUtility, ONLY: FacetConnectivity_Tetrahedron
 USE TetrahedronInterpolationUtility, ONLY: QuadratureNumber_Tetrahedron
 USE TetrahedronInterpolationUtility, ONLY: QuadraturePoint_Tetrahedron_
-USE TriangleInterpolationUtility, ONLY: FacetConnectivity_Triangle
 USE TriangleInterpolationUtility, ONLY: QuadratureNumber_Triangle
 USE TriangleInterpolationUtility, ONLY: QuadraturePoint_Triangle_
 
@@ -310,8 +304,8 @@ CHARACTER(*), PARAMETER :: myName = "Triangle_GetFacetQuadraturePoints()"
 LOGICAL(LGT) :: isok
 #endif
 
-INTEGER(I4B) :: nips(1), nrow, ncol, faceCon(2, 3)
-REAL(DFP) :: x1(3), x2(3), xij(3, 8)
+INTEGER(I4B) :: nips(1), nrow, ncol
+REAL(DFP) :: xij(3, 8)
 REAL(DFP), PARAMETER :: reflineCoord(1, 2) = &
                         RESHAPE([-1.0_DFP, 1.0_DFP], [1, 2])
 
@@ -350,14 +344,12 @@ CALL QuadraturePoint_Line_( &
   lambda=obj%lambda(1), ans=facetQuad%points, nrow=nrow, ncol=ncol)
 
 xij = GetVertexCoord(obj, TypeElemNameOpt%triangle)
-facecon(1:2, 1:3) = FacetConnectivity_Triangle()
-x1(1:obj%xidim) = xij(1:obj%xidim, facecon(1, localFaceNumber))
-x2(1:obj%xidim) = xij(1:obj%xidim, facecon(2, localFaceNumber))
 
-! Map quadrature points from[-1, 1] to the face of quadrangle
-CALL FromBiUnitLine2Segment_( &
-  xin=GetPoints(facetQuad, dim=1), x1=x1(1:obj%xidim), &
-  x2=x2(1:obj%xidim), ans=quad%points, nrow=nrow, ncol=ncol)
+! Map quadrature points from [-1, 1] to the face of the triangle
+CALL FaceToCellCoord_( &
+  elemTopo=TypeElemNameOpt%triangle, localFaceNumber=localFaceNumber, &
+  xij=xij(1:obj%xidim, 1:3), eta=GetPoints(facetQuad), &
+  ans=quad%points, nrow=nrow, ncol=ncol)
 
 ! Get weights from faceQuad to quad
 CALL GetQuadratureWeights_( &
@@ -435,9 +427,9 @@ LOGICAL(LGT) :: isok
 #endif
 
 INTEGER(I4B), PARAMETER :: nsd = 3
-INTEGER(I4B) :: nips(1), nrow, ncol, faceCon(3, 4), tsize
-REAL(DFP) :: xij(3, 8), faceXij(3, 3)
-REAL(DFP), ALLOCATABLE :: lambda(:, :), xi(:, :), ws(:)
+INTEGER(I4B) :: nips(1), nrow, ncol, tsize
+REAL(DFP) :: xij(3, 8)
+REAL(DFP), ALLOCATABLE :: xq(:, :), xi(:, :), ws(:)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -471,22 +463,19 @@ CALL QuadraturePoint_Triangle_( &
   refTriangle=obj%refelemDomain, ans=facetQuad%points, nrow=nrow, &
   ncol=ncol)
 
-! Vertices of the face, in the order of the Lagrange basis
 xij = GetVertexCoord(obj, TypeElemNameOpt%tetrahedron)
-faceCon = FacetConnectivity_Tetrahedron(baseInterpol="LAGRANGE", &
-                                        baseContinuity="H1")
-faceXij = xij(1:nsd, faceCon(1:3, localFaceNumber))
 
-! Map the points with the barycentric coordinates of the triangle
+! Map the points of the reference triangle to the face
 ! The rule sets the first ncol points. It can set fewer than nips.
-ALLOCATE (lambda(3, ncol), xi(2, nips(1)), ws(nips(1)))
+ALLOCATE (xq(nsd, ncol), xi(2, nips(1)), ws(nips(1)))
 CALL GetQuadraturePoints_(obj=facetQuad, points=xi, nrow=nrow, ncol=tsize)
 CALL GetQuadratureWeights_(obj=facetQuad, weights=ws, tsize=tsize)
-CALL BarycentricCoordTriangle_( &
-  xin=xi(1:2, 1:ncol), refTriangle=obj%refelemDomain, ans=lambda)
+CALL FaceToCellCoord_( &
+  elemTopo=TypeElemNameOpt%tetrahedron, localFaceNumber=localFaceNumber, &
+  xij=xij(1:nsd, 1:4), eta=xi(1:2, 1:ncol), ans=xq, nrow=nrow, &
+  ncol=tsize, refTriangle=obj%refelemDomain)
 
-CALL QuadPoint_Set(obj=quad, points=MATMUL(faceXij, lambda), &
-                   weights=ws(1:ncol))
+CALL QuadPoint_Set(obj=quad, points=xq, weights=ws(1:ncol))
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -506,8 +495,8 @@ LOGICAL(LGT) :: isok
 
 REAL(DFP), PARAMETER :: reflineCoord(1, 2) = &
                         RESHAPE([-1.0_DFP, 1.0_DFP], [1, 2])
-INTEGER(I4B) :: nips(1), nrow, ncol, faceCon(2, 4)
-REAL(DFP) :: x1(3), x2(3), xij(3, 8)
+INTEGER(I4B) :: nips(1), nrow, ncol
+REAL(DFP) :: xij(3, 8)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -544,14 +533,12 @@ CALL QuadraturePoint_Line_( &
   lambda=obj%lambda(1), ans=facetQuad%points, nrow=nrow, ncol=ncol)
 
 xij = GetVertexCoord(obj, TypeElemNameOpt%quadrangle)
-facecon(1:2, 1:4) = FacetConnectivity_Quadrangle()
-x1(1:obj%xidim) = xij(1:obj%xidim, facecon(1, localFaceNumber))
-x2(1:obj%xidim) = xij(1:obj%xidim, facecon(2, localFaceNumber))
 
-! Map quadrature points from[-1, 1] to the face of quadrangle
-CALL FromBiUnitLine2Segment_( &
-  xin=GetPoints(facetQuad, dim=1), x1=x1(1:obj%xidim), &
-  x2=x2(1:obj%xidim), ans=quad%points, nrow=nrow, ncol=ncol)
+! Map quadrature points from [-1, 1] to the face of the quadrangle
+CALL FaceToCellCoord_( &
+  elemTopo=TypeElemNameOpt%quadrangle, localFaceNumber=localFaceNumber, &
+  xij=xij(1:obj%xidim, 1:4), eta=GetPoints(facetQuad), &
+  ans=quad%points, nrow=nrow, ncol=ncol)
 
 ! Get weights from faceQuad to quad
 CALL GetQuadratureWeights_( &
@@ -694,8 +681,8 @@ INTEGER(I4B), PARAMETER :: nsd = 3
 ! direction 1 runs from face vertex 1 to 2, direction 2 from 1 to 4.
 INTEGER(I4B), PARAMETER :: faceAxis(2, 6) = RESHAPE( &
                            [2, 1, 1, 2, 3, 2, 2, 3, 1, 3, 1, 3], [2, 6])
-INTEGER(I4B) :: nips(2), ax(2), nrow, ncol, faceCon(4, 6), ii
-REAL(DFP) :: xij(3, 8), faceXij(3, 4)
+INTEGER(I4B) :: nips(2), ax(2), nrow, ncol, ii
+REAL(DFP) :: xij(3, 8)
 REAL(DFP), ALLOCATABLE :: xi(:, :)
 
 #ifdef DEBUG_VER
@@ -740,9 +727,6 @@ CALL QuadraturePoint_Quadrangle_( &
 
 ! Vertices of the face, in the order of the Lagrange basis
 xij = GetVertexCoord(obj, TypeElemNameOpt%hexahedron)
-faceCon = FacetConnectivity_Hexahedron(baseInterpol="LAGRANGE", &
-                                       baseContinuity="H1")
-faceXij = xij(1:nsd, faceCon(1:4, localFaceNumber))
 
 ! The bilinear map starts from the biunit square
 ALLOCATE (xi(2, ncol))
@@ -752,10 +736,9 @@ IF ((obj%refelemDomain .EQ. "U") .OR. (obj%refelemDomain .EQ. "u")) THEN
 END IF
 
 CALL QuadPoint_Initiate(obj=quad, tXi=nsd, tpoints=ncol)
-CALL FromBiUnitQuadrangle2Quadrangle_( &
-  xin=xi, x1=faceXij(1:nsd, 1), x2=faceXij(1:nsd, 2), &
-  x3=faceXij(1:nsd, 3), x4=faceXij(1:nsd, 4), ans=quad%points, &
-  nrow=nrow, ncol=ncol)
+CALL FaceToCellCoord_( &
+  elemTopo=TypeElemNameOpt%hexahedron, localFaceNumber=localFaceNumber, &
+  xij=xij(1:nsd, 1:8), eta=xi, ans=quad%points, nrow=nrow, ncol=ncol)
 CALL GetQuadratureWeights_( &
   obj=facetQuad, weights=quad%points(nsd + 1, :), tsize=ncol)
 
