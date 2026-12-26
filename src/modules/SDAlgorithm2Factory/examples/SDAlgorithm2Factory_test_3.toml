@@ -1,0 +1,11 @@
+[bathe]
+methodName = "Bathe"
+dt = 0.1
+[bathe.Bathe]
+splittingRatio = 0.6
+
+[tableau]
+methodName = "ButcherTableau"
+[tableau.ButcherTableau]
+a = [[1.0]]
+b = [1.0]

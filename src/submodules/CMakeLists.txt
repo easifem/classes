@@ -554,6 +554,7 @@ include(${CMAKE_CURRENT_LIST_DIR}/SDAlgorithm1/CMakeLists.txt)
 include(${CMAKE_CURRENT_LIST_DIR}/SDAlgorithm2/CMakeLists.txt)
 include(${CMAKE_CURRENT_LIST_DIR}/AbstractSingleStepSDAlgorithm2/CMakeLists.txt)
 include(${CMAKE_CURRENT_LIST_DIR}/SingleSolveSDAlgorithm2/CMakeLists.txt)
+include(${CMAKE_CURRENT_LIST_DIR}/SequentialSolveSDAlgorithm2/CMakeLists.txt)
 include(${CMAKE_CURRENT_LIST_DIR}/SDAlgorithm2Factory/CMakeLists.txt)
 
 # composite semi-discrete algorithms

@@ -56,6 +56,8 @@ PUBLIC :: SDAlgorithm2Factory
 ! Examples
 !
 ! - [test 1](|classes|SDAlgorithm2Factory/examples/SDAlgorithm2Factory_test_1.F90)
+! - [test 2](|classes|SDAlgorithm2Factory/examples/SDAlgorithm2Factory_test_3.F90)
+!   a table with a method of [[SequentialSolveSDAlgorithm2_]]
 !
 ! See also: [[SDAlgorithm2Factory2]]
 
@@ -83,9 +85,13 @@ END INTERFACE SDAlgorithm2Factory
 !
 ! - `"NEWM"`, `"TRAP"`, `"HHTA"`, `"GENA"`, `"GENE"`, `"COLL"` and
 !   `"HOUB"` give a [[SingleSolveSDAlgorithm2_]] object.
+! - The Bathe names `"BATH"`, `"GAMM"`, `"GBAT"`, `"BETA"`, `"BBAT"`,
+!   `"RHOB"` and `"RBAT"`, the Runge-Kutta names `"SDIR"`, `"TRBD"` and
+!   `"RK4"`, and `"BUTC"` give a [[SequentialSolveSDAlgorithm2_]]
+!   object.
 ! - Any other name gives a result that is not associated, and raises an
 !   error in debug builds. This includes a name shorter than four
-!   characters, also an empty one.
+!   characters, also an empty one, except `"RK4"`.
 !
 ! The function chooses no method. Call a method routine of the type or
 ! `ImportFromToml` afterwards.
@@ -99,6 +105,8 @@ END INTERFACE SDAlgorithm2Factory
 ! - [test 1](|classes|SDAlgorithm2Factory/examples/SDAlgorithm2Factory_test_1.F90)
 ! - [test 2](|classes|SDAlgorithm2Factory/examples/SDAlgorithm2Factory_test_2.F90)
 !   unknown and short names
+! - [test 3](|classes|SDAlgorithm2Factory/examples/SDAlgorithm2Factory_test_3.F90)
+!   the names of [[SequentialSolveSDAlgorithm2_]]
 !
 ! See also: [[SDAlgorithm2Factory1]]
 

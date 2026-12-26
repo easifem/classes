@@ -18,6 +18,7 @@ SUBMODULE(SDAlgorithm2FactoryUtility) Methods
 #ifdef DEBUG_VER
 USE ExceptionHandler_Class, ONLY: e
 #endif
+USE SequentialSolveSDAlgorithm2_Class, ONLY: SequentialSolveSDAlgorithm2_
 USE SingleSolveSDAlgorithm2_Class, ONLY: SingleSolveSDAlgorithm2_
 USE String_Class, ONLY: String
 USE StringUtility, ONLY: UpperCase
@@ -99,12 +100,16 @@ ans => NULL()
 SELECT CASE (name0)
 CASE ("NEWM", "TRAP", "HHTA", "GENA", "GENE", "COLL", "HOUB")
   ALLOCATE (SingleSolveSDAlgorithm2_ :: ans)
+CASE ("BATH", "GAMM", "GBAT", "BETA", "BBAT", "RHOB", "RBAT", "SDIR", &
+      "TRBD", "RK4", "BUTC")
+  ALLOCATE (SequentialSolveSDAlgorithm2_ :: ans)
 CASE DEFAULT
 #ifdef DEBUG_VER
   CALL e%RaiseError(modName//'::'//myName//' - '// &
                     '[CONFIG ERROR] :: unknown method name "'//name// &
                     '", it should be Newmark, Trapezoidal, HHTAlpha, '// &
-                    'GeneralizedAlpha, Collocation or Houbolt')
+                    'GeneralizedAlpha, Collocation, Houbolt, Bathe, '// &
+                    'SDIRK2, SDIRK3, TRBDF2, RK4 or ButcherTableau')
 #endif
 END SELECT
 
