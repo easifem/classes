@@ -186,6 +186,9 @@ CONTAINS
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: &
     GetLocalCoordFromGlobalCoord => obj_GetLocalCoordFromGlobalCoord
   !! Reference coordinates of physical points, by Newton's method.
+  PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: &
+    GetSlaveFacetQuadraturePoints => obj_GetSlaveFacetQuadraturePoints
+  !! Quadrature points of a master face in the slave cell.
 
   ! @QuadratureMethods
   PROCEDURE, PUBLIC, PASS(obj) :: GetQuadraturePoints => &
@@ -1459,6 +1462,74 @@ INTERFACE
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: maxIter
     !! Largest number of Newton steps. The default is 20.
   END SUBROUTINE obj_GetLocalCoordFromGlobalCoord
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                               GetSlaveFacetQuadraturePoints@GeometryMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-28
+! summary: Quadrature points of a master face in the slave cell
+!
+! An internal face $\Gamma_e$ is shared by a master cell $K^m$ and a slave
+! cell $K^s$. `facetQuad` holds the quadrature points of $\Gamma_e$ in the
+! local face coordinates of the master cell. The routine returns the same
+! points in the reference coordinates of the slave cell. Call it on the
+! finite element of the slave cell.
+!
+! For example, let $K^m = [1,2,3]$ and $K^s = [2,4,3]$ be two triangles
+! (global vertex numbers). Their common edge is local face 2 of $K^m$,
+! from vertex 2 to 3, and local face 3 of $K^s$, from vertex 3 to 2.
+! A point of `facetQuad` has a coordinate $\eta \in [-1, 1]$ along the
+! direction of $K^m$: $\eta = -1$ is vertex 2 and $\eta = 1$ is vertex 3.
+! Along the direction of $K^s$, the same point has the coordinate
+! $-\eta$. The routine finds this coordinate and maps it to the
+! reference triangle of $K^s$.
+!
+! The routine composes three maps of base:
+!
+! 1. [[FaceLocalToCanonical_]] with the master code $o^m$,
+! 2. [[FaceCanonicalToLocal_]] with the slave code $o^s$,
+! 3. [[FaceToCellCoord_]] with the local face number of the slave cell.
+!
+! Formula:
+!   $$ \hat{\xi}^s_q = \psi^s\big((o^s)^{-1}(o^m(\hat{\eta}_q))\big) $$
+!
+! The weights of `quad` are the weights of `facetQuad`.
+! Get the codes $o^m$ and $o^s$ from the mesh with `GetFaceOrientation`,
+! column `localFaceNumber` of each cell.
+!
+! @note
+! Only line, triangle, quadrangle, tetrahedron and hexahedron cells are
+! supported. Both cells must use the same reference domain for the face.
+! For a line cell the face is a point, so the codes are not used.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|AbstractFE/examples/GetSlaveFacetQuadraturePoints_test_1.F90)
+!
+! See also: [[obj_GetFacetQuadraturePoints]],
+! [[obj_GetLocalCoordFromGlobalCoord]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_GetSlaveFacetQuadraturePoints( &
+    obj, quad, facetQuad, localFaceNumber, masterFaceOrient, &
+    slaveFaceOrient)
+    CLASS(AbstractFE_), INTENT(INOUT) :: obj
+    !! Finite element of the slave cell; use a concrete child class.
+    TYPE(QuadraturePoint_), INTENT(INOUT) :: quad
+    !! Quadrature points of the face in slave reference cell coordinates.
+    TYPE(QuadraturePoint_), INTENT(IN) :: facetQuad
+    !! Quadrature points of the face in master local face coordinates.
+    INTEGER(I4B), INTENT(IN) :: localFaceNumber
+    !! Local face number of the face in the slave cell, starting from 1.
+    INTEGER(I4B), INTENT(IN) :: masterFaceOrient(:)
+    !! Orientation code $o^m$ of the face in the master cell.
+    INTEGER(I4B), INTENT(IN) :: slaveFaceOrient(:)
+    !! Orientation code $o^s$ of the face in the slave cell.
+  END SUBROUTINE obj_GetSlaveFacetQuadraturePoints
 END INTERFACE
 
 !----------------------------------------------------------------------------

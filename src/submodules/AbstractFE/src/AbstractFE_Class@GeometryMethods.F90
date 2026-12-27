@@ -20,8 +20,14 @@
 
 SUBMODULE(AbstractFE_Class) GeometryMethods
 USE BaseType, ONLY: math => TypeMathOpt
+USE BaseType, ONLY: TypeElemNameOpt
 USE InvUtility, ONLY: INV
+USE QuadraturePoint_Method, ONLY: GetQuadraturePoints_
+USE QuadraturePoint_Method, ONLY: GetTotalQuadraturePoints
 USE QuadraturePoint_Method, ONLY: QuadraturePointInitiate => Initiate
+USE ReferenceElement_Method, ONLY: FaceCanonicalToLocal_
+USE ReferenceElement_Method, ONLY: FaceLocalToCanonical_
+USE ReferenceElement_Method, ONLY: FaceToCellCoord_
 USE ReferenceElement_Method, ONLY: XiDimension
 IMPLICIT NONE
 
@@ -206,6 +212,86 @@ SUBROUTINE GetResidual(ip)
 END SUBROUTINE GetResidual
 
 END PROCEDURE obj_GetLocalCoordFromGlobalCoord
+
+!----------------------------------------------------------------------------
+!                                              GetSlaveFacetQuadraturePoints
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetSlaveFacetQuadraturePoints
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_GetSlaveFacetQuadraturePoints()"
+LOGICAL(LGT) :: isok
+#endif
+
+INTEGER(I4B) :: topo, faceTopo, np, nrow, ncol, refRow, nv
+REAL(DFP) :: refCoord(3, 8)
+REAL(DFP), ALLOCATABLE :: pts(:, :), ws(:), eta(:, :), canon(:, :), &
+                          xq(:, :)
+CHARACTER(6) :: refDomain
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+CALL obj%GetParam(topoType=topo, refElemDomain=refDomain)
+
+SELECT CASE (topo)
+CASE (TypeElemNameOpt%triangle, TypeElemNameOpt%quadrangle)
+  faceTopo = TypeElemNameOpt%line
+CASE (TypeElemNameOpt%tetrahedron)
+  faceTopo = TypeElemNameOpt%triangle
+CASE (TypeElemNameOpt%hexahedron)
+  faceTopo = TypeElemNameOpt%quadrangle
+CASE DEFAULT
+  faceTopo = 0
+END SELECT
+
+#ifdef DEBUG_VER
+isok = (faceTopo .NE. 0) .OR. (topo .EQ. TypeElemNameOpt%line)
+CALL AssertError1(isok, myName, &
+                  "only line, triangle, quadrangle, tetrahedron and "// &
+                  "hexahedron cells are supported")
+#endif
+
+np = GetTotalQuadraturePoints(facetQuad)
+ALLOCATE (pts(3, np), ws(np), eta(3, np), canon(3, np), xq(4, np))
+
+! Points and weights in the master local face coordinates
+CALL GetQuadraturePoints_(obj=facetQuad, points=pts, weights=ws, &
+                          nrow=nrow, ncol=ncol)
+
+! Master local -> canonical -> slave local face coordinates
+IF (faceTopo .NE. 0) THEN
+  CALL FaceLocalToCanonical_( &
+    faceTopo=faceTopo, faceOrient=masterFaceOrient, eta=pts(:, 1:np), &
+    ans=canon, nrow=nrow, ncol=ncol, refTriangle=refDomain)
+  CALL FaceCanonicalToLocal_( &
+    faceTopo=faceTopo, faceOrient=slaveFaceOrient, &
+    eta=canon(1:nrow, 1:np), ans=eta, nrow=nrow, ncol=ncol, &
+    refTriangle=refDomain)
+ELSE
+  eta(:, 1:np) = pts(:, 1:np)
+END IF
+
+! Slave local face coordinates -> slave reference cell coordinates
+CALL obj%GetRefElemCoord(ans=refCoord, nrow=refRow, ncol=nv)
+CALL FaceToCellCoord_( &
+  elemTopo=topo, localFaceNumber=localFaceNumber, &
+  xij=refCoord(1:refRow, 1:nv), eta=eta(:, 1:np), ans=xq, nrow=nrow, &
+  ncol=ncol, refTriangle=refDomain)
+
+! The last row holds the weights
+xq(nrow + 1, 1:np) = ws(1:np)
+CALL QuadraturePointInitiate(obj=quad, points=xq(1:nrow + 1, 1:np))
+
+DEALLOCATE (pts, ws, eta, canon, xq)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_GetSlaveFacetQuadraturePoints
 
 !----------------------------------------------------------------------------
 !                                                              Include error
