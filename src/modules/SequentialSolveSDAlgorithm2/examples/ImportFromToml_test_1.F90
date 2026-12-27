@@ -2,7 +2,7 @@
 ! date: 2026-12-26
 ! summary: ImportFromToml of SequentialSolveSDAlgorithm2_
 !
-! The file ImportFromToml_test_1.toml has five tables.
+! The file ImportFromToml_test_1.toml has six tables.
 !
 !- Test 1: rho-infinity-Bathe with rhoInf, splittingRatio, form,
 !  forceEvaluation and dt. With dt, the object is initiated.
@@ -12,6 +12,9 @@
 !- Test 4: a Butcher tableau. Each inner array of a is a row; c is the
 !  sum of the rows when the table does not give it.
 !- Test 5: the key gamma of the sub table gives the splitting ratio.
+!- Test 6: a Runge-Kutta-Nystrom tableau with abar and bbar: Newmark-beta
+!  with beta = 0.3, gamma = 0.6. Each inner array of abar is a row. The
+!  method has one substep and works in the u-form.
 
 PROGRAM main
 USE GlobalData, ONLY: DFP
@@ -74,5 +77,17 @@ CALL OK(obj%IsInitiated() .AND. obj%GetTotalSubstep() .EQ. 3, &
 CALL obj%ImportFromToml(tomlName="timeIntegration5", filename=filename)
 CALL OK(ABS(obj%splittingRatio - 0.6_DFP) .LT. tol, &
         "gamma gives the splitting ratio")
+
+! Test 6: Runge-Kutta-Nystrom tableau
+CALL obj%ImportFromToml(tomlName="timeIntegration6", filename=filename)
+CALL OK(ALLOCATED(obj%butcherAbar) .AND. ALLOCATED(obj%butcherBbar), &
+        "Nystrom tableau: abar and bbar read")
+CALL OK(ABS(obj%butcherAbar(2, 1) - 0.2_DFP) .LT. tol .AND. &
+        ABS(obj%butcherAbar(1, 2)) .LT. tol .AND. &
+        ALL(ABS(obj%butcherBbar - [0.2_DFP, 0.3_DFP]) .LT. tol), &
+        "Nystrom tableau: inner arrays of abar are rows, bbar")
+CALL OK(obj%GetForm() .EQ. "U" .AND. obj%IsInitiated() .AND. &
+        obj%GetTotalSubstep() .EQ. 1, &
+        "Nystrom tableau: u-form, initiated, one substep")
 
 END PROGRAM main

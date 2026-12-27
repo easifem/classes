@@ -141,7 +141,8 @@ END SUBROUTINE BatheMethodImportFromToml
 !                                          ButcherTableauMethodImportFromToml
 !----------------------------------------------------------------------------
 
-! Read a, b and the optional c from the sub table and choose the method
+! Read a, b and the optional c, abar and bbar from the sub table and
+! choose the method
 
 SUBROUTINE ButcherTableauMethodImportFromToml(obj, table, astr)
   CLASS(SequentialSolveSDAlgorithm2_), INTENT(INOUT) :: obj
@@ -158,8 +159,8 @@ SUBROUTINE ButcherTableauMethodImportFromToml(obj, table, astr)
 
   TYPE(toml_table), POINTER :: node
   INTEGER(I4B) :: origin, stat
-  LOGICAL(LGT) :: isFoundA, isFoundB, isFoundC
-  REAL(DFP), ALLOCATABLE :: a(:, :), b(:), c(:)
+  LOGICAL(LGT) :: isFoundA, isFoundB, isFoundC, isFoundAbar, isFoundBbar
+  REAL(DFP), ALLOCATABLE :: a(:, :), b(:), c(:), abar(:, :), bbar(:)
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -169,6 +170,8 @@ SUBROUTINE ButcherTableauMethodImportFromToml(obj, table, astr)
   isFoundA = math%no
   isFoundB = math%no
   isFoundC = math%no
+  isFoundAbar = math%no
+  isFoundBbar = math%no
 
   node => NULL()
   CALL toml_get(table, astr%chars(), node, origin=origin, &
@@ -181,7 +184,16 @@ SUBROUTINE ButcherTableauMethodImportFromToml(obj, table, astr)
                   stat=stat, isFound=isFoundB)
     CALL GetValue(table=node, key="c", VALUE=c, origin=origin, &
                   stat=stat, isFound=isFoundC)
+    CALL GetValue(table=node, key="abar", VALUE=abar, origin=origin, &
+                  stat=stat, isFound=isFoundAbar)
+    CALL GetValue(table=node, key="bbar", VALUE=bbar, origin=origin, &
+                  stat=stat, isFound=isFoundBbar)
   END IF
+
+  ! a key that is not found gives an argument that is not present
+  IF (.NOT. isFoundC .AND. ALLOCATED(c)) DEALLOCATE (c)
+  IF (.NOT. isFoundAbar .AND. ALLOCATED(abar)) DEALLOCATE (abar)
+  IF (.NOT. isFoundBbar .AND. ALLOCATED(bbar)) DEALLOCATE (bbar)
 
 #ifdef DEBUG_VER
   IF (.NOT. (isFoundA .AND. isFoundB)) THEN
@@ -192,11 +204,7 @@ SUBROUTINE ButcherTableauMethodImportFromToml(obj, table, astr)
 #endif
 
   IF (isFoundA .AND. isFoundB) THEN
-    IF (isFoundC) THEN
-      CALL obj%ButcherTableauMethod(a=a, b=b, c=c)
-    ELSE
-      CALL obj%ButcherTableauMethod(a=a, b=b)
-    END IF
+    CALL obj%ButcherTableauMethod(a=a, b=b, c=c, abar=abar, bbar=bbar)
   END IF
 
   node => NULL()

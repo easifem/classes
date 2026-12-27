@@ -21,7 +21,7 @@
 !
 ! This module defines [[SequentialSolveSDAlgorithm2_]]. It holds the
 ! Bathe methods and the diagonally implicit and explicit Runge-Kutta
-! methods for `M A + C V + K U = F`.
+! and Runge-Kutta-Nystrom methods for `M A + C V + K U = F`.
 
 MODULE SequentialSolveSDAlgorithm2_Class
 USE AbstractSingleStepSDAlgorithm2_Class, ONLY: &
@@ -46,33 +46,42 @@ PUBLIC :: SequentialSolveSDAlgorithm2_
 ! summary: Single step algorithms with several linear solves per time
 !   step
 !
-! Each method of this type is a Runge-Kutta method with a Butcher
-! tableau `(A, b, c)` of `s` stages. It is applied to the first order
-! form of `M A + C V + K U = F`, with the state `(U, V)`. Stage `i` has
-! the state
+! Each method of this type is a Runge-Kutta-Nystrom method of `s`
+! stages for `M A + C V + K U = F`. The matrix `A`, the weights `b` and
+! the times `c` of its tableau give the velocity. The matrix `Abar` and
+! the weights `bbar` give the displacement. Stage `i` has the state
 !
-! `U_i = Un + dt sum_j a_ij V_j`, `V_i = Vn + dt sum_j a_ij A_j`,
+! `U_i = Un + dt r_i Vn + dt^2 sum_j abar_ij A_j`,
+! `V_i = Vn + dt sum_j a_ij A_j`,
 !
-! and its acceleration `A_i` solves the balance at `tn + c_i dt`:
-! `M A_i + C V_i + K U_i = F`. The state at `t(n+1)` is
+! with `r_i = sum_j a_ij`. Its acceleration `A_i` solves the balance at
+! `tn + c_i dt`: `M A_i + C V_i + K U_i = F`. The state at `t(n+1)` is
 !
-! `U(n+1) = Un + dt sum_i b_i V_i`, `V(n+1) = Vn + dt sum_i b_i A_i`.
+! `U(n+1) = Un + dt (sum_j b_j) Vn + dt^2 sum_j bbar_j A_j`,
+! `V(n+1) = Vn + dt sum_j b_j A_j`.
 !
-! The tableau must be lower triangular, so each stage depends only on
+! Without `Abar` and `bbar` the method is the Runge-Kutta method of
+! `(A, b, c)` applied to the first order form with the state `(U, V)`:
+! `Abar = A A` and `bbar = A^T b`. Then `U_i = Un + dt sum_j a_ij V_j`
+! and `U(n+1) = Un + dt sum_j b_j V_j`.
+!
+! `A` and `Abar` must be lower triangular, so each stage depends only on
 ! itself and the stages before it. Each stage is one substep with one
 ! linear solve, with two exceptions:
 !
-! - If the first stage is explicit at `tn` (`c_1 = 0` and the first
-!   row of `A` is zero), its acceleration is `An`. It needs no solve.
-!   The method then needs an `An` that satisfies the balance at `tn`.
-! - If the last row of `A` is not `b`, the method is not stiffly
-!   accurate. Then a last substep computes `A(n+1)` from the balance at
-!   `t(n+1)`. This substep solves with `M` only.
+! - If the first stage is explicit at `tn`, its acceleration is `An`.
+!   This needs `c_1 = 0` and a zero first row of `A` and `Abar`. The
+!   stage needs no solve. The method then needs an `An` that satisfies
+!   the balance at `tn`.
+! - The method is stiffly accurate if the last row of `A` is `b` and
+!   the last row of `Abar` is `bbar`. Otherwise a last substep computes
+!   `A(n+1)` from the balance at `t(n+1)`. This substep solves with `M`
+!   only.
 !
 ! In two kinds of substeps the displacement does not depend on the
 ! unknown:
 !
-! - a stage with `a_ii = 0`,
+! - a stage with `abar_ii = 0`, for a Runge-Kutta method `a_ii = 0`,
 ! - the last substep of a method that is not stiffly accurate.
 !
 ! These substeps work only in the a-form. There, a kernel cannot impose
@@ -117,6 +126,12 @@ TYPE, EXTENDS(AbstractSingleStepSDAlgorithm2_) :: &
   !! weights `b` of the Butcher tableau, `(s)`
   REAL(DFP), ALLOCATABLE :: butcherC(:)
   !! times `c` of the stages divided by `dt`, `(s)`
+  REAL(DFP), ALLOCATABLE :: butcherAbar(:, :)
+  !! matrix `Abar` of the displacement, `(s, s)`; not allocated for a
+  !! Runge-Kutta method, which has `Abar = A A`
+  REAL(DFP), ALLOCATABLE :: butcherBbar(:)
+  !! weights `bbar` of the displacement, `(s)`; not allocated for a
+  !! Runge-Kutta method, which has `bbar = A^T b`
 CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: BatheMethod => obj_BatheMethod
   !! Chooses a Bathe method
@@ -124,7 +139,7 @@ CONTAINS
   !! Chooses a Runge-Kutta preset by name
   PROCEDURE, PUBLIC, PASS(obj) :: ButcherTableauMethod => &
     obj_ButcherTableauMethod
-  !! Chooses the Runge-Kutta method of a Butcher tableau
+  !! Chooses the Runge-Kutta or Runge-Kutta-Nystrom method of a tableau
   PROCEDURE, PUBLIC, PASS(obj) :: SetDefinition => obj_SetDefinition
   !! Fills the a-form definition of the method
   PROCEDURE, PUBLIC, PASS(obj) :: Display => obj_Display
@@ -267,33 +282,51 @@ END INTERFACE
 
 !> author: Shion Shimizu
 ! date: 2026-12-26
-! summary: Choose the Runge-Kutta method of a Butcher tableau
+! summary: Choose the Runge-Kutta or Runge-Kutta-Nystrom method of a
+!   tableau
 !
-! Selects the Runge-Kutta method with the tableau `(a, b, c)` and stores
-! it. Its name is `BUTCHER`. The tableau must be lower triangular:
-! explicit and diagonally implicit methods are possible.
+! Selects the method with the tableau `(a, b, c)` and stores it. Its
+! name is `BUTCHER`. With `abar` and `bbar` it is the Runge-Kutta-Nystrom
+! method with these coefficients of the displacement. Without them it is
+! the Runge-Kutta method of `(a, b, c)`. See
+! [[SequentialSolveSDAlgorithm2_]].
+!
+! `a` and `abar` must be lower triangular: explicit and diagonally
+! implicit methods are possible. For example, Newmark-beta is the
+! tableau
+!
+! `a = [[0, 0], [1 - gamma, gamma]]`, `b = [1 - gamma, gamma]`,
+! `abar = [[0, 0], [1/2 - beta, beta]]`, `bbar = [1/2 - beta, beta]`.
 !
 ! The method has one substep for each stage. It has one substep less if
 ! its first stage is explicit at `tn`. It has one more if it is not
-! stiffly accurate. See [[SequentialSolveSDAlgorithm2_]].
+! stiffly accurate.
 !
 ! The routine first resets the object to its defaults, but it keeps the
 ! form and the force evaluation option. It does not compute the
 ! coefficients. Call `Initiate(dt)` afterwards.
 !
 ! @note
-! In debug builds the routine raises an error if the sizes do not
-! match. It also raises one if an entry above the diagonal of `a` is not
-! zero. No method is then chosen.
+! In debug builds the routine raises an error in three cases:
+!
+! - the sizes do not match,
+! - an entry above the diagonal of `a` or `abar` is not zero,
+! - only one of `abar` and `bbar` is given.
+!
+! No method is then chosen.
 ! @endnote
 !
 ! Examples
 !
 ! - [test 1](|classes|SequentialSolveSDAlgorithm2/examples/ButcherTableauMethod_test_1.F90)
 !   backward Euler, implicit midpoint, the tableau of Bathe, checks
+! - [test 2](|classes|SequentialSolveSDAlgorithm2/examples/ButcherTableauMethod_test_2.F90)
+!   Newmark-beta and central difference as Runge-Kutta-Nystrom
+!   tableaus, checks
 
 INTERFACE
-  MODULE SUBROUTINE obj_ButcherTableauMethod(obj, a, b, c, FORM)
+  MODULE SUBROUTINE obj_ButcherTableauMethod(obj, a, b, c, abar, bbar, &
+                                             FORM)
     CLASS(SequentialSolveSDAlgorithm2_), INTENT(INOUT) :: obj
     !! algorithm object
     REAL(DFP), INTENT(IN) :: a(:, :)
@@ -303,6 +336,12 @@ INTERFACE
     REAL(DFP), OPTIONAL, INTENT(IN) :: c(:)
     !! times `c` of the stages divided by `dt`, `(s)`; default is the
     !! sums of the rows of `a`
+    REAL(DFP), OPTIONAL, INTENT(IN) :: abar(:, :)
+    !! matrix `Abar` of the displacement, `(s, s)`, lower triangular;
+    !! give it with `bbar`; default is `a a`
+    REAL(DFP), OPTIONAL, INTENT(IN) :: bbar(:)
+    !! weights `bbar` of the displacement, `(s)`; give it with `abar`;
+    !! default is `a^T b`
     CHARACTER(*), OPTIONAL, INTENT(IN) :: FORM
     !! `"U"` or `"A"`, only the first letter is used; default is the
     !! current form of `obj`, which is `"U"` for a new object
@@ -318,7 +357,7 @@ END INTERFACE
 ! summary: Fill the a-form definition of the method
 !
 ! `Initiate` calls this routine. It fills the definition of the
-! substeps from the Butcher tableau, in the history
+! substeps from the tableau, in the history
 ! `[Un, Vn, An, A_1, ..., A_K]`, see
 ! [[AbstractSingleStepSDAlgorithm2_:SetDefinition]] and
 ! [[SequentialSolveSDAlgorithm2_]].
@@ -415,7 +454,8 @@ END INTERFACE
 !   (`beta1` default 1/3) choose the variant also without parameters.
 ! - `SDIRK2`, `SDIRK3`, `TRBDF2` and `RK4` choose a Runge-Kutta preset.
 ! - `ButcherTableau` reads the tableau from its sub table: `a` (an array
-!   of rows), `b` and the optional `c`.
+!   of rows), `b`, and the optional `c`, `abar` (an array of rows) and
+!   `bbar`.
 !
 ! Then the routine reads `form`, `forceEvaluation` and `dt` with
 ! [[AbstractSingleStepSDAlgorithm2ImportFromToml]].
@@ -433,7 +473,8 @@ END INTERFACE
 !
 ! @note
 ! In debug builds, a missing `methodName`, an unknown one and a
-! `ButcherTableau` without `a` or `b` raise an error. After an unknown
+! `ButcherTableau` without `a` or `b` raise an error. So does a
+! `ButcherTableau` with only one of `abar` and `bbar`. After an unknown
 ! name the routine reads no other key.
 ! @endnote
 !
