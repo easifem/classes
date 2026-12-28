@@ -1,0 +1,28 @@
+[timeIntegration]
+methodName = "HHTA"
+form = "A"
+forceEvaluation = "evaluate"
+dt = 0.1
+[timeIntegration.HHTA]
+alpha = -0.1
+
+[timeIntegration2]
+methodName = "NEWM"
+
+[timeIntegration3]
+methodName = "GeneralizedAlpha"
+dt = 0.1
+[timeIntegration3.GeneralizedAlpha]
+rhoInf = 0.5
+alphaF = 0.4
+
+[timeIntegration4]
+methodName = "Collocation"
+dt = 0.1
+[timeIntegration4.Collocation]
+theta = 1.2
+
+[timeIntegration5]
+methodName = "houbolt"
+[timeIntegration5.houbolt]
+gamma1 = 0.5
