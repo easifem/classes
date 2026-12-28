@@ -30,6 +30,7 @@ USE AbstractMesh_Class, ONLY: AbstractMesh_
 USE BaseType, ONLY: CellFEWorkData_
 USE BaseType, ONLY: CSRMatrix_
 USE BaseType, ONLY: FaceFEWorkData_
+USE BaseType, ONLY: JumpFEWorkData_
 USE BaseType, ONLY: QuadraturePoint_
 USE BaseType, ONLY: ElemshapeData_
 USE BaseType, ONLY: math => TypeMathOpt
@@ -368,6 +369,9 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: GetFaceFEWorkData_ => &
     obj_GetFaceFEWorkData_
   !! Fill FaceFEWorkData_ of one face of a cell
+  PROCEDURE, PUBLIC, PASS(obj) :: GetJumpFEWorkData_ => &
+    obj_GetJumpFEWorkData_
+  !! Fill JumpFEWorkData_ of one internal facet element
 END TYPE FEDOF_
 
 !----------------------------------------------------------------------------
@@ -3225,6 +3229,82 @@ INTERFACE
     LOGICAL(LGT), OPTIONAL, INTENT(IN) :: islocal
     !! if true, `globalElement` is a local element number; default false
   END SUBROUTINE obj_GetFaceFEWorkData_
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                          GetJumpFEWorkData_@WorkDataMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-28
+! summary: Fill JumpFEWorkData_ of one internal facet element
+!
+! Fills `work` with the data of the face $\Gamma_e$ of an internal facet
+! element, seen from its master and slave cells. Call it on the FEDOF of
+! the solution. Call `Initiate` of `JumpFEWorkData_Method` on `work` once
+! before the first call.
+!
+! The master defines the quadrature points of $\Gamma_e$. Point `q` of
+! the slave is the same physical point as point `q` of the master, and
+! has the same weight. The routine sets, in this order:
+!
+! 1. `facetElement`,
+! 2. `master` with `GetFaceFEWorkData_`,
+! 3. the parent data of `slave`, its `localFace`, `cellMeasure` and
+!    `faceOrient`. `slave%faceMeasure` is `master%faceMeasure`.
+! 4. `slave%quad`, the points of the master in the reference coordinates
+!    of the slave cell:
+!    - `slavePointMethod` 1: `GetInterpolation_` gives the physical
+!      points of the master, and `GetLocalCoordFromGlobalCoord` inverts
+!      the geometry map of the slave cell,
+!    - `slavePointMethod` 2: `GetSlaveFacetQuadraturePoints` uses the
+!      face orientation codes of both cells,
+! 5. `slave%elemsd` and `slave%geoElemsd` at `slave%quad`,
+! 6. `fecon(1:fecon_tsize)`, the connectivity of the master followed by
+!    that of the slave.
+!
+! `facetQuad`, `facetElemsd` and `geoFacetElemsd` of `slave` are not set.
+! The weights, the Jacobian and the normal of $\Gamma_e$ come from
+! `master%facetElemsd`.
+!
+! @note
+! The caller owns `feptr` and `geofeptr`. On exit they point to the
+! finite elements of the slave cell. The caller checks that the facet
+! element is internal, and supplies the cell measures.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|FEDOF/examples/GetJumpFEWorkData__test_1.F90)
+
+INTERFACE
+  MODULE SUBROUTINE obj_GetJumpFEWorkData_(obj, geofedof, work, feptr, &
+                                           geofeptr, facetElement, &
+                                           masterCellMeasure, &
+                                           slaveCellMeasure, x, xi)
+    CLASS(FEDOF_), INTENT(INOUT) :: obj
+    !! FEDOF of the solution
+    CLASS(FEDOF_), INTENT(INOUT) :: geofedof
+    !! FEDOF of the geometry
+    TYPE(JumpFEWorkData_), INTENT(INOUT) :: work
+    !! jump work data, initiated by `Initiate` before the first call
+    CLASS(AbstractFE_), POINTER, INTENT(INOUT) :: feptr
+    !! on exit, the finite element of the solution on the slave cell
+    CLASS(AbstractFE_), POINTER, INTENT(INOUT) :: geofeptr
+    !! on exit, the finite element of the geometry on the slave cell
+    INTEGER(I4B), INTENT(IN) :: facetElement
+    !! number of an internal facet element of the mesh
+    REAL(DFP), INTENT(IN) :: masterCellMeasure
+    !! area (2D) or volume (3D) of the master cell
+    REAL(DFP), INTENT(IN) :: slaveCellMeasure
+    !! area (2D) or volume (3D) of the slave cell
+    REAL(DFP), OPTIONAL, INTENT(INOUT) :: x(:, :)
+    !! work array of size (3, nips), nips the number of face points.
+    !! Needed only when `work%slavePointMethod` is 1.
+    REAL(DFP), OPTIONAL, INTENT(INOUT) :: xi(:, :)
+    !! work array of size (4, nips).
+    !! Needed only when `work%slavePointMethod` is 1.
+  END SUBROUTINE obj_GetJumpFEWorkData_
 END INTERFACE
 
 !----------------------------------------------------------------------------
