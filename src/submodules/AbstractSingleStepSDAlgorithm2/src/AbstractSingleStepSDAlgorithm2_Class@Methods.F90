@@ -106,6 +106,29 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_Initiate
 
 !----------------------------------------------------------------------------
+!                                                               SetDefinition
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_SetDefinition
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_SetDefinition()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+! the parent has no method: nothing is allocated, and Initiate raises
+! the error
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_SetDefinition
+
+!----------------------------------------------------------------------------
 !                                                             CheckDefinition
 !----------------------------------------------------------------------------
 

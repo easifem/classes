@@ -453,8 +453,8 @@ END INTERFACE
 ! summary: Reset the object to the state of a new object
 !
 ! Resets the parameters to their defaults and calls
-! [[AbstractSingleStepSDAlgorithm2Deallocate]]. Afterwards no method is
-! chosen.
+! [[AbstractSingleStepSDAlgorithm2_:DEALLOCATE]] of the parent.
+! Afterwards no method is chosen.
 !
 ! Examples
 !

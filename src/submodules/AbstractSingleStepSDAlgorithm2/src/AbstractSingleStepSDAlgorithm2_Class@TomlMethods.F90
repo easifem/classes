@@ -40,9 +40,9 @@ CONTAINS
 !                                                              ImportFromToml
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE obj_ImportSettingsFromToml
+MODULE PROCEDURE obj_ImportFromToml1
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_ImportSettingsFromToml()"
+CHARACTER(*), PARAMETER :: myName = "obj_ImportFromToml1()"
 #endif
 
 INTEGER(I4B) :: origin, stat
@@ -74,7 +74,7 @@ astr = ""
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
-END PROCEDURE obj_ImportSettingsFromToml
+END PROCEDURE obj_ImportFromToml1
 
 !----------------------------------------------------------------------------
 !                                                              ImportFromToml

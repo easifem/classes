@@ -15,10 +15,6 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(SingleSolveSDAlgorithm2_Class) Methods
-USE AbstractSingleStepSDAlgorithm2_Class, ONLY: &
-  AbstractSingleStepSDAlgorithm2Deallocate
-USE AbstractSingleStepSDAlgorithm2_Class, ONLY: &
-  AbstractSingleStepSDAlgorithm2Display
 #ifdef DEBUG_VER
 USE ApproxUtility, ONLY: OPERATOR(.approxeq.)
 #endif
@@ -440,8 +436,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-CALL AbstractSingleStepSDAlgorithm2Display(obj=obj, msg=msg, &
-                                           unitno=unitno)
+CALL obj%AbstractSingleStepSDAlgorithm2_%Display(msg=msg, unitno=unitno)
 CALL Display(obj%alphaM, "alphaM: ", unitno=unitno)
 CALL Display(obj%alphaF, "alphaF: ", unitno=unitno)
 CALL Display(obj%beta, "beta: ", unitno=unitno)
@@ -474,7 +469,7 @@ obj%beta = 0.25_DFP
 obj%gamma = math%half
 obj%theta = math%one
 
-CALL AbstractSingleStepSDAlgorithm2Deallocate(obj)
+CALL obj%AbstractSingleStepSDAlgorithm2_%DEALLOCATE()
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
