@@ -76,9 +76,9 @@ END SUBROUTINE ResetMethod
 !                                                                  SetTableau
 !----------------------------------------------------------------------------
 
-! Store the Butcher tableau
+! Store the tableau. Abar and bbar are stored only if both are given.
 
-SUBROUTINE SetTableau(obj, a, b, c)
+SUBROUTINE SetTableau(obj, a, b, c, abar, bbar)
   CLASS(SequentialSolveSDAlgorithm2_), INTENT(INOUT) :: obj
   !! algorithm object
   REAL(DFP), INTENT(IN) :: a(:, :)
@@ -87,6 +87,10 @@ SUBROUTINE SetTableau(obj, a, b, c)
   !! weights, (s)
   REAL(DFP), INTENT(IN) :: c(:)
   !! times of the stages, (s)
+  REAL(DFP), OPTIONAL, INTENT(IN) :: abar(:, :)
+  !! matrix Abar of the displacement, (s, s)
+  REAL(DFP), OPTIONAL, INTENT(IN) :: bbar(:)
+  !! weights of the displacement, (s)
 
 #ifdef DEBUG_VER
   CHARACTER(*), PARAMETER :: myName = "SetTableau()"
@@ -100,6 +104,11 @@ SUBROUTINE SetTableau(obj, a, b, c)
   obj%butcherA = a
   obj%butcherB = b
   obj%butcherC = c
+
+  IF (PRESENT(abar) .AND. PRESENT(bbar)) THEN
+    obj%butcherAbar = abar
+    obj%butcherBbar = bbar
+  END IF
 
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -282,10 +291,22 @@ ns = SIZE(b)
 #ifdef DEBUG_VER
 isok = (ns .GE. 1) .AND. (SIZE(a, 1) .EQ. ns) .AND. (SIZE(a, 2) .EQ. ns)
 IF (PRESENT(c)) isok = isok .AND. (SIZE(c) .EQ. ns)
+IF (PRESENT(abar)) isok = isok .AND. (SIZE(abar, 1) .EQ. ns) .AND. &
+                          (SIZE(abar, 2) .EQ. ns)
+IF (PRESENT(bbar)) isok = isok .AND. (SIZE(bbar) .EQ. ns)
 IF (.NOT. isok) THEN
   CALL e%RaiseError(modName//'::'//myName//' - '// &
-                    '[CONFIG ERROR] :: a must be (s, s), b and c (s), '// &
-                    'with s >= 1')
+                    '[CONFIG ERROR] :: a and abar must be (s, s), b, c '// &
+                    'and bbar (s), with s >= 1')
+  CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                          '[END] ')
+  RETURN
+END IF
+
+isok = PRESENT(abar) .EQV. PRESENT(bbar)
+IF (.NOT. isok) THEN
+  CALL e%RaiseError(modName//'::'//myName//' - '// &
+                    '[CONFIG ERROR] :: give abar and bbar together')
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                           '[END] ')
   RETURN
@@ -294,9 +315,15 @@ END IF
 DO ii = 1, ns - 1
   isok = isok .AND. ALL(ABS(a(ii, ii + 1:)) .LT. zeroTol)
 END DO
+IF (PRESENT(abar)) THEN
+  DO ii = 1, ns - 1
+    isok = isok .AND. ALL(ABS(abar(ii, ii + 1:)) .LT. zeroTol)
+  END DO
+END IF
 IF (.NOT. isok) THEN
   CALL e%RaiseError(modName//'::'//myName//' - '// &
-                    '[CONFIG ERROR] :: a must be lower triangular')
+                    '[CONFIG ERROR] :: a and abar must be lower '// &
+                    'triangular')
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                           '[END] ')
   RETURN
@@ -304,9 +331,9 @@ END IF
 #endif
 
 IF (PRESENT(c)) THEN
-  CALL SetTableau(obj, a=a, b=b, c=c)
+  CALL SetTableau(obj, a=a, b=b, c=c, abar=abar, bbar=bbar)
 ELSE
-  CALL SetTableau(obj, a=a, b=b, c=SUM(a, dim=2))
+  CALL SetTableau(obj, a=a, b=b, c=SUM(a, dim=2), abar=abar, bbar=bbar)
 END IF
 
 obj%name = "BUTCHER"
@@ -323,18 +350,21 @@ END PROCEDURE obj_ButcherTableauMethod
 !                                                               SetDefinition
 !----------------------------------------------------------------------------
 
-! Stage i has U_i = Un + dt (sum_j a_ij) Vn + dt^2 sum_l (A A)_il A_l and
-! V_i = Vn + dt sum_l a_il A_l. The acceleration A_l of a stage is An if
-! the stage is the first one and explicit at tn, otherwise the unknown
-! of its substep. The state at t(n+1) has b^T in place of the row of A.
+! Stage i has U_i = Un + dt (sum_j a_ij) Vn + dt^2 sum_l abar_il A_l and
+! V_i = Vn + dt sum_l a_il A_l, with Abar = A A for a Runge-Kutta
+! method. The acceleration A_l of a stage is An if the stage is the
+! first one and explicit at tn, otherwise the unknown of its substep.
+! The state at t(n+1) has b and bbar in place of the rows of A and Abar,
+! with bbar = A^T b for a Runge-Kutta method.
 
 MODULE PROCEDURE obj_SetDefinition
 #ifdef DEBUG_VER
 CHARACTER(*), PARAMETER :: myName = "obj_SetDefinition()"
 #endif
 
+REAL(DFP), PARAMETER :: stiffTol = 8.0_DFP * EPSILON(1.0_DFP)
 INTEGER(I4B) :: ns, nh, off, nsub, ii, kk, ll
-LOGICAL(LGT) :: isFsal, isStiff
+LOGICAL(LGT) :: isFsal, isStiff, isNystrom
 INTEGER(I4B), ALLOCATABLE :: idx(:)
 REAL(DFP), ALLOCATABLE :: aa(:, :), ba(:)
 
@@ -355,15 +385,31 @@ END IF
 ns = SIZE(obj%butcherB)
 nh = obj%nhist
 
+! coefficients of the displacement
+isNystrom = ALLOCATED(obj%butcherAbar)
+IF (isNystrom) THEN
+  aa = obj%butcherAbar
+  ba = obj%butcherBbar
+ELSE
+  aa = MATMUL(obj%butcherA, obj%butcherA)
+  ba = MATMUL(obj%butcherB, obj%butcherA)
+END IF
+
 ! the first stage is An if it is explicit at tn
 isFsal = (ABS(obj%butcherC(1)) .LT. zeroTol) .AND. &
-         ALL(ABS(obj%butcherA(1, :)) .LT. zeroTol)
+         ALL(ABS(obj%butcherA(1, :)) .LT. zeroTol) .AND. &
+         ALL(ABS(aa(1, :)) .LT. zeroTol)
 
 ! stiffly accurate: the last stage is a substep and its state is the
 ! state at t(n+1)
 isStiff = ALL(ABS(obj%butcherA(ns, :) - obj%butcherB) .LE. &
-              8.0_DFP * EPSILON(1.0_DFP) * ABS(obj%butcherB)) &
-          .AND. .NOT. (isFsal .AND. (ns .EQ. 1))
+              stiffTol * ABS(obj%butcherB))
+IF (isNystrom) THEN
+  isStiff = isStiff .AND. &
+            ALL(ABS(obj%butcherAbar(ns, :) - obj%butcherBbar) .LE. &
+                stiffTol * ABS(obj%butcherBbar))
+END IF
+isStiff = isStiff .AND. .NOT. (isFsal .AND. (ns .EQ. 1))
 
 off = 0
 IF (isFsal) off = 1
@@ -378,9 +424,6 @@ DO ll = 1, ns
   idx(ll) = nh + ll - off
 END DO
 IF (isFsal) idx(1) = 3
-
-aa = MATMUL(obj%butcherA, obj%butcherA)
-ba = MATMUL(obj%butcherB, obj%butcherA)
 
 DO ii = 1 + off, ns
   kk = ii - off
@@ -466,6 +509,11 @@ IF (ALLOCATED(obj%butcherA)) THEN
   CALL Display(obj%butcherC, "butcherC: ", unitno=unitno)
 END IF
 
+IF (ALLOCATED(obj%butcherAbar)) THEN
+  CALL Display(obj%butcherAbar, "butcherAbar: ", unitno=unitno)
+  CALL Display(obj%butcherBbar, "butcherBbar: ", unitno=unitno)
+END IF
+
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
@@ -494,6 +542,8 @@ obj%beta2 = math%zero
 IF (ALLOCATED(obj%butcherA)) DEALLOCATE (obj%butcherA)
 IF (ALLOCATED(obj%butcherB)) DEALLOCATE (obj%butcherB)
 IF (ALLOCATED(obj%butcherC)) DEALLOCATE (obj%butcherC)
+IF (ALLOCATED(obj%butcherAbar)) DEALLOCATE (obj%butcherAbar)
+IF (ALLOCATED(obj%butcherBbar)) DEALLOCATE (obj%butcherBbar)
 
 CALL AbstractSingleStepSDAlgorithm2Deallocate(obj)
 
