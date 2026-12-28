@@ -19,4 +19,5 @@ target_sources(
   ${PROJECT_NAME}
   PRIVATE ${src_path}/AbstractFE_Class@Methods.F90
           ${src_path}/AbstractFE_Class@CellDOFMethods.F90
-          ${src_path}/AbstractFE_Class@FacetDOFMethods.F90)
+          ${src_path}/AbstractFE_Class@FacetDOFMethods.F90
+          ${src_path}/AbstractFE_Class@GeometryMethods.F90)

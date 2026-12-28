@@ -27,7 +27,10 @@ USE AbstractDomain_Class, ONLY: AbstractDomain_
 USE AbstractFE_Class, ONLY: AbstractFE_
 USE AbstractFE_Class, ONLY: AbstractFEPointer_
 USE AbstractMesh_Class, ONLY: AbstractMesh_
+USE BaseType, ONLY: CellFEWorkData_
 USE BaseType, ONLY: CSRMatrix_
+USE BaseType, ONLY: FaceFEWorkData_
+USE BaseType, ONLY: JumpFEWorkData_
 USE BaseType, ONLY: QuadraturePoint_
 USE BaseType, ONLY: ElemshapeData_
 USE BaseType, ONLY: math => TypeMathOpt
@@ -358,6 +361,17 @@ CONTAINS
   GENERIC, PUBLIC :: SetSparsity => SetSparsity1, SetSparsity2, &
     SetSparsity4
   !! Set the sparsity pattern of a matrix
+
+  !@WorkDataMethods
+  PROCEDURE, PUBLIC, PASS(obj) :: GetCellFEWorkData_ => &
+    obj_GetCellFEWorkData_
+  !! Fill CellFEWorkData_ of one cell
+  PROCEDURE, PUBLIC, PASS(obj) :: GetFaceFEWorkData_ => &
+    obj_GetFaceFEWorkData_
+  !! Fill FaceFEWorkData_ of one face of a cell
+  PROCEDURE, PUBLIC, PASS(obj) :: GetJumpFEWorkData_ => &
+    obj_GetJumpFEWorkData_
+  !! Fill JumpFEWorkData_ of one internal facet element
 END TYPE FEDOF_
 
 !----------------------------------------------------------------------------
@@ -3096,6 +3110,201 @@ INTERFACE
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: printToml
     !! not used by this routine
   END SUBROUTINE obj_ImportFromToml2
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                          GetCellFEWorkData_@WorkDataMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-28
+! summary: Fill CellFEWorkData_ of one cell
+!
+! Fills `work` with the geometry and interpolation data of one cell. Call
+! it on the FEDOF of the solution. Call `Initiate` of
+! `CellFEWorkData_Method` on `work` once before the first call.
+!
+! The routine sets, in this order:
+!
+! 1. `localCell`, `globalCell` and `elemTopo` from the mesh,
+! 2. `order(1:order_tsize)` with `GetCellOrder`,
+! 3. `feptr` and `geofeptr`, the finite elements of the cell in `obj`
+!    and `geofedof`,
+! 4. `fecon` and `geofecon` with `GetConnectivity_` and `opt="A"`,
+! 5. `xij` with the node coordinates of the cell,
+! 6. `quad`, `elemsd` and `geoElemsd` with `GetGlobalElemShapeData2` of
+!    `feptr`, at the quadrature points of the cell.
+!
+! @note
+! The caller owns `feptr` and `geofeptr`. On exit they point to the
+! finite elements of the cell, which `obj` and `geofedof` share between
+! the cells of one topology. They stay valid until the next call to
+! `SetFE` on the same FEDOF.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|FEDOF/examples/GetCellFEWorkData__test_1.F90)
+
+INTERFACE
+  MODULE SUBROUTINE obj_GetCellFEWorkData_(obj, geofedof, work, feptr, &
+                                           geofeptr, globalElement, islocal)
+    CLASS(FEDOF_), INTENT(INOUT) :: obj
+    !! FEDOF of the solution
+    CLASS(FEDOF_), INTENT(INOUT) :: geofedof
+    !! FEDOF of the geometry
+    TYPE(CellFEWorkData_), INTENT(INOUT) :: work
+    !! cell work data, initiated by `Initiate` before the first call
+    CLASS(AbstractFE_), POINTER, INTENT(INOUT) :: feptr
+    !! on exit, the finite element of the solution on the cell
+    CLASS(AbstractFE_), POINTER, INTENT(INOUT) :: geofeptr
+    !! on exit, the finite element of the geometry on the cell
+    INTEGER(I4B), INTENT(IN) :: globalElement
+    !! global element number, or local element number if `islocal` is true
+    LOGICAL(LGT), OPTIONAL, INTENT(IN) :: islocal
+    !! if true, `globalElement` is a local element number; default false
+  END SUBROUTINE obj_GetCellFEWorkData_
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                          GetFaceFEWorkData_@WorkDataMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-28
+! summary: Fill FaceFEWorkData_ of one face of a cell
+!
+! Fills `work` with the geometry and interpolation data of the face
+! `localFaceNumber` of one cell. Call it on the FEDOF of the solution.
+! Call `Initiate` of `FaceFEWorkData_Method` on `work` once before the
+! first call.
+!
+! The routine sets, in this order:
+!
+! 1. the parent data as in `GetCellFEWorkData_`, except `quad`, `elemsd`
+!    and `geoElemsd`,
+! 2. `localFace` and `cellMeasure` from the arguments,
+! 3. `faceOrient(1:faceOrient_tsize)` with `GetFaceOrientation` of the
+!    mesh,
+! 4. `quad`, `facetQuad`, `elemsd`, `facetElemsd`, `geoElemsd` and
+!    `geoFacetElemsd` with `GetGlobalFacetElemShapeData2` of `feptr`, at
+!    the quadrature points of the face,
+! 5. `faceMeasure`, the sum of the effective weights of `facetElemsd`.
+!
+! @note
+! `elemsd` and `geoElemsd` hold the cell shape functions at the
+! quadrature points of the face, so they cannot give the cell measure.
+! The caller supplies `cellMeasure`, cached or computed with
+! `GetCellFEWorkData_`.
+! @endnote
+!
+! @note
+! The caller owns `feptr` and `geofeptr`, as in `GetCellFEWorkData_`.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|FEDOF/examples/GetFaceFEWorkData__test_1.F90)
+
+INTERFACE
+  MODULE SUBROUTINE obj_GetFaceFEWorkData_( &
+    obj, geofedof, work, feptr, geofeptr, globalElement, localFaceNumber, &
+    cellMeasure, islocal)
+    CLASS(FEDOF_), INTENT(INOUT) :: obj
+    !! FEDOF of the solution
+    CLASS(FEDOF_), INTENT(INOUT) :: geofedof
+    !! FEDOF of the geometry
+    TYPE(FaceFEWorkData_), INTENT(INOUT) :: work
+    !! face work data, initiated by `Initiate` before the first call
+    CLASS(AbstractFE_), POINTER, INTENT(INOUT) :: feptr
+    !! on exit, the finite element of the solution on the cell
+    CLASS(AbstractFE_), POINTER, INTENT(INOUT) :: geofeptr
+    !! on exit, the finite element of the geometry on the cell
+    INTEGER(I4B), INTENT(IN) :: globalElement
+    !! global element number, or local element number if `islocal` is true
+    INTEGER(I4B), INTENT(IN) :: localFaceNumber
+    !! local number of the face in the cell
+    REAL(DFP), INTENT(IN) :: cellMeasure
+    !! area (2D) or volume (3D) of the cell
+    LOGICAL(LGT), OPTIONAL, INTENT(IN) :: islocal
+    !! if true, `globalElement` is a local element number; default false
+  END SUBROUTINE obj_GetFaceFEWorkData_
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                          GetJumpFEWorkData_@WorkDataMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-28
+! summary: Fill JumpFEWorkData_ of one internal facet element
+!
+! Fills `work` with the data of the face $\Gamma_e$ of an internal facet
+! element, seen from its master and slave cells. Call it on the FEDOF of
+! the solution. Call `Initiate` of `JumpFEWorkData_Method` on `work` once
+! before the first call.
+!
+! The master defines the quadrature points of $\Gamma_e$. Point `q` of
+! the slave is the same physical point as point `q` of the master, and
+! has the same weight. The routine sets, in this order:
+!
+! 1. `facetElement`,
+! 2. `master` with `GetFaceFEWorkData_`,
+! 3. the parent data of `slave`, its `localFace`, `cellMeasure` and
+!    `faceOrient`. `slave%faceMeasure` is `master%faceMeasure`.
+! 4. `slave%quad`, the points of the master in the reference coordinates
+!    of the slave cell:
+!    - `slavePointMethod` 1: `GetInterpolation_` gives the physical
+!      points of the master, and `GetLocalCoordFromGlobalCoord` inverts
+!      the geometry map of the slave cell,
+!    - `slavePointMethod` 2: `GetSlaveFacetQuadraturePoints` uses the
+!      face orientation codes of both cells,
+! 5. `slave%elemsd` and `slave%geoElemsd` at `slave%quad`,
+! 6. `fecon(1:fecon_tsize)`, the connectivity of the master followed by
+!    that of the slave.
+!
+! `facetQuad`, `facetElemsd` and `geoFacetElemsd` of `slave` are not set.
+! The weights, the Jacobian and the normal of $\Gamma_e$ come from
+! `master%facetElemsd`.
+!
+! @note
+! The caller owns `feptr` and `geofeptr`. On exit they point to the
+! finite elements of the slave cell. The caller checks that the facet
+! element is internal, and supplies the cell measures.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|FEDOF/examples/GetJumpFEWorkData__test_1.F90)
+
+INTERFACE
+  MODULE SUBROUTINE obj_GetJumpFEWorkData_(obj, geofedof, work, feptr, &
+                                           geofeptr, facetElement, &
+                                           masterCellMeasure, &
+                                           slaveCellMeasure, x, xi)
+    CLASS(FEDOF_), INTENT(INOUT) :: obj
+    !! FEDOF of the solution
+    CLASS(FEDOF_), INTENT(INOUT) :: geofedof
+    !! FEDOF of the geometry
+    TYPE(JumpFEWorkData_), INTENT(INOUT) :: work
+    !! jump work data, initiated by `Initiate` before the first call
+    CLASS(AbstractFE_), POINTER, INTENT(INOUT) :: feptr
+    !! on exit, the finite element of the solution on the slave cell
+    CLASS(AbstractFE_), POINTER, INTENT(INOUT) :: geofeptr
+    !! on exit, the finite element of the geometry on the slave cell
+    INTEGER(I4B), INTENT(IN) :: facetElement
+    !! number of an internal facet element of the mesh
+    REAL(DFP), INTENT(IN) :: masterCellMeasure
+    !! area (2D) or volume (3D) of the master cell
+    REAL(DFP), INTENT(IN) :: slaveCellMeasure
+    !! area (2D) or volume (3D) of the slave cell
+    REAL(DFP), OPTIONAL, INTENT(INOUT) :: x(:, :)
+    !! work array of size (3, nips), nips the number of face points.
+    !! Needed only when `work%slavePointMethod` is 1.
+    REAL(DFP), OPTIONAL, INTENT(INOUT) :: xi(:, :)
+    !! work array of size (4, nips).
+    !! Needed only when `work%slavePointMethod` is 1.
+  END SUBROUTINE obj_GetJumpFEWorkData_
 END INTERFACE
 
 !----------------------------------------------------------------------------
