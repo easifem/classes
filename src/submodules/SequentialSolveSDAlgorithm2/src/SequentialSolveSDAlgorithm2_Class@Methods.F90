@@ -15,10 +15,6 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(SequentialSolveSDAlgorithm2_Class) Methods
-USE AbstractSingleStepSDAlgorithm2_Class, ONLY: &
-  AbstractSingleStepSDAlgorithm2Deallocate
-USE AbstractSingleStepSDAlgorithm2_Class, ONLY: &
-  AbstractSingleStepSDAlgorithm2Display
 USE Display_Method, ONLY: Display
 USE InputUtility, ONLY: Input
 USE StringUtility, ONLY: UpperCase
@@ -496,8 +492,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-CALL AbstractSingleStepSDAlgorithm2Display(obj=obj, msg=msg, &
-                                           unitno=unitno)
+CALL obj%AbstractSingleStepSDAlgorithm2_%Display(msg=msg, unitno=unitno)
 CALL Display(obj%splittingRatio, "splittingRatio: ", unitno=unitno)
 CALL Display(obj%rhoInf, "rhoInf: ", unitno=unitno)
 CALL Display(obj%beta1, "beta1: ", unitno=unitno)
@@ -545,7 +540,7 @@ IF (ALLOCATED(obj%butcherC)) DEALLOCATE (obj%butcherC)
 IF (ALLOCATED(obj%butcherAbar)) DEALLOCATE (obj%butcherAbar)
 IF (ALLOCATED(obj%butcherBbar)) DEALLOCATE (obj%butcherBbar)
 
-CALL AbstractSingleStepSDAlgorithm2Deallocate(obj)
+CALL obj%AbstractSingleStepSDAlgorithm2_%DEALLOCATE()
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &

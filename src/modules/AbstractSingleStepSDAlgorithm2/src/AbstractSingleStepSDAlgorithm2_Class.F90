@@ -35,8 +35,6 @@ IMPLICIT NONE
 PRIVATE
 
 PUBLIC :: AbstractSingleStepSDAlgorithm2_
-PUBLIC :: AbstractSingleStepSDAlgorithm2Deallocate
-PUBLIC :: AbstractSingleStepSDAlgorithm2Display
 PUBLIC :: AbstractSingleStepSDAlgorithm2ImportFromToml
 
 !----------------------------------------------------------------------------
@@ -123,16 +121,28 @@ PUBLIC :: AbstractSingleStepSDAlgorithm2ImportFromToml
 ! [[AbstractSingleStepSDAlgorithm2_:MakeZeros]] to update the flags.
 ! @endnote
 !
+! @note
+! The type is a concrete parent, as `AbstractStfemAlgorithm2_` is. A new
+! object of this type has no method, so `Initiate` gives no
+! coefficients. A child overrides `SetDefinition`, `ImportFromToml1`,
+! `Display` and `Deallocate`. It calls the routine of the parent through
+! the parent component, for example
+! `obj%AbstractSingleStepSDAlgorithm2_%Display(...)`. The exception is
+! the toml import, see [[AbstractSingleStepSDAlgorithm2ImportFromToml]].
+! @endnote
+!
 ! Examples
 !
 ! - [test 1](|classes|AbstractSingleStepSDAlgorithm2/examples/Initiate_test_1.F90)
 ! - [test 2](|classes|AbstractSingleStepSDAlgorithm2/examples/Initiate_test_2.F90)
 !   states and weights of the balance
+! - [test 3](|classes|AbstractSingleStepSDAlgorithm2/examples/SetDefinition_test_1.F90)
+!   an object of the parent type
 !
 ! See also: [[AbstractSingleStepSDAlgorithm2_:Initiate]],
 ! [[AbstractSingleStepSDAlgorithm2_:SetDefinition]]
 
-TYPE, ABSTRACT :: AbstractSingleStepSDAlgorithm2_
+TYPE :: AbstractSingleStepSDAlgorithm2_
   CHARACTER(16) :: name = ""
   !! name of the method, set by a method routine of the child
   CHARACTER(1) :: FORM = "U"
@@ -216,9 +226,8 @@ TYPE, ABSTRACT :: AbstractSingleStepSDAlgorithm2_
 
 CONTAINS
 
-  PROCEDURE(obj_SetDefinition), DEFERRED, PUBLIC, PASS(obj) :: &
-    SetDefinition
-  !! Fills the a-form definition of the method (child)
+  PROCEDURE, PUBLIC, PASS(obj) :: SetDefinition => obj_SetDefinition
+  !! Fills the a-form definition of the method; a child overrides it
   PROCEDURE, PUBLIC, PASS(obj) :: Initiate => obj_Initiate
   !! Computes the coefficients for a time step size
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: &
@@ -254,9 +263,8 @@ CONTAINS
   !! Displays the content
   PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => obj_Deallocate
   !! Resets the object to the state of a new object
-  PROCEDURE(obj_ImportFromToml1), DEFERRED, PUBLIC, PASS(obj) :: &
-    ImportFromToml1
-  !! Imports the method and the settings from a toml table (child)
+  PROCEDURE, PUBLIC, PASS(obj) :: ImportFromToml1 => obj_ImportFromToml1
+  !! Imports the settings from a toml table; a child overrides it
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: &
     ImportFromToml2 => obj_ImportFromToml2
   !! Imports the method and the settings from a toml file
@@ -293,10 +301,17 @@ END TYPE AbstractSingleStepSDAlgorithm2_
 ! fill `stateAcc`, because `Initiate` sets it to `A_k`.
 !
 ! The routine must not use `form` or `forceEvaluation`.
+!
+! The routine of the parent type changes nothing, because the parent
+! has no method. For a new object, `Initiate` then raises an error in a
+! debug build, as for a child with no method chosen.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractSingleStepSDAlgorithm2/examples/SetDefinition_test_1.F90)
 
-ABSTRACT INTERFACE
-  SUBROUTINE obj_SetDefinition(obj, dt)
-    IMPORT :: AbstractSingleStepSDAlgorithm2_, DFP
+INTERFACE
+  MODULE SUBROUTINE obj_SetDefinition(obj, dt)
     CLASS(AbstractSingleStepSDAlgorithm2_), INTENT(INOUT) :: obj
     !! algorithm object, with its method chosen
     REAL(DFP), INTENT(IN) :: dt
@@ -657,14 +672,15 @@ END INTERFACE
 ! summary: Display the content
 !
 ! Displays `msg`, the settings and, after `Initiate`, the coefficients
-! of every substep and of the state at `t(n+1)`. A child displays its
-! parameters after it.
+! of every substep and of the state at `t(n+1)`. A child calls it with
+! `obj%AbstractSingleStepSDAlgorithm2_%Display(...)` and then displays
+! its parameters.
 !
 ! Examples
 !
 ! - [test 1](|classes|AbstractSingleStepSDAlgorithm2/examples/Initiate_test_2.F90)
 
-INTERFACE AbstractSingleStepSDAlgorithm2Display
+INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitno)
     CLASS(AbstractSingleStepSDAlgorithm2_), INTENT(IN) :: obj
     !! algorithm object
@@ -673,7 +689,7 @@ INTERFACE AbstractSingleStepSDAlgorithm2Display
     INTEGER(I4B), OPTIONAL, INTENT(IN) :: unitno
     !! unit number, default is stdout
   END SUBROUTINE obj_Display
-END INTERFACE AbstractSingleStepSDAlgorithm2Display
+END INTERFACE
 
 !----------------------------------------------------------------------------
 !                                                         Deallocate@Methods
@@ -684,41 +700,19 @@ END INTERFACE AbstractSingleStepSDAlgorithm2Display
 ! summary: Reset the object to the state of a new object
 !
 ! Deallocates the coefficients and resets the settings: no method,
-! form "U" and force evaluation "I". A child also resets its
-! parameters.
+! form "U" and force evaluation "I". A child calls it with
+! `obj%AbstractSingleStepSDAlgorithm2_%DEALLOCATE()` and also resets
+! its parameters.
 !
 ! Examples
 !
 ! - [test 1](|classes|AbstractSingleStepSDAlgorithm2/examples/SetForm_test_1.F90)
 
-INTERFACE AbstractSingleStepSDAlgorithm2Deallocate
+INTERFACE
   MODULE SUBROUTINE obj_Deallocate(obj)
     CLASS(AbstractSingleStepSDAlgorithm2_), INTENT(INOUT) :: obj
     !! algorithm object
   END SUBROUTINE obj_Deallocate
-END INTERFACE AbstractSingleStepSDAlgorithm2Deallocate
-
-!----------------------------------------------------------------------------
-!                                                 ImportFromToml@TomlMethods
-!----------------------------------------------------------------------------
-
-!> author: Shion Shimizu
-! date: 2026-12-26
-! summary: Import the method and the settings from a toml table
-!
-! Each child implements this routine. It resets the object, reads
-! `methodName` and the parameters of the method, and calls its method
-! routine. Then it calls [[AbstractSingleStepSDAlgorithm2ImportFromToml]]
-! for the keys that every method has.
-
-ABSTRACT INTERFACE
-  SUBROUTINE obj_ImportFromToml1(obj, table)
-    IMPORT :: AbstractSingleStepSDAlgorithm2_, toml_table
-    CLASS(AbstractSingleStepSDAlgorithm2_), INTENT(INOUT) :: obj
-    !! algorithm object
-    TYPE(toml_table), INTENT(INOUT) :: table
-    !! toml table of the algorithm
-  END SUBROUTINE obj_ImportFromToml1
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -729,8 +723,7 @@ END INTERFACE
 ! date: 2026-12-26
 ! summary: Import the keys that every method has
 !
-! A child calls this routine at the end of its `ImportFromToml1`. It
-! reads these keys from the table:
+! Reads these keys from the table:
 !
 ! - `form`: "U" (default) or "A".
 ! - `forceEvaluation`: "interpolate" (default) or "evaluate".
@@ -738,17 +731,34 @@ END INTERFACE
 !   calls `Initiate(dt)`. Otherwise the kernel must call `Initiate`
 !   before it uses the coefficients.
 !
+! This is `ImportFromToml1` of the parent type. The parent has no
+! method, so the routine reads no `methodName`. A child overrides
+! `ImportFromToml1`: it resets the object, reads `methodName` and the
+! parameters of the method, and calls its method routine. At the end it
+! calls this routine with the whole object:
+!
+! `CALL AbstractSingleStepSDAlgorithm2ImportFromToml(obj=obj, table=table)`
+!
+! @note
+! A child does not call
+! `obj%AbstractSingleStepSDAlgorithm2_%ImportFromToml1(table)`. In
+! that call, `obj` has the type of the parent. Then `Initiate(dt)` uses
+! the `SetDefinition` of the parent and gives no coefficients.
+! @endnote
+!
 ! Examples
 !
 ! - [test 1](|classes|SingleSolveSDAlgorithm2/examples/ImportFromToml_test_1.F90)
+! - [test 2](|classes|AbstractSingleStepSDAlgorithm2/examples/SetDefinition_test_1.F90)
+!   an object of the parent type
 
 INTERFACE AbstractSingleStepSDAlgorithm2ImportFromToml
-  MODULE SUBROUTINE obj_ImportSettingsFromToml(obj, table)
+  MODULE SUBROUTINE obj_ImportFromToml1(obj, table)
     CLASS(AbstractSingleStepSDAlgorithm2_), INTENT(INOUT) :: obj
-    !! algorithm object, with its method chosen
+    !! algorithm object; a child has its method chosen
     TYPE(toml_table), INTENT(INOUT) :: table
     !! toml table of the algorithm
-  END SUBROUTINE obj_ImportSettingsFromToml
+  END SUBROUTINE obj_ImportFromToml1
 END INTERFACE AbstractSingleStepSDAlgorithm2ImportFromToml
 
 !----------------------------------------------------------------------------

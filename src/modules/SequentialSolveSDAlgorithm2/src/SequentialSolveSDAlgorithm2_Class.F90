@@ -422,8 +422,8 @@ END INTERFACE
 ! summary: Reset the object to the state of a new object
 !
 ! Resets the parameters of Bathe, deallocates the Butcher tableau and
-! calls [[AbstractSingleStepSDAlgorithm2Deallocate]]. Afterwards no
-! method is chosen.
+! calls [[AbstractSingleStepSDAlgorithm2_:DEALLOCATE]] of the parent.
+! Afterwards no method is chosen.
 !
 ! Examples
 !
