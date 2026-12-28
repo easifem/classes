@@ -27,6 +27,7 @@ USE AbstractDomain_Class, ONLY: AbstractDomain_
 USE AbstractFE_Class, ONLY: AbstractFE_
 USE AbstractFE_Class, ONLY: AbstractFEPointer_
 USE AbstractMesh_Class, ONLY: AbstractMesh_
+USE BaseType, ONLY: CellFEWorkData_
 USE BaseType, ONLY: CSRMatrix_
 USE BaseType, ONLY: QuadraturePoint_
 USE BaseType, ONLY: ElemshapeData_
@@ -358,6 +359,11 @@ CONTAINS
   GENERIC, PUBLIC :: SetSparsity => SetSparsity1, SetSparsity2, &
     SetSparsity4
   !! Set the sparsity pattern of a matrix
+
+  !@WorkDataMethods
+  PROCEDURE, PUBLIC, PASS(obj) :: GetCellFEWorkData_ => &
+    obj_GetCellFEWorkData_
+  !! Fill CellFEWorkData_ of one cell
 END TYPE FEDOF_
 
 !----------------------------------------------------------------------------
@@ -3096,6 +3102,60 @@ INTERFACE
     LOGICAL(LGT), INTENT(IN), OPTIONAL :: printToml
     !! not used by this routine
   END SUBROUTINE obj_ImportFromToml2
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                          GetCellFEWorkData_@WorkDataMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-28
+! summary: Fill CellFEWorkData_ of one cell
+!
+! Fills `work` with the geometry and interpolation data of one cell. Call
+! it on the FEDOF of the solution. Call `Initiate` of
+! `CellFEWorkData_Method` on `work` once before the first call.
+!
+! The routine sets, in this order:
+!
+! 1. `localCell`, `globalCell` and `elemTopo` from the mesh,
+! 2. `order(1:order_tsize)` with `GetCellOrder`,
+! 3. `feptr` and `geofeptr`, the finite elements of the cell in `obj`
+!    and `geofedof`,
+! 4. `fecon` and `geofecon` with `GetConnectivity_` and `opt="A"`,
+! 5. `xij` with the node coordinates of the cell,
+! 6. `quad`, `elemsd` and `geoElemsd` with `GetGlobalElemShapeData2` of
+!    `feptr`, at the quadrature points of the cell.
+!
+! @note
+! The caller owns `feptr` and `geofeptr`. On exit they point to the
+! finite elements of the cell, which `obj` and `geofedof` share between
+! the cells of one topology. They stay valid until the next call to
+! `SetFE` on the same FEDOF.
+! @endnote
+!
+! Examples
+!
+! - [test 1](|classes|FEDOF/examples/GetCellFEWorkData__test_1.F90)
+
+INTERFACE
+  MODULE SUBROUTINE obj_GetCellFEWorkData_(obj, geofedof, work, feptr, &
+                                           geofeptr, globalElement, islocal)
+    CLASS(FEDOF_), INTENT(INOUT) :: obj
+    !! FEDOF of the solution
+    CLASS(FEDOF_), INTENT(INOUT) :: geofedof
+    !! FEDOF of the geometry
+    TYPE(CellFEWorkData_), INTENT(INOUT) :: work
+    !! cell work data, initiated by `Initiate` before the first call
+    CLASS(AbstractFE_), POINTER, INTENT(INOUT) :: feptr
+    !! on exit, the finite element of the solution on the cell
+    CLASS(AbstractFE_), POINTER, INTENT(INOUT) :: geofeptr
+    !! on exit, the finite element of the geometry on the cell
+    INTEGER(I4B), INTENT(IN) :: globalElement
+    !! global element number, or local element number if `islocal` is true
+    LOGICAL(LGT), OPTIONAL, INTENT(IN) :: islocal
+    !! if true, `globalElement` is a local element number; default false
+  END SUBROUTINE obj_GetCellFEWorkData_
 END INTERFACE
 
 !----------------------------------------------------------------------------
