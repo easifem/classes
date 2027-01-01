@@ -1520,7 +1520,7 @@ INTERFACE
     CLASS(AbstractFE_), INTENT(INOUT) :: obj
     !! Finite element of the slave cell; use a concrete child class.
     TYPE(QuadraturePoint_), INTENT(INOUT) :: quad
-    !! Quadrature points of the face in slave reference                         cell coordinates.
+    !! Quadrature points of the face in slave reference cell coordinates.
     TYPE(QuadraturePoint_), INTENT(IN) :: facetQuad
     !! Quadrature points of the face in master local face coordinates.
     INTEGER(I4B), INTENT(IN) :: localFaceNumber
