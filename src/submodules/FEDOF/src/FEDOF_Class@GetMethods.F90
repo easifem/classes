@@ -1021,6 +1021,45 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_GetTotalQuadraturePoints
 
 !----------------------------------------------------------------------------
+!                                                   GetTotalQuadraturePoints_
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_GetTotalQuadraturePoints_
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = 'obj_GetTotalQuadraturePoints_()'
+#endif
+
+INTEGER(I4B) :: iel
+LOGICAL(LGT) :: isok
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+tsize = obj%mesh%GetTotalElements()
+
+#ifdef DEBUG_VER
+CALL AssertError3(tsize, SIZE(ans), myName, &
+                  'ans is too small; a=tsize, b=SIZE(ans)')
+#endif
+
+DO iel = 1, tsize
+  ans(iel) = 0
+  isok = obj%mesh%IsElementActive(globalElement=iel, islocal=math%yes)
+  IF (isok) THEN
+    ans(iel) = obj%GetTotalQuadraturePoints(globalElement=iel, &
+                                            islocal=math%yes)
+  END IF
+END DO
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_GetTotalQuadraturePoints_
+
+!----------------------------------------------------------------------------
 !                                                 GetMaxTotalQuadraturePoints
 !----------------------------------------------------------------------------
 

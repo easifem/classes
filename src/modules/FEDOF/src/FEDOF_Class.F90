@@ -332,6 +332,9 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: GetTotalQuadraturePoints => &
     obj_GetTotalQuadraturePoints
   !! Get the number of quadrature points of an element
+  PROCEDURE, PUBLIC, PASS(obj) :: GetTotalQuadraturePoints_ => &
+    obj_GetTotalQuadraturePoints_
+  !! Get the number of quadrature points of every element
   PROCEDURE, PUBLIC, PASS(obj) :: GetMaxTotalQuadraturePoints => &
     obj_GetMaxTotalQuadraturePoints
   !! Get the largest number of quadrature points of an element
@@ -2515,8 +2518,9 @@ END INTERFACE
 !
 ! - [test 1](|classes|FEDOF/examples/GetTotalQuadraturePoints_test_1.F90)
 !
-! See also: [[obj_GetMaxTotalQuadraturePoints]],
-! [[obj_GetQuadraturePointData_]], [[obj_SetFE]]
+! See also: [[obj_GetTotalQuadraturePoints_]],
+! [[obj_GetMaxTotalQuadraturePoints]], [[obj_GetQuadraturePointData_]],
+! [[obj_SetFE]]
 
 INTERFACE
   MODULE FUNCTION obj_GetTotalQuadraturePoints(obj, globalElement, &
@@ -2530,6 +2534,46 @@ INTERFACE
     INTEGER(I4B) :: ans
     !! number of quadrature points of the element
   END FUNCTION obj_GetTotalQuadraturePoints
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                        GetTotalQuadraturePoints_@GetMethods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2027-01-01
+! summary: Get the number of quadrature points of every element
+!
+! Returns the number of quadrature points of each element in `ans`. The
+! index is the local element number. An inactive element gets 0.
+!
+! You do not have to call `SetFE` first. The routine does not make the
+! quadrature points, and it does not allocate `ans`. Get the size of `ans`
+! from `GetTotalElements` of the mesh.
+!
+! @warning
+! All elements of one topology share one finite element. This routine
+! changes the quadrature order of that finite element. Call `SetFE` again
+! before you use the finite element.
+! @endwarning
+!
+! Examples
+!
+! - [test 1](|classes|FEDOF/examples/GetTotalQuadraturePoints__test_1.F90)
+!
+! See also: [[obj_GetTotalQuadraturePoints]],
+! [[obj_GetQuadraturePointData_]], [[obj_SetFE]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_GetTotalQuadraturePoints_(obj, ans, tsize)
+    CLASS(FEDOF_), INTENT(INOUT) :: obj
+    !! FEDOF object
+    INTEGER(I4B), INTENT(INOUT) :: ans(:)
+    !! number of quadrature points of every element, by local number; the
+    !! size must be at least `tsize`
+    INTEGER(I4B), INTENT(OUT) :: tsize
+    !! number of elements of the mesh, active and inactive
+  END SUBROUTINE obj_GetTotalQuadraturePoints_
 END INTERFACE
 
 !----------------------------------------------------------------------------
