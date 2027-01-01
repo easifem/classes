@@ -500,6 +500,9 @@ include(${CMAKE_CURRENT_LIST_DIR}/MeshField/CMakeLists.txt)
 # RayleighDamping
 include(${CMAKE_CURRENT_LIST_DIR}/RayleighDamping/CMakeLists.txt)
 
+# MaterialPointProperty
+include(${CMAKE_CURRENT_LIST_DIR}/MaterialPointProperty/CMakeLists.txt)
+
 # # ScalarMeshField
 # include(${CMAKE_CURRENT_LIST_DIR}/ScalarMeshField/CMakeLists.txt) #
 # STScalarMeshField

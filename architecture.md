@@ -88,6 +88,8 @@ plugin (skill `easifem-conventions`) for the coding rules.
 - Each node/matrix field has a `*Lis` subclass (LIS storage).
 - `AbstractMeshField` → `MeshField`: element-wise data (e.g. material
   values at quadrature points). `FieldFactory` creates fields by name.
+- `MaterialPointProperty`: parameters of the models of all solid materials
+  at the quadrature points, kept in a `MeshField`.
 - `AbstractLinSolver` → `LinSolver` → `LinSolverLis`; `LinSolverFactory`.
 
 **Top level**

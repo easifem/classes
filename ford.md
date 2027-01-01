@@ -62,6 +62,7 @@ src_dir: src/modules/OneDimLagrangeFE/src/
          src/modules/VTKMeshUtility/src/
          src/modules/AbstractMeshField/src/
          src/modules/MeshField/src/
+         src/modules/MaterialPointProperty/src/
          src/modules/ScalarFieldLis/src/
          src/modules/MeshSelection/src/
          src/modules/AbstractMatrixField/src/
