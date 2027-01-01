@@ -18,10 +18,14 @@ SUBMODULE(AbstractMeshField_Class) ConstructorMethods
 USE AbstractFE_Class, ONLY: AbstractFE_
 USE BaseType, ONLY: CellFEWorkData_
 USE BaseType, ONLY: math => TypeMathOpt
+USE BaseType, ONLY: TypeFEVariableScalar
+USE BaseType, ONLY: TypeFEVariableSpace
 USE CellFEWorkData_Method, ONLY: CellFEWorkDataDeallocate => DEALLOCATE
 USE CellFEWorkData_Method, ONLY: CellFEWorkDataInitiate => Initiate
 USE Display_Method, ONLY: ToString
 USE ElemshapeData_Method, ONLY: GetSumEffectiveWeight
+USE FEVariable_Method, ONLY: NodalVariable
+USE FEVariable_Method, ONLY: QuadratureVariable
 USE ReallocateUtility, ONLY: Reallocate
 USE SafeSizeUtility, ONLY: SafeSize
 IMPLICIT NONE
@@ -582,6 +586,34 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_InitiateCellMeasure
+
+!----------------------------------------------------------------------------
+!                                                InitiateScalarSpaceFEVariable
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_InitiateScalarSpaceFEVariable
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_InitiateScalarSpaceFEVariable()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+IF (obj%defineOn .EQ. fevaropt%nodal) THEN
+  ans = NodalVariable(tsize=tsize, RANK=TypeFEVariableScalar, &
+                      vartype=TypeFEVariableSpace)
+ELSE
+  ans = QuadratureVariable(tsize=tsize, RANK=TypeFEVariableScalar, &
+                           vartype=TypeFEVariableSpace)
+END IF
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_InitiateScalarSpaceFEVariable
 
 !----------------------------------------------------------------------------
 !                                                          MaterialIsVarying

@@ -185,6 +185,9 @@ CONTAINS
   PROCEDURE, PUBLIC, PASS(obj) :: InitiateCellMeasure => &
     obj_InitiateCellMeasure
   !! Initiate a scalar field with the measure of every cell
+  PROCEDURE, PUBLIC, PASS(obj) :: InitiateScalarSpaceFEVariable => &
+    obj_InitiateScalarSpaceFEVariable
+  !! Initiate a scalar space finite element variable [[FEVariable_]]
   PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => obj_Deallocate
   !! Deallocate the field
 
@@ -250,6 +253,12 @@ CONTAINS
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetDefineOn => &
     obj_GetDefineOn
   !! Get `defineOn` of the field
+  PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: IsNodalVariable => &
+    obj_IsNodalVariable
+  !! Returns .true. if  `defineOn` is Nodal
+  PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: IsQuadratureVariable => &
+    obj_IsQuadratureVariable
+  !! Returns .true. if  `defineOn` is Quadrature
   PROCEDURE, NON_OVERRIDABLE, PUBLIC, PASS(obj) :: GetTotalShape => &
     obj_GetTotalShape
   !! Get total shape of data, this the size of shape vector
@@ -618,7 +627,7 @@ END INTERFACE AbstractMeshFieldInitiate
 INTERFACE AbstractMeshFieldInitiate
   MODULE SUBROUTINE obj_Initiate8(obj, name, mesh, medium, material, &
                                   propNames, defineOn, engine, quadField, &
-                                  rank)
+                                  RANK)
     CLASS(AbstractMeshField_), INTENT(INOUT) :: obj
     !! mesh field
     CHARACTER(*), INTENT(IN) :: name
@@ -638,7 +647,7 @@ INTERFACE AbstractMeshFieldInitiate
     CLASS(AbstractMeshField_), OPTIONAL, INTENT(INOUT) :: quadField
     !! coordinates of the quadrature points, used for quadrature values
     !! with a function of space
-    INTEGER(I4B), OPTIONAL, INTENT(IN) :: rank
+    INTEGER(I4B), OPTIONAL, INTENT(IN) :: RANK
     !! vector (default), or scalar for one property
   END SUBROUTINE obj_Initiate8
 END INTERFACE AbstractMeshFieldInitiate
@@ -685,6 +694,42 @@ INTERFACE
     CLASS(FEDOF_), INTENT(INOUT) :: geofedof
     !! degrees of freedom of the geometry
   END SUBROUTINE obj_InitiateCellMeasure
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                             InitiateScalarSpaceFEVariable@ConstructorMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2027-01-01
+! summary: Initiate a scalar space [[FEVariable_]]
+!
+! Makes `ans` a scalar [[FEVariable_]] that varies in space. It has
+! `tsize` values, all zero.
+!
+! The mesh field sets `defineOn` of `ans`. A nodal field gives a nodal
+! variable. A quadrature field gives a quadrature variable. The
+! rank of the field is not used, so a vector field also gives a scalar
+! variable.
+!
+! The call replaces the old content of `ans`.
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMeshField/examples/InitiateScalarSpaceFEVariable_test_1.F90)
+!
+! See also: [[obj_InitiateFEVariable]], [[obj_GetDefineOn]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_InitiateScalarSpaceFEVariable(obj, ans, tsize)
+    CLASS(AbstractMeshField_), INTENT(IN) :: obj
+    !! mesh field, must be initiated
+    TYPE(FEVariable_), INTENT(INOUT) :: ans
+    !! scalar space finite element variable
+    INTEGER(I4B), INTENT(IN) :: tsize
+    !! number of values in `ans`: number of nodes for a nodal field,
+    !! number of quadrature points for a quadrature field
+  END SUBROUTINE obj_InitiateScalarSpaceFEVariable
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -1413,6 +1458,68 @@ INTERFACE
     INTEGER(I4B) :: ans
     !! nodal or quadrature
   END FUNCTION obj_GetDefineOn
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                 IsNodalVariable@GetMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2027-01-01
+! summary: Returns true if the field is defined on the nodes
+!
+! Returns true if the field holds its values at the nodes.
+! Returns false if it holds them at the quadrature points.
+!
+! The result is also false for a field that is not initiated.
+!
+! Returns:
+!   ans : LOGICAL(LGT) - true if `defineOn` is `nodal`
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMeshField/examples/IsNodalVariable_test_1.F90)
+!
+! See also: [[obj_IsQuadratureVariable]], [[obj_GetDefineOn]]
+
+INTERFACE
+  MODULE FUNCTION obj_IsNodalVariable(obj) RESULT(ans)
+    CLASS(AbstractMeshField_), INTENT(IN) :: obj
+    !! mesh field
+    LOGICAL(LGT) :: ans
+    !! true if the field is defined on the nodes
+  END FUNCTION obj_IsNodalVariable
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                             IsQuadratureVariable@GetMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2027-01-01
+! summary: Returns true if the field is defined on the quadrature points
+!
+! Returns true if the field holds its values at the quadrature points.
+! Returns false if it holds them at the nodes.
+!
+! The result is also false for a field that is not initiated.
+!
+! Returns:
+!   ans : LOGICAL(LGT) - true if `defineOn` is `quadrature`
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMeshField/examples/IsQuadratureVariable_test_1.F90)
+!
+! See also: [[obj_IsNodalVariable]], [[obj_GetDefineOn]]
+
+INTERFACE
+  MODULE FUNCTION obj_IsQuadratureVariable(obj) RESULT(ans)
+    CLASS(AbstractMeshField_), INTENT(IN) :: obj
+    !! mesh field
+    LOGICAL(LGT) :: ans
+    !! true if the field is defined on the quadrature points
+  END FUNCTION obj_IsQuadratureVariable
 END INTERFACE
 
 !----------------------------------------------------------------------------
