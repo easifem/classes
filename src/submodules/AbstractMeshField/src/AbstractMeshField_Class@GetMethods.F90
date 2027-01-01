@@ -45,7 +45,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 
 iel = ElementIndex(obj, globalElement, islocal)
 
-SELECT CASE (obj%rank)
+SELECT CASE (obj%RANK)
 
 CASE (fevaropt%scalar)
 
@@ -148,7 +148,7 @@ CASE DEFAULT
 #ifdef DEBUG_VER
   CALL AssertError1(math%no, myName, &
                     "No case found for rank="// &
-                    ToString(obj%rank))
+                    ToString(obj%RANK))
 #endif
 
 END SELECT
@@ -196,7 +196,7 @@ END DO
 
 fevar%defineOn = obj%defineOn
 fevar%varType = BlockVarType(obj, fevar%len)
-fevar%rank = obj%rank
+fevar%RANK = obj%RANK
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -233,7 +233,7 @@ CALL AssertError2(fevar%defineOn, obj%defineOn, myName, &
 
 ! fevar%rank = obj%rank
 #ifdef DEBUG_VER
-CALL AssertError2(fevar%rank, obj%rank, myName, &
+CALL AssertError2(fevar%RANK, obj%RANK, myName, &
                   "a=fevar%rank, b=obj%rank")
 #endif
 
@@ -291,7 +291,7 @@ CALL AssertError1(obj%isInit, myName, "The mesh field is not initiated")
 tshape = obj%totalShape
 CALL FEVariableInitiate( &
   obj=fevar, s=obj%maxShape(1:tshape), defineOn=obj%defineOn, &
-  varType=obj%varType, rank=obj%rank, len=PRODUCT(obj%maxShape(1:tshape)))
+  varType=obj%varType, RANK=obj%RANK, len=PRODUCT(obj%maxShape(1:tshape)))
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -638,7 +638,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-SELECT CASE (rank)
+SELECT CASE (RANK)
 
 ! ScalarMeshField
 CASE (typefield%scalar)
@@ -661,7 +661,7 @@ CASE DEFAULT
 
 #ifdef DEBUG_VER
   CALL AssertError1(.FALSE., myName, &
-                    'No case found for rank: '//ToString(rank))
+                    'No case found for rank: '//ToString(RANK))
 #endif
 
 END SELECT
@@ -746,7 +746,7 @@ IF (isok) THEN
   RETURN
 END IF
 
-SELECT CASE (obj%rank)
+SELECT CASE (obj%RANK)
 CASE (fevaropt%scalar)
 
   SELECT CASE (obj%varType)
@@ -809,7 +809,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 #ifdef DEBUG_VER
-isok = fevaropt%vector .EQ. obj%rank
+isok = fevaropt%vector .EQ. obj%RANK
 CALL AssertError1(isok, myName, &
                   "obj%rank is not vector.")
 #endif
@@ -866,7 +866,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 #ifdef DEBUG_VER
-isok = fevaropt%scalar .EQ. obj%rank
+isok = fevaropt%scalar .EQ. obj%RANK
 CALL AssertError1(isok, myName, &
                   "obj%rank is not Scalar.")
 #endif
@@ -919,7 +919,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 #ifdef DEBUG_VER
-isok = fevaropt%scalar .EQ. obj%rank
+isok = fevaropt%scalar .EQ. obj%RANK
 CALL AssertError1(isok, myName, &
                   "obj%rank is not Scalar.")
 #endif
@@ -972,7 +972,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-ans = obj%rank
+ans = obj%RANK
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -1047,6 +1047,52 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_GetDefineOn
 
 !----------------------------------------------------------------------------
+!                                                              IsNodalVariable
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_IsNodalVariable
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_IsNodalVariable()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+ans = obj%defineOn .EQ. fevaropt%nodal
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+
+END PROCEDURE obj_IsNodalVariable
+
+!----------------------------------------------------------------------------
+!                                                         IsQuadratureVariable
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_IsQuadratureVariable
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_IsQuadratureVariable()"
+#endif
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+ans = obj%defineOn .EQ. fevaropt%quadrature
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+
+END PROCEDURE obj_IsQuadratureVariable
+
+!----------------------------------------------------------------------------
 !                                                              GetTotalShape
 !----------------------------------------------------------------------------
 
@@ -1112,13 +1158,13 @@ PURE FUNCTION BlockVarType(obj, len) RESULT(ans)
   INTEGER(I4B) :: ans
 
   ans = obj%varType
-  IF (obj%rank .NE. typefield%scalar) RETURN
+  IF (obj%RANK .NE. typefield%scalar) RETURN
   IF (obj%varType .NE. typefield%space) RETURN
   IF (len .EQ. 1) ans = typefield%constant
 END FUNCTION BlockVarType
 
 !----------------------------------------------------------------------------
-!
+!                                                               Include Errors
 !----------------------------------------------------------------------------
 
 #include "../../include/errors.F90"
