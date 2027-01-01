@@ -4,7 +4,8 @@
 !
 ! A vector field at quadrature points with 1 component in odd elements, 3
 ! components in even elements, and an empty block in element 2. All values
-! are zero, and each block has the shape of its element.
+! are zero, and each block has the shape of its element. A constant field
+! has one block. One column of elemShape gives every element its shape.
 
 PROGRAM main
 USE BaseType, ONLY: fevaropt => TypeFEVariableOpt
@@ -85,6 +86,42 @@ BLOCK
   CALL obj%GetShape(globalElement=telements, islocal=math%yes, ans=s, &
                     tsize=tsize)
   CALL OK(tsize .EQ. 1 .AND. s(1) .EQ. 6, "Initiate: constant field")
+
+  CALL obj%DEALLOCATE()
+END BLOCK
+
+! Test 3: one column of elemShape gives the same shape to every element
+BLOCK
+  TYPE(MeshField_) :: obj
+  INTEGER(I4B) :: iel, s(4), tsize, nrow, ncol
+  REAL(DFP) :: val(2, nq)
+  LOGICAL(LGT) :: isok
+
+  CALL obj%Initiate(name="same", fieldType=fieldopt%normal, &
+                    engine=engineopt%native_serial, &
+                    defineOn=fevaropt%quadrature, varType=fevaropt%space, &
+                    RANK=fevaropt%vector, &
+                    elemShape=RESHAPE([2, nq], [2, 1]), mesh=amesh)
+
+  isok = obj%GetTotalElements() .EQ. telements
+  DO iel = 1, telements
+    CALL obj%GetShape(globalElement=iel, islocal=math%yes, ans=s, &
+                      tsize=tsize)
+    isok = isok .AND. tsize .EQ. 2 .AND. s(1) .EQ. 2 .AND. s(2) .EQ. nq
+    val = REAL(iel, DFP)
+    CALL obj%SetElementValue(globalElement=iel, islocal=math%yes, val=val)
+  END DO
+  CALL OK(isok, "Initiate: one column, shape [2, nq] in every element")
+
+  isok = math%yes
+  DO iel = 1, telements
+    val = -1.0_DFP
+    CALL obj%GetElementValue_(globalElement=iel, islocal=math%yes, &
+                              ans=val, nrow=nrow, ncol=ncol)
+    isok = isok .AND. nrow .EQ. 2 .AND. ncol .EQ. nq .AND. &
+           ALL(val .EQ. REAL(iel, DFP))
+  END DO
+  CALL OK(isok, "Initiate: one column, separate block per element")
 
   CALL obj%DEALLOCATE()
 END BLOCK

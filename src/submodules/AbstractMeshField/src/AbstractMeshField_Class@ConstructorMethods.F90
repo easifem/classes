@@ -15,8 +15,13 @@
 ! along with this program.  If not, see <https: //www.gnu.org/licenses/>
 
 SUBMODULE(AbstractMeshField_Class) ConstructorMethods
+USE AbstractFE_Class, ONLY: AbstractFE_
+USE BaseType, ONLY: CellFEWorkData_
 USE BaseType, ONLY: math => TypeMathOpt
+USE CellFEWorkData_Method, ONLY: CellFEWorkDataDeallocate => DEALLOCATE
+USE CellFEWorkData_Method, ONLY: CellFEWorkDataInitiate => Initiate
 USE Display_Method, ONLY: ToString
+USE ElemshapeData_Method, ONLY: GetSumEffectiveWeight
 USE ReallocateUtility, ONLY: Reallocate
 USE SafeSizeUtility, ONLY: SafeSize
 IMPLICIT NONE
@@ -49,7 +54,7 @@ obj%engine = ""
 obj%tSize = 0
 obj%defineOn = 0
 obj%varType = 0
-obj%rank = 0
+obj%RANK = 0
 obj%totalShape = 0
 
 IF (ALLOCATED(obj%val)) DEALLOCATE (obj%val)
@@ -88,7 +93,7 @@ obj%name = obj2%name
 obj%engine = obj2%engine
 obj%tSize = obj2%tSize
 obj%defineOn = obj2%defineOn
-obj%rank = obj2%rank
+obj%RANK = obj2%RANK
 obj%varType = obj2%varType
 obj%totalShape = obj2%totalShape
 obj%maxShape = obj2%maxShape
@@ -174,7 +179,7 @@ MODULE PROCEDURE obj_Initiate3
 CHARACTER(*), PARAMETER :: myName = "obj_Initiate3()"
 #endif
 
-INTEGER(I4B) :: rank, nns, varType, fieldType, &
+INTEGER(I4B) :: RANK, nns, varType, fieldType, &
                 spaceCompo, dims(2), s(4), tsize
 
 #ifdef DEBUG_VER
@@ -183,7 +188,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 nns = mesh%GetMaxNNE()
-rank = func%GetReturnType()
+RANK = func%GetReturnType()
 varType = func%GetArgType()
 spaceCompo = func%GetNumReturns()
 dims = func%GetReturnShape()
@@ -194,13 +199,13 @@ fieldType = typefield%normal
 ! domains with constant varType
 
 CALL AbstractMeshFieldGetShapeAndSize( &
-  rank=rank, varType=varType, s=s, tsize=tsize, nns=nns, &
+  RANK=RANK, varType=varType, s=s, tsize=tsize, nns=nns, &
   spaceCompo=spaceCompo, dim1=dims(1), dim2=dims(2), nnt=nnt)
 
 CALL obj%Initiate( &
   name=name, fieldType=fieldType, varType=varType, &
   engine=engine, defineOn=typefield%nodal, &
-  rank=rank, s=s(1:tsize), mesh=mesh)
+  RANK=RANK, s=s(1:tsize), mesh=mesh)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -231,7 +236,7 @@ obj%name = name
 obj%engine = engine
 obj%defineOn = defineOn
 obj%varType = varType
-obj%rank = rank
+obj%RANK = RANK
 obj%totalShape = SIZE(s)
 
 #ifdef DEBUG_VER
@@ -282,7 +287,8 @@ CHARACTER(*), PARAMETER :: myName = "obj_Initiate7()"
 LOGICAL(LGT) :: isok
 #endif
 
-INTEGER(I4B) :: iel, nshape
+INTEGER(I4B) :: iel, jj, nshape
+LOGICAL(LGT) :: isSame
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -296,7 +302,7 @@ obj%name = name
 obj%engine = engine
 obj%defineOn = defineOn
 obj%varType = varType
-obj%rank = rank
+obj%RANK = RANK
 nshape = SIZE(elemShape, 1)
 obj%totalShape = nshape
 
@@ -309,14 +315,25 @@ END IF
 #ifdef DEBUG_VER
 CALL AssertError3(nshape, fevaropt%maxRank, myName, &
                   "a=SIZE(elemShape, 1), b=fevaropt%maxRank")
-isok = SIZE(elemShape, 2) .EQ. obj%tSize
-CALL AssertError1(isok, myName, "SIZE(elemShape, 2) should be the "// &
-                  "number of elements, or 1 for a constant field.")
-isok = ALL(elemShape(:, 1:obj%tSize) .GE. 0)
+#endif
+
+! one column: all elements have the same shape
+isSame = SIZE(elemShape, 2) .EQ. 1
+
+#ifdef DEBUG_VER
+IF (.NOT. isSame) THEN
+  CALL AssertError2(SIZE(elemShape, 2), obj%tSize, myName, &
+                    "number of col in elemShape is not 1, a=SIZE(elemShape, 2), "// &
+                    "b=obj%tSize, ")
+END IF
+#endif
+
+#ifdef DEBUG_VER
+isok = ALL(elemShape .GE. 0)
 CALL AssertError1(isok, myName, "elemShape should not be negative.")
 #endif
 
-obj%maxShape(1:nshape) = MAXVAL(elemShape(:, 1:obj%tSize), DIM=2)
+obj%maxShape(1:nshape) = MAXVAL(elemShape, DIM=2)
 
 CALL Reallocate(obj%indxVal, obj%tSize + 1)
 CALL Reallocate(obj%indxShape, obj%tSize + 1)
@@ -325,9 +342,10 @@ CALL Reallocate(obj%ss, nshape * obj%tSize)
 obj%indxVal(1) = 1
 obj%indxShape(1) = 1
 DO iel = 1, obj%tSize
-  obj%indxVal(iel + 1) = obj%indxVal(iel) + PRODUCT(elemShape(:, iel))
+  jj = MERGE(1_I4B, iel, isSame)
+  obj%indxVal(iel + 1) = obj%indxVal(iel) + PRODUCT(elemShape(:, jj))
   obj%indxShape(iel + 1) = obj%indxShape(iel) + nshape
-  obj%ss(obj%indxShape(iel):obj%indxShape(iel + 1) - 1) = elemShape(:, iel)
+  obj%ss(obj%indxShape(iel):obj%indxShape(iel + 1) - 1) = elemShape(:, jj)
 END DO
 
 ALLOCATE (obj%val(obj%indxVal(obj%tSize + 1) - 1))
@@ -391,7 +409,7 @@ MODULE PROCEDURE obj_Initiate6
 CHARACTER(*), PARAMETER :: myName = "obj_Initiate6()"
 #endif
 
-INTEGER(I4B) :: rank, nns, varType, fieldType, &
+INTEGER(I4B) :: RANK, nns, varType, fieldType, &
                 spaceCompo, dims(2), s(4), tsize
 CLASS(AbstractMesh_), POINTER :: mesh
 
@@ -404,7 +422,7 @@ mesh => quadField%GetMeshPointer()
 
 ! nns should be maximum number of quadrature points in quadField
 nns = quadField%GetMaxNNE()
-rank = func%GetReturnType()
+RANK = func%GetReturnType()
 varType = func%GetArgType()
 spaceCompo = func%GetNumReturns()
 dims = func%GetReturnShape()
@@ -412,13 +430,13 @@ dims = func%GetReturnShape()
 fieldType = typefield%normal
 
 CALL AbstractMeshFieldGetShapeAndSize( &
-  rank=rank, varType=varType, s=s, tsize=tsize, nns=nns, &
+  RANK=RANK, varType=varType, s=s, tsize=tsize, nns=nns, &
   spaceCompo=spaceCompo, dim1=dims(1), dim2=dims(2), nnt=nnt)
 
 CALL obj%Initiate( &
   name=name, fieldType=fieldType, varType=varType, &
   engine=engine, defineOn=typefield%quadrature, &
-  rank=rank, s=s(1:tsize), mesh=mesh)
+  RANK=RANK, s=s(1:tsize), mesh=mesh)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -446,7 +464,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 rank0 = typefield%vector
-IF (PRESENT(rank)) rank0 = rank
+IF (PRESENT(RANK)) rank0 = RANK
 
 #ifdef DEBUG_VER
 CALL CheckPropNames(material=material, propNames=propNames, &
@@ -506,6 +524,64 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_Initiate8
+
+!----------------------------------------------------------------------------
+!                                                        InitiateCellMeasure
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_InitiateCellMeasure
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_InitiateCellMeasure()"
+#endif
+
+TYPE(CellFEWorkData_) :: cell
+CLASS(AbstractMesh_), POINTER :: meshptr
+CLASS(AbstractFE_), POINTER :: feptr, geofeptr
+INTEGER(I4B) :: iel, telements
+INTEGER(I4B) :: elemShape(1, 1)
+REAL(DFP) :: val(1, 1)
+LOGICAL(LGT) :: isok
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+meshptr => fedof%GetMeshPointer()
+telements = meshptr%GetTotalElements()
+
+! one column: the same shape [1] in every cell
+elemShape = 1
+
+CALL obj%Initiate( &
+  name=name, fieldType=typefield%normal, engine=engine, &
+  defineOn=typefield%quadrature, varType=fevaropt%constant, &
+  RANK=fevaropt%scalar, elemShape=elemShape, mesh=meshptr)
+
+CALL CellFEWorkDataInitiate( &
+  obj=cell, maxFeCon=fedof%GetMaxTotalConnectivity(), &
+  maxGeoFeCon=geofedof%GetMaxTotalConnectivity())
+
+cellLoop: DO iel = 1, telements
+  isok = meshptr%IsElementActive(globalElement=iel, islocal=math%yes)
+  IF (.NOT. isok) CYCLE cellLoop
+
+  CALL fedof%GetCellFEWorkData_(geofedof=geofedof, work=cell, &
+                                feptr=feptr, geofeptr=geofeptr, &
+                                globalElement=iel, islocal=math%yes)
+
+  val(1, 1) = GetSumEffectiveWeight(cell%elemsd)
+  CALL obj%SetElementValue(globalElement=iel, islocal=math%yes, val=val)
+END DO cellLoop
+
+CALL CellFEWorkDataDeallocate(cell)
+NULLIFY (meshptr, feptr, geofeptr)
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_InitiateCellMeasure
 
 !----------------------------------------------------------------------------
 !                                                          MaterialIsVarying

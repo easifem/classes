@@ -182,6 +182,9 @@ CONTAINS
   GENERIC, PUBLIC :: Initiate => Initiate1, Initiate2, Initiate3, &
     Initiate4, Initiate5, Initiate6, Initiate7, Initiate8
   !! Generic initiate method
+  PROCEDURE, PUBLIC, PASS(obj) :: InitiateCellMeasure => &
+    obj_InitiateCellMeasure
+  !! Initiate a scalar field with the measure of every cell
   PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => obj_Deallocate
   !! Deallocate the field
 
@@ -531,7 +534,8 @@ END INTERFACE AbstractMeshFieldInitiate
 !
 ! `SIZE(elemShape, 1)` is the length of the shape, see [[obj_Initiate4]].
 ! `SIZE(elemShape, 2)` is the number of elements of the mesh, or 1 for a
-! constant field.
+! constant field. If it is 1 for a normal field, every element has the
+! shape `elemShape(:, 1)`.
 !
 ! Examples
 !
@@ -559,7 +563,8 @@ INTERFACE AbstractMeshFieldInitiate
     INTEGER(I4B), INTENT(IN) :: RANK
     !! rank of the field, scalar, vector, matrix
     INTEGER(I4B), INTENT(IN) :: elemShape(:, :)
-    !! shape of the data of each element, `elemShape(totalShape, tSize)`
+    !! shape of the data of each element, `elemShape(totalShape, tSize)`,
+    !! or one column for the same shape in every element
     CLASS(AbstractMesh_), TARGET, INTENT(IN) :: mesh
     !! mesh
   END SUBROUTINE obj_Initiate7
@@ -637,6 +642,50 @@ INTERFACE AbstractMeshFieldInitiate
     !! vector (default), or scalar for one property
   END SUBROUTINE obj_Initiate8
 END INTERFACE AbstractMeshFieldInitiate
+
+!----------------------------------------------------------------------------
+!                                       InitiateCellMeasure@ConstructorMethods
+!----------------------------------------------------------------------------
+
+!> author: Vikas Sharma, Ph. D.
+! date: 2026-12-29
+! summary: Initiate a scalar field with the measure of every cell
+!
+! The field is scalar, constant in each cell and defined on the
+! quadrature points. Each cell has one value: its length in 1D, area in
+! 2D or volume in 3D.
+!
+! The measure is the sum of the effective weights of the shape data of
+! the cell. [[FEDOF_:GetCellFEWorkData_]] gives the shape data, with the
+! quadrature of `fedof`. An inactive cell gets zero.
+!
+! The field keeps a pointer to the mesh of `fedof`.
+!
+! Formula:
+!
+! $$ |K| = \sum_{q} J_q w_q $$
+!
+! Examples
+!
+! - [test 1](|classes|AbstractMeshField/examples/InitiateCellMeasure_test_1.F90)
+!
+! See also: [[obj_Initiate7]], [[obj_GetConstantScalarField_]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_InitiateCellMeasure(obj, name, engine, fedof, &
+                                            geofedof)
+    CLASS(AbstractMeshField_), INTENT(INOUT) :: obj
+    !! mesh field
+    CHARACTER(*), INTENT(IN) :: name
+    !! name of the field
+    CHARACTER(*), INTENT(IN) :: engine
+    !! engine of the field
+    CLASS(FEDOF_), INTENT(INOUT) :: fedof
+    !! degrees of freedom of the unknown, gives the quadrature and the mesh
+    CLASS(FEDOF_), INTENT(INOUT) :: geofedof
+    !! degrees of freedom of the geometry
+  END SUBROUTINE obj_InitiateCellMeasure
+END INTERFACE
 
 !----------------------------------------------------------------------------
 !                                                Initiate@ConstructorMethods
