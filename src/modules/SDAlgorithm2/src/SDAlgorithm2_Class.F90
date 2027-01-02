@@ -912,9 +912,21 @@ END INTERFACE
 ! coefficient is zero. A kernel can then skip the terms with a zero
 ! coefficient. `Initiate` calls this routine.
 !
+! Only zero and subnormal values are zero. The coefficients contain
+! powers of `dt`, so a coefficient can be small but not zero, for
+! example `dis(3) = dt^2 (1/2 - beta)` in the a-form. Such a
+! coefficient keeps a false flag.
+!
+! Changes:
+!
+!   - 2027-01-02: Flags only zero and subnormal values. Before, it also
+!     flagged every coefficient with `|c| <= 1e-10` (#1980).
+!
 ! Examples
 !
 ! - [test 1](|classes|SDAlgorithm2/examples/MakeZeros_test_1.F90)
+! - [test 2](|classes|SDAlgorithm2/examples/MakeZeros_test_2.F90)
+!   small coefficients for a small dt
 !
 ! See also: [[obj_Initiate]]
 

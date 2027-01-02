@@ -733,16 +733,28 @@ END INTERFACE
 ! summary: Set the zero flags from the coefficients
 !
 ! Sets the zero flags from the coefficients. Each flag is true if the
-! matching coefficient is close to zero. The flags cover `tanmat`,
-! `rhs`, `rhs_f1`, `rhs_f2`, `dis`, `vel`, `acc` and `initialGuess`.
-! Other routines use them to skip work.
+! matching coefficient is zero. The flags cover `tanmat`, `rhs`,
+! `rhs_f1`, `rhs_f2`, `dis`, `vel`, `acc` and `initialGuess`. Other
+! routines use them to skip work.
+!
+! Only zero and subnormal values are zero. The coefficients contain
+! powers of `dt`, so a coefficient can be small but not zero, for
+! example the stiffness entries of `tanmat` in the a-form. Such a
+! coefficient keeps a false flag.
 !
 ! If the coefficients are not allocated, it does nothing.
 ! `Initiate` calls this routine.
 !
+! Changes:
+!
+!   - 2027-01-02: Flags only zero and subnormal values. Before, it also
+!     flagged every coefficient with `|c| <= 1e-10` (#1980).
+!
 ! Examples
 !
 ! - [test 1](|classes|CSDAlgorithm2/examples/Initiate_test_1.F90)
+! - [test 2](|classes|CSDAlgorithm2/examples/MakeZeros_test_1.F90)
+!   small coefficients for a small dt
 !
 ! See also: [[obj_Initiate]]
 

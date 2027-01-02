@@ -1223,21 +1223,25 @@ MODULE PROCEDURE obj_MakeZeros
 CHARACTER(*), PARAMETER :: myName = "obj_MakeZeros()"
 #endif
 
+! only zero and subnormal values are zero, because the coefficients
+! contain powers of dt and can be small (#1980)
+REAL(DFP), PARAMETER :: tol = TINY(1.0_DFP)
+
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-obj%tanmat_zero = obj%tanmat .approxeq. math%zero
-obj%rhs_u1_zero = obj%rhs_u1 .approxeq. math%zero
-obj%rhs_v1_zero = obj%rhs_v1 .approxeq. math%zero
-obj%rhs_a1_zero = obj%rhs_a1 .approxeq. math%zero
-obj%rhs_f1_zero = obj%rhs_f1 .approxeq. math%zero
-obj%rhs_f2_zero = obj%rhs_f2 .approxeq. math%zero
-obj%dis_zero = obj%dis .approxeq. math%zero
-obj%vel_zero = obj%vel .approxeq. math%zero
-obj%acc_zero = obj%acc .approxeq. math%zero
-obj%initialGuess_zero = obj%initialGuess .approxeq. math%zero
+obj%tanmat_zero = ABS(obj%tanmat) .LT. tol
+obj%rhs_u1_zero = ABS(obj%rhs_u1) .LT. tol
+obj%rhs_v1_zero = ABS(obj%rhs_v1) .LT. tol
+obj%rhs_a1_zero = ABS(obj%rhs_a1) .LT. tol
+obj%rhs_f1_zero = ABS(obj%rhs_f1) .LT. tol
+obj%rhs_f2_zero = ABS(obj%rhs_f2) .LT. tol
+obj%dis_zero = ABS(obj%dis) .LT. tol
+obj%vel_zero = ABS(obj%vel) .LT. tol
+obj%acc_zero = ABS(obj%acc) .LT. tol
+obj%initialGuess_zero = ABS(obj%initialGuess) .LT. tol
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
