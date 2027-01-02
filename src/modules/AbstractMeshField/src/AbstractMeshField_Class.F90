@@ -2296,14 +2296,27 @@ END INTERFACE
 ! takes four arguments. Call this method again to refill the field, for
 ! example after the properties change.
 !
+! The method reads `quadField` only for the blocks with more than one
+! column of a quadrature field, as [[obj_Initiate8]] does. So it accepts
+! the same `quadField` as [[obj_Initiate8]]: if no property varies in
+! space, `quadField` can be absent or not initiated.
+!
 ! @note
-! A debug build checks the functions, `quadField` and the rows and
-! columns of every block; a release build does not.
+! A debug build checks the functions and the rows and columns of every
+! block; a release build does not.
 ! @endnote
+!
+! Changes:
+!
+!   - 2027-01-02: The blocks of `obj` give the size of the work arrays.
+!     Before, the method called `GetMaxNNE` of a present `quadField`,
+!     and stopped in a debug build if it was not initiated (#1993).
 !
 ! Examples
 !
 ! - [test 5](|classes|AbstractMeshField/examples/Set_test_5.F90)
+! - [test 6](|classes|AbstractMeshField/examples/Set_test_6.F90)
+!   a `quadField` that is not initiated, constant properties
 ! - [test 8](|classes|AbstractMeshField/examples/Initiate_test_8.F90)
 !
 ! See also: [[obj_Initiate8]], [[obj_Set6]]
