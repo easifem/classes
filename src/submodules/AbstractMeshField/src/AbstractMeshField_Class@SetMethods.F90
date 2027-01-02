@@ -630,8 +630,9 @@ ALLOCATE (func(nprop, nmat))
 CALL GetPropFunctions(material=material, propNames=propNames, &
                       func=func, nargs=nargs)
 
-maxcol = mesh%GetMaxNNE()
-IF (PRESENT(quadField)) maxcol = MAX(maxcol, quadField%GetMaxNNE())
+! the blocks of obj give the number of columns; only PointArgs reads
+! quadField, so it may be not initiated if no block needs it (#1993)
+maxcol = MAX(mesh%GetMaxNNE(), obj%GetMaxNNE())
 ALLOCATE (vals(nprop, maxcol), cval(nprop, nmat), args(nargs, maxcol), &
           nptrs(mesh%GetMaxNNE()), isDone(nmat))
 isDone = math%no
