@@ -995,12 +995,18 @@ END INTERFACE
 !     all of them. Before, it was the box of the last one.
 !     The numbers of the bounding entities can have gaps. Before, the
 !     routine wrote outside an array.
+!   - 2027-01-02: The routine calls no `realloc` with size 0 when it
+!     collects the bounding entities. Before, it did for entities without
+!     bounding entities, such as points. A debug build did it also for
+!     the first entity with bounding entities (#1995).
 !
 ! Examples
 !
 ! - [test 1](|classes|AbstractMesh/examples/Import_test_1.F90)
 ! - [test 2](|classes|AbstractMesh/examples/Import_test_2.F90)
 ! - [test 3](|classes|AbstractMesh/examples/Import_test_3.F90)
+! - [test 4](|classes|AbstractMesh/examples/Import_test_4.F90)
+!   points, curves and the surface of a square
 !
 ! See also: [[obj_Initiate]]
 

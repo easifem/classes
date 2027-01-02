@@ -1037,7 +1037,16 @@ SUBROUTINE MeshImportFromDim(obj, hdf5, group, dim, entities, tEntities)
       temp_int_2d(1:nne(ii), 1:tElements(ii))
     elemNumber(aint:bint) = temp_int_1d(1:tElements(ii))
 
-    allBounds = [allBounds, obj%boundingEntity]
+    ! an empty array in the constructor makes gfortran call realloc with
+    ! size 0, so no part of it is empty (#1995); a point has no bounding
+    ! entities
+    IF (SIZE(obj%boundingEntity) .GT. 0) THEN
+      IF (SIZE(allBounds) .EQ. 0) THEN
+        allBounds = obj%boundingEntity
+      ELSE
+        allBounds = [allBounds, obj%boundingEntity]
+      END IF
+    END IF
   END DO
 
   ! the entity numbers can have gaps, so the largest one gives the size
