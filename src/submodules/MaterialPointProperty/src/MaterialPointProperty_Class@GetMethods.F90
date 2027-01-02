@@ -46,12 +46,13 @@ INTEGER(I4B) :: nc, ip
 ! no [START]/[END] messages: it runs for every element
 
 #ifdef DEBUG_VER
-CALL AssertError1(obj%isInit, myName, "call Initiate or IMPORT first.")
+isok = obj%IsInitiated()
+CALL AssertError1(isok, myName, "call EvaluateProps or ImportProps first.")
 CALL AssertError3(nips, SIZE(ans, 2), myName, "a=nips, b=SIZE(ans, 2)")
 #endif
 
-CALL obj%props%GetElementValue_(globalElement=iel, islocal=math%yes, &
-                                ans=ans, nrow=nrow, ncol=nc)
+CALL obj%GetElementValue_(globalElement=iel, islocal=math%yes, ans=ans, &
+                          nrow=nrow, ncol=nc)
 
 #ifdef DEBUG_VER
 ! the block of a material with a function of space has one column per point
@@ -102,43 +103,39 @@ END PROCEDURE obj_GetTotalMaterials
 !----------------------------------------------------------------------------
 
 MODULE PROCEDURE obj_IsVarying
+LOGICAL(LGT) :: isField
 INTEGER(I4B) :: ii
+
+! no [START]/[END] messages: it is pure
 
 ans = math%no
 IF (.NOT. ALLOCATED(obj%mat)) RETURN
 
+! IsInitiated of the parent is not pure
+isField = ALLOCATED(obj%nips)
+
 IF (PRESENT(imat)) THEN
-  ans = MaterialVarying(obj%mat(imat), obj%isInit)
+  ans = MaterialVarying(obj%mat(imat), isField)
   RETURN
 END IF
 
 mat_loop: DO ii = 1, SIZE(obj%mat)
-  ans = ans .OR. MaterialVarying(obj%mat(ii), obj%isInit)
+  ans = ans .OR. MaterialVarying(obj%mat(ii), isField)
 END DO mat_loop
 
 CONTAINS
 
-  PURE FUNCTION MaterialVarying(rec, isInit) RESULT(isVarying)
+  PURE FUNCTION MaterialVarying(rec, isField) RESULT(isVarying)
     TYPE(MaterialPointRecord_), INTENT(IN) :: rec
-    LOGICAL(LGT), INTENT(IN) :: isInit
+    LOGICAL(LGT), INTENT(IN) :: isField
     LOGICAL(LGT) :: isVarying
 
     ! no [START]/[END] messages: it is pure
 
     isVarying = rec%isInputVarying
-    IF (isInit) isVarying = rec%isPropsVarying
+    IF (isField) isVarying = rec%isPropsVarying
   END FUNCTION MaterialVarying
 END PROCEDURE obj_IsVarying
-
-!----------------------------------------------------------------------------
-!                                                                IsInitiated
-!----------------------------------------------------------------------------
-
-MODULE PROCEDURE obj_IsInitiated
-! no [START]/[END] messages: it is pure
-
-ans = obj%isInit
-END PROCEDURE obj_IsInitiated
 
 !----------------------------------------------------------------------------
 !                                                              Include error

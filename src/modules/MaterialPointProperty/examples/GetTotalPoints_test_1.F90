@@ -2,9 +2,9 @@
 ! date: 2027-01-01
 ! summary: GetTotalPoints gives the points of an element
 !
-! - The result is 1 before Initiate.
-! - After Initiate it is the number of quadrature points. This is also true
-!   for the constants of solid 2, which store one column.
+! - The result is 1 before EvaluateProps.
+! - After EvaluateProps it is the number of quadrature points. This is
+!   also true for the constants of solid 2, which store one column.
 ! - The result is 1 for an element without a solid material.
 
 PROGRAM main
@@ -42,17 +42,18 @@ CALL Setup()
 CALL mesh%SetMaterial(medium=1, material=3, globalElement=3, &
                       islocal=math%yes)
 
-! Test 1: before Initiate
+! Test 1: before EvaluateProps
 CALL obj%SetMaterials(materials=mats, medium=1)
-CALL OK(obj%GetTotalPoints(1) .EQ. 1, "before Initiate: 1")
+CALL OK(obj%GetTotalPoints(1) .EQ. 1, "before EvaluateProps: 1")
 
-! Test 2: after Initiate
-CALL obj%Initiate(materials=mats, mesh=mesh, quadField=quadField, nips=nips)
+! Test 2: after EvaluateProps
+CALL obj%EvaluateProps(materials=mats, mesh=mesh, quadField=quadField, &
+                       nips=nips)
 isok = math%yes
 DO iel = 1, SIZE(nips)
   IF (iel .NE. 3) isok = isok .AND. obj%GetTotalPoints(iel) .EQ. nips(iel)
 END DO
-CALL OK(isok, "after Initiate: the quadrature points of every element")
+CALL OK(isok, "after EvaluateProps: the quadrature points of every element")
 CALL OK(obj%GetTotalPoints(3) .EQ. 1, "no solid material: 1")
 
 CONTAINS

@@ -1,6 +1,6 @@
 !> author: Shion Shimizu
 ! date: 2027-01-01
-! summary: IMPORT finds a file that is out of date
+! summary: ImportProps finds a file that is out of date
 !
 ! Each difference between the file and the input is one error. A debug
 ! build and a release build both check it.
@@ -10,6 +10,7 @@
 ! - The materials are in another order: their models differ.
 ! - Element 1 has another number of points.
 ! - The group is not in the file.
+! - The group has no field, as in an old file of a kernel.
 
 PROGRAM main
 USE AbstractMesh_Class, ONLY: AbstractMesh_
@@ -31,7 +32,7 @@ USE SolidMaterial_Class, ONLY: SolidMaterialPointer_
 USE Test_Method, ONLY: OK
 IMPLICIT NONE
 
-CHARACTER(*), PARAMETER :: h5File = "./Import_test_2.h5"
+CHARACTER(*), PARAMETER :: h5File = "./ImportProps_test_2.h5"
 CHARACTER(*), PARAMETER :: group = "/materialPointProperty"
 CHARACTER(*), PARAMETER :: tomlFile = "MaterialPointProperty_test.toml"
 TYPE(FEDomain_) :: dom
@@ -52,11 +53,13 @@ LOGICAL(LGT) :: isInit
 
 CALL Setup()
 CALL obj%SetMaterials(materials=mats, medium=1)
-CALL obj%Initiate(materials=mats, mesh=mesh, quadField=quadField, nips=nips)
+CALL obj%EvaluateProps(materials=mats, mesh=mesh, quadField=quadField, &
+                       nips=nips)
 
 CALL hdf5%Initiate(filename=h5File, mode="NEW")
 CALL hdf5%OPEN()
 CALL obj%Export(hdf5=hdf5, group=group)
+CALL hdf5%WRITE(dsetname="/old/IntR1/nips", vals=nips)
 CALL hdf5%DEALLOCATE()
 CALL hdf5%Initiate(filename=h5File, mode="READ")
 CALL hdf5%OPEN()
@@ -87,6 +90,10 @@ CALL OK(nerr .EQ. 1 .AND. .NOT. isInit, "other points: one error, no field")
 ! Test 5: another group
 CALL CountErrors(mats, "/other", nips, nerr, isInit)
 CALL OK(nerr .EQ. 1 .AND. .NOT. isInit, "no group: one error, no field")
+
+! Test 6: a group without the field
+CALL CountErrors(mats, "/old", nips, nerr, isInit)
+CALL OK(nerr .EQ. 1 .AND. .NOT. isInit, "old file: one error, no field")
 CALL hdf5%DEALLOCATE()
 
 CONTAINS
@@ -95,8 +102,9 @@ CONTAINS
 !                                                                 CountErrors
 !----------------------------------------------------------------------------
 
-!> Number of errors that IMPORT of the group raises with these materials and
-! points; isInit tells whether the object has the field afterwards
+!> Number of errors that ImportProps raises for the group with these
+! materials and points; isInit tells whether the object has the field after
+! it
 
 SUBROUTINE CountErrors(materials, group, points, nerr, isInit)
   TYPE(SolidMaterialPointer_), INTENT(IN) :: materials(:)
@@ -110,8 +118,8 @@ SUBROUTINE CountErrors(materials, group, points, nerr, isInit)
   CALL obj2%SetMaterials(materials=materials, medium=1)
   CALL e%SetStopOnError(math%no)
   nerr = e%GetCounter(EXCEPTION_ERROR)
-  CALL obj2%IMPORT(materials=materials, hdf5=hdf5, group=group, mesh=mesh, &
-                   nips=points)
+  CALL obj2%ImportProps(materials=materials, hdf5=hdf5, group=group, &
+                        mesh=mesh, nips=points)
   nerr = e%GetCounter(EXCEPTION_ERROR) - nerr
   CALL e%SetStopOnError(math%yes)
   isInit = obj2%IsInitiated()

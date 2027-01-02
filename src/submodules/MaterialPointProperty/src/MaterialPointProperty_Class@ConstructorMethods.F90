@@ -19,9 +19,9 @@
 ! date: 2026-12-01
 ! summary: Implementation of constructor methods of MaterialPointProperty_
 !
-! `SetMaterials` reads the materials and `Initiate` builds the field of the
-! parameters. The private helpers evaluate a material at points. They also
-! check the first point of each material.
+! `SetMaterials` reads the materials and `EvaluateProps` builds the field of
+! the parameters. The private helpers evaluate a material at points. They
+! also check the first point of each material.
 
 SUBMODULE(MaterialPointProperty_Class) ConstructorMethods
 USE AbstractInfinitesimalStrainModel_Class, ONLY: &
@@ -72,12 +72,13 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 END PROCEDURE obj_SetMaterials
 
 !----------------------------------------------------------------------------
-!                                                                   Initiate
+!                                                              EvaluateProps
 !----------------------------------------------------------------------------
 
-MODULE PROCEDURE obj_Initiate
+MODULE PROCEDURE obj_EvaluateProps
 #ifdef DEBUG_VER
-CHARACTER(*), PARAMETER :: myName = "obj_Initiate()"
+CHARACTER(*), PARAMETER :: myName = "obj_EvaluateProps()"
+LOGICAL(LGT) :: isok
 #endif
 
 INTEGER(I4B) :: iel, nelem
@@ -91,34 +92,40 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 nelem = mesh%GetTotalElements()
-CALL Reallocate(obj%elemMat, nelem)
+
+#ifdef DEBUG_VER
+isok = ALLOCATED(obj%mat)
+CALL AssertError1(isok, myName, "call SetMaterials first.")
+CALL AssertError2(SIZE(nips), nelem, myName, &
+                  "a=SIZE(nips), b=mesh%GetTotalElements()")
+#endif
+
 CALL ElementMaterial(obj=obj, mesh=mesh)
 CALL Reallocate(obj%nips, nelem)
 iel_loop: DO iel = 1, nelem
   IF (obj%elemMat(iel) .GT. 0) obj%nips(iel) = nips(iel)
 END DO iel_loop
 
-CALL InitiateFields(obj=obj, mesh=mesh)
+CALL InitiateField(obj=obj, mesh=mesh)
 
 ALLOCATE (nbad(SIZE(obj%mat)), reason(SIZE(obj%mat)))
 nbad = 0
 CALL EvalAtOrigin(obj=obj, materials=materials, cprops=cprops, nbad=nbad, &
                   reason=reason)
-CALL FillFields(obj=obj, materials=materials, quadField=quadField, &
-                cprops=cprops, nbad=nbad, reason=reason)
+CALL FillField(obj=obj, materials=materials, quadField=quadField, &
+               cprops=cprops, nbad=nbad, reason=reason)
 
 #ifdef DEBUG_VER
 CALL RaiseIfBad(obj=obj, nbad=nbad, reason=reason)
 #endif
 
-obj%isInit = math%yes
 DEALLOCATE (nbad, reason, cprops)
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
-END PROCEDURE obj_Initiate
+END PROCEDURE obj_EvaluateProps
 
 !----------------------------------------------------------------------------
 !                                                                 Deallocate
@@ -134,12 +141,11 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-CALL obj%props%DEALLOCATE()
 IF (ALLOCATED(obj%mat)) DEALLOCATE (obj%mat)
 IF (ALLOCATED(obj%elemMat)) DEALLOCATE (obj%elemMat)
 IF (ALLOCATED(obj%nips)) DEALLOCATE (obj%nips)
 obj%medium = 0
-obj%isInit = math%no
+CALL obj%MeshField_%DEALLOCATE()
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -242,7 +248,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
-obj%elemMat = 0
+CALL Reallocate(obj%elemMat, mesh%GetTotalElements())
 iel_loop: DO iel = 1, SIZE(obj%elemMat)
   IF (.NOT. mesh%isElementActive(globalElement=iel, islocal=math%yes)) THEN
     CYCLE iel_loop
@@ -308,14 +314,14 @@ SUBROUTINE SetRecord(material, rec)
 END SUBROUTINE SetRecord
 
 !----------------------------------------------------------------------------
-!                                                             InitiateFields
+!                                                              InitiateField
 !----------------------------------------------------------------------------
 
 !> The field of the parameters with the blocks of every element:
 ! `[n_p, nc]`, `nc` is `nips` for a material with a function of space and 1
 ! otherwise. An element without a solid material has an empty block.
 
-SUBROUTINE InitiateFields(obj, mesh)
+SUBROUTINE InitiateField(obj, mesh)
   CLASS(MaterialPointProperty_), INTENT(INOUT) :: obj
   CLASS(AbstractMesh_), TARGET, INTENT(IN) :: mesh
 
@@ -332,14 +338,15 @@ SUBROUTINE InitiateFields(obj, mesh)
     propShape(:, iel) = [obj%mat(imat)%tProps, BlockColumns(obj, iel)]
   END DO iel_loop
 
-  CALL obj%props%Initiate( &
-    name="props", fieldType=TypeFieldOpt%normal, &
+  ! the parent component: Initiate deallocates the field, not the records
+  CALL obj%MeshField_%Initiate( &
+    name="materialPointProperty", fieldType=TypeFieldOpt%normal, &
     engine=engineopt%native_serial, defineOn=TypeFieldOpt%quadrature, &
     varType=TypeFieldOpt%space, RANK=TypeFieldOpt%vector, &
     elemShape=propShape, mesh=mesh)
 
   DEALLOCATE (propShape)
-END SUBROUTINE InitiateFields
+END SUBROUTINE InitiateField
 
 !----------------------------------------------------------------------------
 !                                                               EvalAtOrigin
@@ -380,7 +387,7 @@ SUBROUTINE EvalAtOrigin(obj, materials, cprops, nbad, reason)
 END SUBROUTINE EvalAtOrigin
 
 !----------------------------------------------------------------------------
-!                                                                 FillFields
+!                                                                  FillField
 !----------------------------------------------------------------------------
 
 !> The values of every element: the values at the origin (one column) for
@@ -388,7 +395,7 @@ END SUBROUTINE EvalAtOrigin
 ! the element otherwise
 
 ! allow(too-many-arguments)
-SUBROUTINE FillFields(obj, materials, quadField, cprops, nbad, reason)
+SUBROUTINE FillField(obj, materials, quadField, cprops, nbad, reason)
   CLASS(MaterialPointProperty_), INTENT(INOUT) :: obj
   TYPE(SolidMaterialPointer_), INTENT(IN) :: materials(:)
   TYPE(MeshField_), INTENT(INOUT) :: quadField
@@ -425,13 +432,13 @@ SUBROUTINE FillFields(obj, materials, quadField, cprops, nbad, reason)
     END IF
 
     np = BlockColumns(obj, iel)
-    CALL obj%props%SetElementValue(globalElement=iel, islocal=math%yes, &
-                                   val=blk(1:tp, 1:np))
+    CALL obj%SetElementValue(globalElement=iel, islocal=math%yes, &
+                             val=blk(1:tp, 1:np))
   END DO iel_loop
 
   DEALLOCATE (blk, isFirst)
   IF (ALLOCATED(xij)) DEALLOCATE (xij)
-END SUBROUTINE FillFields
+END SUBROUTINE FillField
 
 !----------------------------------------------------------------------------
 !                                                                EvalElement
@@ -575,5 +582,11 @@ PURE FUNCTION IsSameValue(a, b) RESULT(ans)
 
   ans = ABS(a - b) .LE. rtol * MAX(ABS(a), ABS(b))
 END FUNCTION IsSameValue
+
+!----------------------------------------------------------------------------
+!                                                              Include error
+!----------------------------------------------------------------------------
+
+#include "../../include/errors.F90"
 
 END SUBMODULE ConstructorMethods

@@ -35,7 +35,8 @@ INTEGER(I4B), ALLOCATABLE :: nips(:)
 
 CALL Setup()
 CALL obj%SetMaterials(materials=mats, medium=1)
-CALL obj%Initiate(materials=mats, mesh=mesh, quadField=quadField, nips=nips)
+CALL obj%EvaluateProps(materials=mats, mesh=mesh, quadField=quadField, &
+                       nips=nips)
 CALL OK(obj%IsInitiated(), "the field is built")
 
 ! Test 1: everything is released
@@ -46,7 +47,8 @@ CALL OK(.NOT. obj%IsInitiated() .AND. obj%GetTotalMaterials() .EQ. 0 &
 
 ! Test 2: use the object again
 CALL obj%SetMaterials(materials=mats, medium=1)
-CALL obj%Initiate(materials=mats, mesh=mesh, quadField=quadField, nips=nips)
+CALL obj%EvaluateProps(materials=mats, mesh=mesh, quadField=quadField, &
+                       nips=nips)
 CALL OK(obj%IsInitiated() .AND. obj%GetTotalMaterials() .EQ. 2, &
         "the object can be used again")
 

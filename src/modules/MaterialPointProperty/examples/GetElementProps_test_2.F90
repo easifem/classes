@@ -50,7 +50,8 @@ REAL(DFP) :: props(5, 16)
 
 CALL Setup()
 CALL obj%SetMaterials(materials=mats, medium=1)
-CALL obj%Initiate(materials=mats, mesh=mesh, quadField=quadField, nips=nips)
+CALL obj%EvaluateProps(materials=mats, mesh=mesh, quadField=quadField, &
+                       nips=nips)
 CALL e%SetStopOnError(math%no)
 
 ! Test 1: more points than the field has

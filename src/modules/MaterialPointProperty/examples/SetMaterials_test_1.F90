@@ -42,7 +42,7 @@ mats(2)%ptr => solid2
 ! Test 1: two materials
 CALL obj%SetMaterials(materials=mats, medium=1)
 CALL OK(obj%GetTotalMaterials() .EQ. 2, "two materials")
-CALL OK(.NOT. obj%IsInitiated(), "no field before Initiate")
+CALL OK(.NOT. obj%IsInitiated(), "no field before EvaluateProps")
 CALL OK(obj%IsVarying(1) .AND. .NOT. obj%IsVarying(2), &
         "only solid 1 has a function of space")
 

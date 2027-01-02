@@ -20,17 +20,17 @@
 ! summary: Implementation of the input and output methods of
 !   `MaterialPointProperty_`
 !
-! The group of the hdf5 file holds `props` (the field) and `IntR1/nips`
-! (the points of every element). One group `material<i>` per
-! solid material holds its model and the names of the parameters. It also
-! holds which values vary and its first point with the values there.
+! The group of the hdf5 file holds the datasets of the field, as the parent
+! class writes them, and `IntR1/nips` (the points of every element). One
+! group `material<i>` per solid material holds its model and the names of
+! the parameters. It also holds which values vary and its first point with
+! the values there.
 
 SUBMODULE(MaterialPointProperty_Class) IOMethods
 USE BaseType, ONLY: math => TypeMathOpt
 USE Display_Method, ONLY: Display
 USE Display_Method, ONLY: ToString
 USE ExceptionHandler_Class, ONLY: e
-USE ReallocateUtility, ONLY: Reallocate
 
 IMPLICIT NONE
 
@@ -56,7 +56,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 CALL Display(msg, unitNo=unitNo)
-CALL Display(obj%isInit, "isInitiated: ", unitNo=unitNo)
+CALL Display(obj%IsInitiated(), "isInitiated: ", unitNo=unitNo)
 IF (.NOT. ALLOCATED(obj%mat)) THEN
 #ifdef DEBUG_VER
   CALL e%RaiseInformation(modName//'::'//myName//' - '// &
@@ -101,6 +101,7 @@ CALL e%RaiseInformation(modName//'::'//myName//' - '// &
 #endif
 
 g = GroupPath(group)
+CALL obj%MeshField_%Export(hdf5=hdf5, group=g(1:LEN(g) - 1))
 CALL hdf5%WRITE(dsetname=g//"IntR0/tMaterials", vals=SIZE(obj%mat))
 CALL hdf5%WRITE(dsetname=g//"IntR1/nips", vals=obj%nips)
 
@@ -120,13 +121,53 @@ mat_loop: DO imat = 1, SIZE(obj%mat)
                   vals=obj%mat(imat)%firstValue)
 END DO mat_loop
 
-CALL obj%props%Export(hdf5=hdf5, group=g//"props")
-
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[END] ')
 #endif
 END PROCEDURE obj_Export
+
+!----------------------------------------------------------------------------
+!                                                                ImportProps
+!----------------------------------------------------------------------------
+
+MODULE PROCEDURE obj_ImportProps
+#ifdef DEBUG_VER
+CHARACTER(*), PARAMETER :: myName = "obj_ImportProps()"
+#endif
+
+CHARACTER(:), ALLOCATABLE :: g
+LOGICAL(LGT) :: isok
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[START] ')
+#endif
+
+#ifdef DEBUG_VER
+isok = ALLOCATED(obj%mat)
+CALL AssertError1(isok, myName, "call SetMaterials first.")
+#endif
+
+g = GroupPath(group)
+isok = IsSameMaterials(obj=obj, hdf5=hdf5, g=g)
+
+IF (isok) THEN
+  CALL ElementMaterial(obj=obj, mesh=mesh)
+  isok = IsSamePoints(obj=obj, hdf5=hdf5, g=g, nips=nips)
+END IF
+
+IF (isok) THEN
+  CALL ReadField(obj=obj, hdf5=hdf5, g=g, mesh=mesh)
+  CALL CheckFirstPoint(obj=obj, materials=materials, &
+                       source=FileGroup(hdf5, g))
+END IF
+
+#ifdef DEBUG_VER
+CALL e%RaiseInformation(modName//'::'//myName//' - '// &
+                        '[END] ')
+#endif
+END PROCEDURE obj_ImportProps
 
 !----------------------------------------------------------------------------
 !                                                                     IMPORT
@@ -139,39 +180,22 @@ CHARACTER(*), PARAMETER :: myName = "obj_Import()"
 
 CHARACTER(:), ALLOCATABLE :: g
 LOGICAL(LGT) :: isok
-INTEGER(I4B) :: imat
 
 #ifdef DEBUG_VER
 CALL e%RaiseInformation(modName//'::'//myName//' - '// &
                         '[START] ')
 #endif
 
+#ifdef DEBUG_VER
+isok = ALLOCATED(obj%mat)
+CALL AssertError1(isok, myName, "call SetMaterials first.")
+#endif
+
 g = GroupPath(group)
-isok = hdf5%PathExists(g//"IntR1/nips")
-IF (.NOT. isok) THEN
-  CALL RaiseOldFile("no parameters in "//FileGroup(hdf5, g))
-END IF
-
-IF (isok) isok = IsSameMaterials(obj=obj, hdf5=hdf5, g=g)
-
+isok = IsSameMaterials(obj=obj, hdf5=hdf5, g=g)
 IF (isok) THEN
-  CALL Reallocate(obj%elemMat, mesh%GetTotalElements())
-  CALL ElementMaterial(obj=obj, mesh=mesh)
-  isok = IsSamePoints(obj=obj, hdf5=hdf5, g=g, nips=nips)
-END IF
-
-IF (isok) THEN
-  mat_loop: DO imat = 1, SIZE(obj%mat)
-    CALL ReadRecord(hdf5=hdf5, mg=g//"material"//ToString(imat)//"/", &
-                    rec=obj%mat(imat))
-  END DO mat_loop
-
-  CALL obj%props%DEALLOCATE()
-  CALL obj%props%IMPORT(hdf5=hdf5, group=g//"props", mesh=mesh)
-
-  obj%isInit = math%yes
-  CALL CheckFirstPoint(obj=obj, materials=materials, &
-                       source=FileGroup(hdf5, g))
+  IF (PRESENT(mesh)) CALL ElementMaterial(obj=obj, mesh=mesh)
+  CALL ReadField(obj=obj, hdf5=hdf5, g=g, mesh=mesh)
 END IF
 
 #ifdef DEBUG_VER
@@ -241,9 +265,9 @@ END SUBROUTINE RaiseOldFile
 !                                                            IsSameMaterials
 !----------------------------------------------------------------------------
 
-!> True if the file has as many materials, and each material has the same
-! model, the same names of the parameters and the same kind of inputs. A
-! configuration error otherwise.
+!> True if the group has the field and as many materials, and each material
+! has the same model, the same names of the parameters and the same kind of
+! inputs. A configuration error otherwise.
 
 FUNCTION IsSameMaterials(obj, hdf5, g) RESULT(ans)
   CLASS(MaterialPointProperty_), INTENT(IN) :: obj
@@ -252,6 +276,14 @@ FUNCTION IsSameMaterials(obj, hdf5, g) RESULT(ans)
   LOGICAL(LGT) :: ans
 
   INTEGER(I4B) :: tMaterials, imat
+
+  ! the old files of the kernels have the field in the subgroup props
+  ans = hdf5%PathExists(g//"IntR1/nips") .AND. &
+        hdf5%PathExists(g//"StringR0/fieldType")
+  IF (.NOT. ans) THEN
+    CALL RaiseOldFile("no parameters in "//FileGroup(hdf5, g))
+    RETURN
+  END IF
 
   CALL hdf5%READ(dsetname=g//"IntR0/tMaterials", vals=tMaterials)
   ans = tMaterials .EQ. SIZE(obj%mat)
@@ -320,11 +352,10 @@ END FUNCTION IsSameStrings
 
 !> True if the points of the elements in the file are those of the mesh:
 ! `nips(iel)` points for an element with a solid material, none for the
-! other elements; a configuration error otherwise. On success the object
-! keeps them.
+! other elements; a configuration error otherwise
 
 FUNCTION IsSamePoints(obj, hdf5, g, nips) RESULT(ans)
-  CLASS(MaterialPointProperty_), INTENT(INOUT) :: obj
+  CLASS(MaterialPointProperty_), INTENT(IN) :: obj
   TYPE(HDF5File_), INTENT(INOUT) :: hdf5
   CHARACTER(*), INTENT(IN) :: g
   INTEGER(I4B), INTENT(IN) :: nips(:)
@@ -344,13 +375,35 @@ FUNCTION IsSamePoints(obj, hdf5, g, nips) RESULT(ans)
     ans = fileNips(iel) .EQ. expected
   END DO iel_loop
 
-  IF (ans) THEN
-    CALL MOVE_ALLOC(fileNips, obj%nips)
-  ELSE
+  IF (.NOT. ans) THEN
     CALL RaiseOldFile("the elements or their quadrature points differ "// &
                       "from the ones in "//FileGroup(hdf5, g))
   END IF
 END FUNCTION IsSamePoints
+
+!----------------------------------------------------------------------------
+!                                                                  ReadField
+!----------------------------------------------------------------------------
+
+!> Read the field, the points of the elements and the values of the records
+
+SUBROUTINE ReadField(obj, hdf5, g, mesh)
+  CLASS(MaterialPointProperty_), INTENT(INOUT) :: obj
+  TYPE(HDF5File_), INTENT(INOUT) :: hdf5
+  CHARACTER(*), INTENT(IN) :: g
+  CLASS(AbstractMesh_), TARGET, OPTIONAL, INTENT(IN) :: mesh
+
+  INTEGER(I4B) :: imat
+
+  ! the parent component: IMPORT deallocates the field, not the records
+  CALL obj%MeshField_%IMPORT(hdf5=hdf5, group=g(1:LEN(g) - 1), mesh=mesh)
+  CALL hdf5%READ(dsetname=g//"IntR1/nips", vals=obj%nips)
+
+  mat_loop: DO imat = 1, SIZE(obj%mat)
+    CALL ReadRecord(hdf5=hdf5, mg=g//"material"//ToString(imat)//"/", &
+                    rec=obj%mat(imat))
+  END DO mat_loop
+END SUBROUTINE ReadField
 
 !----------------------------------------------------------------------------
 !                                                                 ReadRecord
@@ -372,5 +425,11 @@ SUBROUTINE ReadRecord(hdf5, mg, rec)
   rec%firstPoint = xij(1:3)
   DEALLOCATE (xij)
 END SUBROUTINE ReadRecord
+
+!----------------------------------------------------------------------------
+!                                                              Include error
+!----------------------------------------------------------------------------
+
+#include "../../include/errors.F90"
 
 END SUBMODULE IOMethods

@@ -6,7 +6,7 @@
 !
 ! - A new object has no material.
 ! - After SetMaterials each material has its name and its model.
-! - After Initiate each material also has the parameters at its first
+! - After EvaluateProps each material also has the parameters at its first
 !   point.
 
 PROGRAM main
@@ -52,12 +52,13 @@ CALL obj%SetMaterials(materials=mats, medium=1)
 CALL WriteFile()
 CALL OK(CountLines("varying: model") .EQ. 1 .AND. &
         CountLines("plastic: model") .EQ. 1, "the materials with their model")
-CALL OK(CountLines(first) .EQ. 0, "before Initiate: no parameters")
+CALL OK(CountLines(first) .EQ. 0, "before EvaluateProps: no parameters")
 
-! Test 3: after Initiate
-CALL obj%Initiate(materials=mats, mesh=mesh, quadField=quadField, nips=nips)
+! Test 3: after EvaluateProps
+CALL obj%EvaluateProps(materials=mats, mesh=mesh, quadField=quadField, &
+                       nips=nips)
 CALL WriteFile()
-CALL OK(CountLines(first) .EQ. 2, "after Initiate: parameters")
+CALL OK(CountLines(first) .EQ. 2, "after EvaluateProps: parameters")
 
 ! Remove the output file
 OPEN (newunit=unitNo, file=outFile, status="old", action="readwrite")

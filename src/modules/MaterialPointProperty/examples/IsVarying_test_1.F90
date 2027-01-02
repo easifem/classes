@@ -1,12 +1,12 @@
 !> author: Shion Shimizu
 ! date: 2027-01-01
-! summary: IsVarying before and after Initiate
+! summary: IsVarying before and after EvaluateProps
 !
-! - Before Initiate the result tells whether a property is a function of
+! - Before EvaluateProps the result tells whether a property is a function of
 !   space. After it, the result tells whether the parameters differ.
 ! - Without imat the result is true if one material is true.
 ! - The material "flat" has a function of space with the same value
-!   everywhere. The result is true before Initiate and false after it.
+!   everywhere. The result is true before EvaluateProps and false after it.
 
 PROGRAM main
 USE AbstractMesh_Class, ONLY: AbstractMesh_
@@ -43,19 +43,21 @@ CALL OK(.NOT. obj%IsVarying(), "new object: false")
 ! Test 1: solid 1 varies, solid 2 does not
 CALL obj%SetMaterials(materials=mats, medium=1)
 CALL OK(obj%IsVarying(1) .AND. .NOT. obj%IsVarying(2) .AND. &
-        obj%IsVarying(), "before Initiate: solid 1 only")
-CALL obj%Initiate(materials=mats, mesh=mesh, quadField=quadField, nips=nips)
+        obj%IsVarying(), "before EvaluateProps: solid 1 only")
+CALL obj%EvaluateProps(materials=mats, mesh=mesh, quadField=quadField, &
+                       nips=nips)
 CALL OK(obj%IsVarying(1) .AND. .NOT. obj%IsVarying(2) .AND. &
-        obj%IsVarying(), "after Initiate: solid 1 only")
+        obj%IsVarying(), "after EvaluateProps: solid 1 only")
 
 ! Test 2: a function of space with one value
 CALL solid3%ImportFromToml(tomlName="flat", filename=tomlFile)
 mats(1)%ptr => solid3
 CALL obj%SetMaterials(materials=mats, medium=1)
-CALL OK(obj%IsVarying(1), "flat function, before Initiate: true")
-CALL obj%Initiate(materials=mats, mesh=mesh, quadField=quadField, nips=nips)
+CALL OK(obj%IsVarying(1), "flat function, before EvaluateProps: true")
+CALL obj%EvaluateProps(materials=mats, mesh=mesh, quadField=quadField, &
+                       nips=nips)
 CALL OK(.NOT. obj%IsVarying(1) .AND. .NOT. obj%IsVarying(), &
-        "flat function, after Initiate: false")
+        "flat function, after EvaluateProps: false")
 
 CONTAINS
 

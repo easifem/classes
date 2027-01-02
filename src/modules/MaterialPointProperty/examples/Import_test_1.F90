@@ -1,16 +1,21 @@
 !> author: Shion Shimizu
-! date: 2027-01-01
-! summary: IMPORT reads back the field that Export wrote
+! date: 2027-01-02
+! summary: Export and IMPORT through a pointer to the parent class
 !
-! - The parameters and the points of every element are equal.
-! - IsInitiated and IsVarying are the ones of the exported object.
-! - The group name may end with a slash.
+! MaterialPointProperty_ is a child of MeshField_. A caller that knows only
+! the parent class gets the methods of the child.
+!
+! - Export writes the records too, and IMPORT keeps the records.
+! - The parameters of every element are equal.
+! - A plain mesh field can read the group.
+! - Other models are one error, in a debug build and in a release build.
 
 PROGRAM main
 USE AbstractMesh_Class, ONLY: AbstractMesh_
 USE BaseType, ONLY: math => TypeMathOpt
 USE EngineOpt_Class, ONLY: engineopt => TypeEngineOpt
 USE ExceptionHandler_Class, ONLY: e
+USE ExceptionHandler_Class, ONLY: EXCEPTION_ERROR
 USE FEDOF_Class, ONLY: FEDOF_
 USE FEDomain_Class, ONLY: FEDomain_
 USE GlobalData, ONLY: DFP
@@ -27,6 +32,7 @@ USE Test_Method, ONLY: OK
 IMPLICIT NONE
 
 CHARACTER(*), PARAMETER :: h5File = "./Import_test_1.h5"
+CHARACTER(*), PARAMETER :: group = "/materialPointProperty"
 CHARACTER(*), PARAMETER :: tomlFile = "MaterialPointProperty_test.toml"
 TYPE(FEDomain_) :: dom
 TYPE(FEDOF_) :: fedof, geofedof
@@ -34,46 +40,70 @@ TYPE(ScalarField_) :: u
 TYPE(MeshField_) :: quadField
 TYPE(SolidMaterial_), TARGET :: solid1, solid2
 TYPE(SolidMaterialPointer_) :: mats(2)
-TYPE(MaterialPointProperty_) :: obj
+TYPE(MaterialPointProperty_), TARGET :: obj, obj2
+CLASS(MeshField_), POINTER :: field
+TYPE(MeshField_) :: plain
+TYPE(HDF5File_) :: hdf5
 CLASS(AbstractMesh_), POINTER :: mesh
 INTEGER(I4B), ALLOCATABLE :: nips(:)
-TYPE(HDF5File_) :: hdf5
-TYPE(MaterialPointProperty_) :: obj2
-INTEGER(I4B) :: iel, n1, n2, nrow, ncol
-REAL(DFP) :: a1(5, 16), a2(5, 16)
-LOGICAL(LGT) :: isok
+INTEGER(I4B) :: iel, n1, n2, n3, c1, c2, c3, nerr
+REAL(DFP) :: a1(5, 16), a2(5, 16), a3(5, 16)
+LOGICAL(LGT) :: isok(2)
 
 CALL Setup()
 CALL obj%SetMaterials(materials=mats, medium=1)
-CALL obj%Initiate(materials=mats, mesh=mesh, quadField=quadField, nips=nips)
+CALL obj%EvaluateProps(materials=mats, mesh=mesh, quadField=quadField, &
+                       nips=nips)
 
+! Test 1: Export and IMPORT of the child
 CALL hdf5%Initiate(filename=h5File, mode="NEW")
 CALL hdf5%OPEN()
-CALL obj%Export(hdf5=hdf5, group="/materialPointProperty")
+field => obj
+CALL field%Export(hdf5=hdf5, group=group)
 CALL hdf5%DEALLOCATE()
 
-CALL obj2%SetMaterials(materials=mats, medium=1)
 CALL hdf5%Initiate(filename=h5File, mode="READ")
 CALL hdf5%OPEN()
-CALL obj2%IMPORT(materials=mats, hdf5=hdf5, group="/materialPointProperty/", &
-                 mesh=mesh, nips=nips)
-CALL hdf5%DEALLOCATE()
-
-CALL OK(obj2%IsInitiated(), "the field is read")
+CALL obj2%SetMaterials(materials=mats, medium=1)
+field => obj2
+CALL field%IMPORT(hdf5=hdf5, group=group, mesh=mesh)
+CALL OK(field%IsInitiated() .AND. obj2%GetTotalMaterials() .EQ. 2, &
+        "the field is read, the records stay")
 CALL OK(obj2%IsVarying(1) .AND. .NOT. obj2%IsVarying(2), &
         "the same materials vary")
 
+! Test 2: the values, also in a plain mesh field
+CALL plain%IMPORT(hdf5=hdf5, group=group, mesh=mesh)
 isok = math%yes
-DO iel = 1, SIZE(nips)
+iel_loop: DO iel = 1, SIZE(nips)
   CALL obj%GetElementProps(iel=iel, nips=nips(iel), ans=a1, nrow=n1, &
-                           ncol=ncol)
-  CALL obj2%GetElementProps(iel=iel, nips=nips(iel), ans=a2, nrow=nrow, &
-                            ncol=n2)
-  isok = isok .AND. n1 .EQ. nrow .AND. n2 .EQ. ncol .AND. &
-         obj2%GetTotalPoints(iel) .EQ. nips(iel) .AND. &
-         ALL(a1(1:n1, 1:n2) .EQ. a2(1:n1, 1:n2))
-END DO
-CALL OK(isok, "the parameters of every element are equal")
+                           ncol=c1)
+  CALL obj2%GetElementProps(iel=iel, nips=nips(iel), ans=a2, nrow=n2, &
+                            ncol=c2)
+  CALL plain%GetElementValue_(globalElement=iel, islocal=math%yes, &
+                              ans=a3, nrow=n3, ncol=c3)
+  isok(1) = isok(1) .AND. n1 .EQ. n2 .AND. c1 .EQ. c2 .AND. &
+            obj2%GetTotalPoints(iel) .EQ. nips(iel) .AND. &
+            ALL(a1(1:n1, 1:c1) .EQ. a2(1:n1, 1:c1))
+  isok(2) = isok(2) .AND. n1 .EQ. n3 .AND. c3 .LE. c1 .AND. &
+            ALL(a1(1:n1, 1:c3) .EQ. a3(1:n1, 1:c3))
+END DO iel_loop
+CALL OK(isok(1), "the parameters of every element are equal")
+CALL OK(isok(2), "a plain mesh field reads the same blocks")
+
+! Test 3: other models
+mats(1)%ptr => solid2
+mats(2)%ptr => solid1
+CALL obj2%SetMaterials(materials=mats, medium=1)
+CALL e%SetStopOnError(math%no)
+nerr = e%GetCounter(EXCEPTION_ERROR)
+CALL field%IMPORT(hdf5=hdf5, group=group, mesh=mesh)
+nerr = e%GetCounter(EXCEPTION_ERROR) - nerr
+CALL e%SetStopOnError(math%yes)
+CALL OK(nerr .EQ. 1 .AND. .NOT. field%IsInitiated(), &
+        "other models: one error, no field")
+CALL hdf5%DEALLOCATE()
+NULLIFY (field)
 
 CONTAINS
 

@@ -1,27 +1,22 @@
 !> author: Shion Shimizu
 ! date: 2027-01-01
-! summary: Initiate evaluates the materials at the quadrature points
+! summary: ImportProps reads back the field that Export wrote
 !
-! Solid 1 is linear elastic with E = 100 (1 + x) and nu = 0.25, so
-! K = 200 (1 + x) / 3 and G = 40 (1 + x). Solid 2 is a von Mises model with
-! constants: K = 400/3, G = 80 and the yield stress 0.25.
-!
-! - The parameters of solid 1 follow x at every quadrature point.
-! - The parameters of solid 2 are the constants at every point.
-! - Values that a model refuses (nu = 0.6) are a configuration error in a
-!   debug build. A release build does not check them.
+! - The parameters and the points of every element are equal.
+! - IsInitiated and IsVarying are the ones of the exported object.
+! - The group name may end with a slash.
 
 PROGRAM main
 USE AbstractMesh_Class, ONLY: AbstractMesh_
 USE BaseType, ONLY: math => TypeMathOpt
 USE EngineOpt_Class, ONLY: engineopt => TypeEngineOpt
 USE ExceptionHandler_Class, ONLY: e
-USE ExceptionHandler_Class, ONLY: EXCEPTION_ERROR
 USE FEDOF_Class, ONLY: FEDOF_
 USE FEDomain_Class, ONLY: FEDomain_
 USE GlobalData, ONLY: DFP
 USE GlobalData, ONLY: I4B
 USE GlobalData, ONLY: LGT
+USE HDF5File_Class, ONLY: HDF5File_
 USE MaterialPointProperty_Class, ONLY: MaterialPointProperty_
 USE MeshField_Class, ONLY: InitiateQuadraturePoints
 USE MeshField_Class, ONLY: MeshField_
@@ -31,13 +26,7 @@ USE SolidMaterial_Class, ONLY: SolidMaterialPointer_
 USE Test_Method, ONLY: OK
 IMPLICIT NONE
 
-#ifdef DEBUG_VER
-INTEGER(I4B), PARAMETER :: nmsg = 1
-#else
-INTEGER(I4B), PARAMETER :: nmsg = 0
-#endif
-
-REAL(DFP), PARAMETER :: tol = 1.0E-10_DFP
+CHARACTER(*), PARAMETER :: h5File = "./ImportProps_test_1.h5"
 CHARACTER(*), PARAMETER :: tomlFile = "MaterialPointProperty_test.toml"
 TYPE(FEDomain_) :: dom
 TYPE(FEDOF_) :: fedof, geofedof
@@ -48,53 +37,44 @@ TYPE(SolidMaterialPointer_) :: mats(2)
 TYPE(MaterialPointProperty_) :: obj
 CLASS(AbstractMesh_), POINTER :: mesh
 INTEGER(I4B), ALLOCATABLE :: nips(:)
-TYPE(SolidMaterial_), TARGET :: solid3
-INTEGER(I4B) :: iel, ip, nrow, ncol, nr, nc, nerr
-REAL(DFP) :: props(5, 16), xij(3, 16), want(3)
-LOGICAL(LGT) :: isok(2)
+TYPE(HDF5File_) :: hdf5
+TYPE(MaterialPointProperty_) :: obj2
+INTEGER(I4B) :: iel, n1, n2, nrow, ncol
+REAL(DFP) :: a1(5, 16), a2(5, 16)
+LOGICAL(LGT) :: isok
 
 CALL Setup()
-
-! Test 1: the field is built
 CALL obj%SetMaterials(materials=mats, medium=1)
-CALL obj%Initiate(materials=mats, mesh=mesh, quadField=quadField, nips=nips)
-CALL OK(obj%IsInitiated(), "the field is built")
+CALL obj%EvaluateProps(materials=mats, mesh=mesh, quadField=quadField, &
+                       nips=nips)
 
-! Test 2: the parameters at the points
+CALL hdf5%Initiate(filename=h5File, mode="NEW")
+CALL hdf5%OPEN()
+CALL obj%Export(hdf5=hdf5, group="/materialPointProperty")
+CALL hdf5%DEALLOCATE()
+
+CALL obj2%SetMaterials(materials=mats, medium=1)
+CALL hdf5%Initiate(filename=h5File, mode="READ")
+CALL hdf5%OPEN()
+CALL obj2%ImportProps(materials=mats, hdf5=hdf5, &
+                      group="/materialPointProperty/", mesh=mesh, nips=nips)
+CALL hdf5%DEALLOCATE()
+
+CALL OK(obj2%IsInitiated(), "the field is read")
+CALL OK(obj2%IsVarying(1) .AND. .NOT. obj2%IsVarying(2), &
+        "the same materials vary")
+
 isok = math%yes
-iel_loop: DO iel = 1, SIZE(nips)
-  CALL obj%GetElementProps(iel=iel, nips=nips(iel), ans=props, nrow=nrow, &
+DO iel = 1, SIZE(nips)
+  CALL obj%GetElementProps(iel=iel, nips=nips(iel), ans=a1, nrow=n1, &
                            ncol=ncol)
-  IF (MOD(iel, 2) .EQ. 0) THEN
-    want = [400.0_DFP / 3.0_DFP, 80.0_DFP, 0.25_DFP]
-    isok(2) = isok(2) .AND. nrow .EQ. 5 .AND. ncol .EQ. nips(iel)
-    DO ip = 1, ncol
-      isok(2) = isok(2) .AND. ALL(ABS(props(1:3, ip) - want) .LT. tol)
-    END DO
-    CYCLE iel_loop
-  END IF
-
-  CALL quadField%GetSpaceVectorField_(globalElement=iel, ans=xij, nrow=nr, &
-                                      ncol=nc, islocal=math%yes)
-  isok(1) = isok(1) .AND. nrow .EQ. 2 .AND. ncol .EQ. nc
-  DO ip = 1, ncol
-    want(1:2) = [200.0_DFP / 3.0_DFP, 40.0_DFP] * (1.0_DFP + xij(1, ip))
-    isok(1) = isok(1) .AND. ALL(ABS(props(1:2, ip) - want(1:2)) .LT. tol)
-  END DO
-END DO iel_loop
-CALL OK(isok(1), "function of space: K and G at the points")
-CALL OK(isok(2), "constants: K, G and the yield stress")
-
-! Test 3: the model refuses nu = 0.6
-CALL solid3%ImportFromToml(tomlName="badNu", filename=tomlFile)
-mats(1)%ptr => solid3
-CALL obj%SetMaterials(materials=mats, medium=1)
-CALL e%SetStopOnError(math%no)
-nerr = e%GetCounter(EXCEPTION_ERROR)
-CALL obj%Initiate(materials=mats, mesh=mesh, quadField=quadField, nips=nips)
-CALL OK(e%GetCounter(EXCEPTION_ERROR) .EQ. nerr + nmsg, &
-        "refused values: error in a debug build")
-CALL e%SetStopOnError(math%yes)
+  CALL obj2%GetElementProps(iel=iel, nips=nips(iel), ans=a2, nrow=nrow, &
+                            ncol=n2)
+  isok = isok .AND. n1 .EQ. nrow .AND. n2 .EQ. ncol .AND. &
+         obj2%GetTotalPoints(iel) .EQ. nips(iel) .AND. &
+         ALL(a1(1:n1, 1:n2) .EQ. a2(1:n1, 1:n2))
+END DO
+CALL OK(isok, "the parameters of every element are equal")
 
 CONTAINS
 

@@ -25,42 +25,43 @@
 ! of the model at points. [[MaterialPointProperty_]] keeps these
 ! parameters at the quadrature points of all elements of a mesh.
 !
-! One [[MeshField_]] holds the parameters of all materials. The models of
-! the materials may differ, so the blocks of the elements have different
-! lengths. The model knows what each row of a block means.
+! The class is a child of [[MeshField_]]: the object itself is the field of
+! the parameters of all materials. The models of the materials may differ,
+! so the blocks of the elements have different lengths. The model knows
+! what each row of a block means.
 !
 ! A kernel uses the class in four steps.
 !
 ! 1. `SetMaterials(materials, medium)` reads the model of each solid
 !    material. It also finds the materials whose parameters are functions
 !    of space.
-! 2. In the pre-processing, `Initiate` evaluates the materials and builds
-!    the field. `Export` writes the field to a group of a hdf5 file.
+! 2. In the pre-processing, `EvaluateProps` evaluates the materials and
+!    builds the field. `Export` writes the field to a group of a hdf5 file.
 ! 3. In the simulation, `SetMaterials` reads the materials again. Then
-!    `IMPORT` reads the field back, so the functions are not evaluated
+!    `ImportProps` reads the field back, so the functions are not evaluated
 !    again at all points.
 ! 4. `GetElementProps` gives the parameters of an element, one column per
 !    quadrature point.
 !
-! `Initiate` and `IMPORT` need the number of quadrature points of every
-! element. `GetTotalQuadraturePoints_` of [[FEDOF_]] gives it. `Initiate`
-! also needs the coordinates of the points if `IsVarying()` is true, see
-! [[InitiateQuadraturePoints]].
+! `EvaluateProps` and `ImportProps` need the number of quadrature points of
+! every element. `GetTotalQuadraturePoints_` of [[FEDOF_]] gives it.
+! `EvaluateProps` also needs the coordinates of the points if `IsVarying()`
+! is true, see [[InitiateQuadraturePoints]].
 !
-! `IMPORT` compares the file with the materials and the mesh. It also
+! `ImportProps` compares the file with the materials and the mesh. It also
 ! evaluates each material again at its first point. A difference means
-! that the file is out of date, and `IMPORT` raises a configuration
+! that the file is out of date, and `ImportProps` raises a configuration
 ! error.
 !
 ! @note
-! `IMPORT` checks the file in a debug build and in a release build. An
-! old file is easy to miss, and its parameters would give wrong results.
-! Only a debug build makes the other checks.
+! `ImportProps` checks the file in a debug build and in a release build.
+! An old file is easy to miss, and its parameters would give wrong
+! results. Only a debug build makes the other checks.
 ! @endnote
 !
 ! @warning
-! `IMPORT` does not detect a changed function that has the same value at
-! the first point.
+! `ImportProps` does not detect a changed function that has the same value
+! at the first point.
 ! @endwarning
 !
 ! Properties that depend on time are not supported yet. The mass density
@@ -68,6 +69,8 @@
 !
 ! Changes:
 !   - 2027-01-01: moved from the elastoplasticity kernel to classes
+!   - 2027-01-02: child of [[MeshField_]]. `Initiate` of the kernels is now
+!     `EvaluateProps`, and their `IMPORT` is now `ImportProps`.
 
 MODULE MaterialPointProperty_Class
 USE AbstractMesh_Class, ONLY: AbstractMesh_
@@ -104,7 +107,7 @@ TYPE :: MaterialPointRecord_
   LOGICAL(LGT) :: isInputVarying = math%no
   !! true if a property of the model is a function of space
   LOGICAL(LGT) :: isPropsVarying = math%no
-  !! true if the parameters differ between points, known after `Initiate`
+  !! true if the parameters differ between points, known after `EvaluateProps`
   REAL(DFP) :: firstPoint(3) = math%zero
   !! first point where the class evaluated the material
   REAL(DFP), ALLOCATABLE :: firstValue(:)
@@ -120,21 +123,29 @@ END TYPE MaterialPointRecord_
 ! summary: Parameters of the models of all solid materials at the
 !   quadrature points
 !
-! The component `props` holds the parameters. The block of an element has
-! one of three shapes. Here `n_p` is the number of parameters of the model
-! of the element, and `nips` its number of quadrature points.
+! The object is a [[MeshField_]] on the quadrature points. The block of an
+! element has one of three shapes. Here `n_p` is the number of parameters of
+! the model of the element, and `nips` its number of quadrature points.
 !
 ! - `[n_p, nips]` if a property of its material is a function of space.
 ! - `[n_p, 1]` if all properties of its material are constants.
 ! - Empty if the element has no solid material.
 !
 ! `GetElementProps` copies a block of one column to all points. The caller
-! always gets one column per point.
+! always gets one column per point. The inherited `GetElementValue_` gives
+! the block as it is.
+!
+! The components of the type hold the records of the materials, and the
+! material and the points of every element.
+!
+! @note
+! Build the field only with `EvaluateProps`. The inherited `Initiate` only
+! allocates, and the inherited `Set`, `Add` and `Insert` do not follow the
+! materials.
+! @endnote
 
-TYPE :: MaterialPointProperty_
+TYPE, EXTENDS(MeshField_) :: MaterialPointProperty_
   PRIVATE
-  LOGICAL(LGT) :: isInit = math%no
-  !! true after `Initiate` or `IMPORT`
   INTEGER(I4B) :: medium = 0
   !! medium of the mesh with the solid material of every element
   TYPE(MaterialPointRecord_), ALLOCATABLE :: mat(:)
@@ -142,17 +153,16 @@ TYPE :: MaterialPointProperty_
   INTEGER(I4B), ALLOCATABLE :: elemMat(:)
   !! solid material of every element, 0 for none
   INTEGER(I4B), ALLOCATABLE :: nips(:)
-  !! number of points of every element, 0 for an element without material
-  TYPE(MeshField_) :: props
-  !! parameters, one block per element
+  !! number of points of every element, 0 for an element without material;
+  !! allocated only while the object has the field
 CONTAINS
   ! @ConstructorMethods
   PROCEDURE, PUBLIC, PASS(obj) :: SetMaterials => obj_SetMaterials
   !! Read the models and the kinds of the properties of the materials
-  PROCEDURE, PUBLIC, PASS(obj) :: Initiate => obj_Initiate
-  !! Build the field of the parameters
+  PROCEDURE, PUBLIC, PASS(obj) :: EvaluateProps => obj_EvaluateProps
+  !! Evaluate the materials and build the field of the parameters
   PROCEDURE, PUBLIC, PASS(obj) :: DEALLOCATE => obj_Deallocate
-  !! Deallocate everything
+  !! Deallocate the records and the field (overrides the parent)
   FINAL :: obj_Final
   ! @GetMethods
   PROCEDURE, PUBLIC, PASS(obj) :: GetElementProps => obj_GetElementProps
@@ -164,15 +174,16 @@ CONTAINS
   !! Get the number of solid materials
   PROCEDURE, PUBLIC, PASS(obj) :: IsVarying => obj_IsVarying
   !! True if the parameters of a material (or of any) vary in space
-  PROCEDURE, PUBLIC, PASS(obj) :: IsInitiated => obj_IsInitiated
-  !! True if the field is built
   ! @IOMethods
   PROCEDURE, PUBLIC, PASS(obj) :: Display => obj_Display
-  !! Display the materials and their parameters
+  !! Display the materials and their parameters (overrides the parent)
   PROCEDURE, PUBLIC, PASS(obj) :: Export => obj_Export
-  !! Write the field to a group of a hdf5 file
+  !! Write the field and the records to a hdf5 file (overrides the parent)
+  PROCEDURE, PUBLIC, PASS(obj) :: ImportProps => obj_ImportProps
+  !! Read the field from a hdf5 file and compare it with the input
   PROCEDURE, PUBLIC, PASS(obj) :: IMPORT => obj_Import
-  !! Read the field from a group of a hdf5 file
+  !! Read the field from a hdf5 file, keep the records (overrides the
+  !! parent)
 END TYPE MaterialPointProperty_
 
 !----------------------------------------------------------------------------
@@ -188,8 +199,8 @@ END TYPE MaterialPointProperty_
 ! function of space. The materials must have their models, for example
 ! from `ImportFromToml` of [[SolidMaterial_]].
 !
-! The method deallocates the old data first. Call `Initiate` or `IMPORT`
-! after it.
+! The method deallocates the old data first. Call `EvaluateProps` or
+! `ImportProps` after it. Until then `IsInitiated` is false.
 !
 ! A property that depends on time is a configuration error in a debug
 ! build.
@@ -198,7 +209,7 @@ END TYPE MaterialPointProperty_
 !
 ! - [test 1](|classes|MaterialPointProperty/examples/SetMaterials_test_1.F90)
 !
-! See also: [[obj_Initiate]], [[obj_Import]]
+! See also: [[obj_EvaluateProps]], [[obj_ImportProps]]
 
 INTERFACE
   MODULE SUBROUTINE obj_SetMaterials(obj, materials, medium)
@@ -212,12 +223,12 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                Initiate@ConstructorMethods
+!                                           EvaluateProps@ConstructorMethods
 !----------------------------------------------------------------------------
 
 !> author: Shion Shimizu
 ! date: 2026-11-20
-! summary: Build the field of the parameters
+! summary: Evaluate the materials and build the field of the parameters
 !
 ! Evaluates the materials and stores their parameters in the field. The
 ! material of medium `medium` in an element gives its solid material, see
@@ -240,15 +251,20 @@ END INTERFACE
 ! [[InitiateQuadraturePoints]].
 ! @endnote
 !
+! Changes:
+!   - 2027-01-02: the name was `Initiate`. The parent class has a generic
+!     method with that name.
+!
 ! Examples
 !
-! - [test 1](|classes|MaterialPointProperty/examples/Initiate_test_1.F90)
+! - [test 1](|classes|MaterialPointProperty/examples/EvaluateProps_test_1.F90)
 !
 ! See also: [[obj_SetMaterials]], [[obj_GetElementProps]],
 ! [[obj_GetTotalQuadraturePoints_]]
 
 INTERFACE
-  MODULE SUBROUTINE obj_Initiate(obj, materials, mesh, quadField, nips)
+  MODULE SUBROUTINE obj_EvaluateProps(obj, materials, mesh, quadField, &
+                                      nips)
     CLASS(MaterialPointProperty_), INTENT(INOUT) :: obj
     !! material point property, after `SetMaterials`
     TYPE(SolidMaterialPointer_), INTENT(IN) :: materials(:)
@@ -259,7 +275,7 @@ INTERFACE
     !! coordinates of the quadrature points, used if `IsVarying()`
     INTEGER(I4B), INTENT(IN) :: nips(:)
     !! number of quadrature points of every element, by local number
-  END SUBROUTINE obj_Initiate
+  END SUBROUTINE obj_EvaluateProps
 END INTERFACE
 
 !----------------------------------------------------------------------------
@@ -336,7 +352,7 @@ END INTERFACE
 INTERFACE
   MODULE SUBROUTINE obj_GetElementProps(obj, iel, nips, ans, nrow, ncol)
     CLASS(MaterialPointProperty_), INTENT(IN) :: obj
-    !! material point property, after `Initiate` or `IMPORT`
+    !! material point property, after `EvaluateProps` or `ImportProps`
     INTEGER(I4B), INTENT(IN) :: iel
     !! local element number
     INTEGER(I4B), INTENT(IN) :: nips
@@ -359,11 +375,11 @@ END INTERFACE
 ! summary: Get the number of points of an element in the field
 !
 ! Returns the number of quadrature points of the element, as given to
-! `Initiate` or `IMPORT`. This is also true for a material with constant
-! properties, which stores only one column.
+! `EvaluateProps` or read from the file. This is also true for a material
+! with constant properties, which stores only one column.
 !
 ! The result is 1 for an element without a solid material. It is also 1
-! before `Initiate` and `IMPORT`.
+! while the object has no field.
 !
 ! Returns:
 !   ans : `INTEGER(I4B)`, the number of points, at least 1
@@ -424,8 +440,8 @@ END INTERFACE
 !
 ! The meaning changes when the field is built.
 !
-! - Before `Initiate` and `IMPORT`, the result is true if a property of
-!   the model is a function of space.
+! - Before `EvaluateProps` and `ImportProps`, the result is true if a
+!   property of the model is a function of space.
 ! - After them, the result is true if the parameters differ between the
 !   points of the material. A function with the same value everywhere
 !   gives false.
@@ -439,7 +455,7 @@ END INTERFACE
 !
 ! - [test 1](|classes|MaterialPointProperty/examples/IsVarying_test_1.F90)
 !
-! See also: [[obj_SetMaterials]], [[obj_Initiate]]
+! See also: [[obj_SetMaterials]], [[obj_EvaluateProps]]
 
 INTERFACE
   MODULE PURE FUNCTION obj_IsVarying(obj, imat) RESULT(ans)
@@ -453,35 +469,6 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                     IsInitiated@GetMethods
-!----------------------------------------------------------------------------
-
-!> author: Shion Shimizu
-! date: 2026-11-20
-! summary: True if the field is built
-!
-! Returns true after `Initiate` or `IMPORT`. The result is false after
-! `SetMaterials`, because that method releases the old field.
-!
-! Returns:
-!   ans : `LOGICAL(LGT)`, true if the field is built
-!
-! Examples
-!
-! - [test 1](|classes|MaterialPointProperty/examples/IsInitiated_test_1.F90)
-!
-! See also: [[obj_Initiate]], [[obj_Import]]
-
-INTERFACE
-  MODULE PURE FUNCTION obj_IsInitiated(obj) RESULT(ans)
-    CLASS(MaterialPointProperty_), INTENT(IN) :: obj
-    !! material point property
-    LOGICAL(LGT) :: ans
-    !! true after `Initiate` or `IMPORT`
-  END FUNCTION obj_IsInitiated
-END INTERFACE
-
-!----------------------------------------------------------------------------
 !                                                          Display@IOMethods
 !----------------------------------------------------------------------------
 
@@ -491,8 +478,13 @@ END INTERFACE
 !
 ! Writes one entry per solid material. An entry has the name of the
 ! material, its model and the number of parameters. It also tells whether
-! the parameters vary in space. After `Initiate` or `IMPORT` it has the
-! parameters at the first point too.
+! the parameters vary in space. If the object has the field, the entry has
+! the parameters at the first point too.
+!
+! The method does not display the blocks of the elements.
+!
+! Changes:
+!   - 2027-01-02: `obj` is `INTENT(INOUT)`, as in the parent class.
 !
 ! Examples
 !
@@ -500,7 +492,7 @@ END INTERFACE
 
 INTERFACE
   MODULE SUBROUTINE obj_Display(obj, msg, unitNo)
-    CLASS(MaterialPointProperty_), INTENT(IN) :: obj
+    CLASS(MaterialPointProperty_), INTENT(INOUT) :: obj
     !! material point property
     CHARACTER(*), INTENT(IN) :: msg
     !! message before the entries
@@ -519,23 +511,28 @@ END INTERFACE
 !
 ! Writes these data to the group `group`.
 !
+! - The datasets of the field, as `Export` of [[AbstractMeshField_]] writes
+!   them.
 ! - `IntR0/tMaterials`: number of solid materials.
 ! - `IntR1/nips`: number of points of every element.
-! - `props`: field of the parameters, a [[MeshField_]].
 ! - `material<i>`: record of solid material `i`. It holds the name of the
 !   model and the names of the parameters. It also holds which values vary
 !   and the first point with the parameters there.
+!
+! Changes:
+!   - 2027-01-02: the field is in `group` itself. The kernels wrote it to
+!     `group/props`, so their old files cannot be imported.
 !
 ! Examples
 !
 ! - [test 1](|classes|MaterialPointProperty/examples/Export_test_1.F90)
 !
-! See also: [[obj_Import]]
+! See also: [[obj_ImportProps]], [[obj_Import]]
 
 INTERFACE
   MODULE SUBROUTINE obj_Export(obj, hdf5, group)
     CLASS(MaterialPointProperty_), INTENT(INOUT) :: obj
-    !! material point property, after `Initiate`
+    !! material point property, after `EvaluateProps`
     TYPE(HDF5File_), INTENT(INOUT) :: hdf5
     !! hdf5 file, open for writing
     CHARACTER(*), INTENT(IN) :: group
@@ -544,12 +541,12 @@ INTERFACE
 END INTERFACE
 
 !----------------------------------------------------------------------------
-!                                                           IMPORT@IOMethods
+!                                                      ImportProps@IOMethods
 !----------------------------------------------------------------------------
 
 !> author: Shion Shimizu
 ! date: 2026-11-24
-! summary: Read the field written by Export
+! summary: Read the field written by Export and compare it with the input
 !
 ! Reads the field from the group `group`. Call `SetMaterials` before this
 ! method.
@@ -568,18 +565,20 @@ END INTERFACE
 !
 ! Changes:
 !   - 2027-01-01: the messages name the file and the group
+!   - 2027-01-02: the name was `IMPORT`. That name now overrides the method
+!     of the parent class, which has no `materials` and `nips`.
 !
 ! Examples
 !
-! - [test 1](|classes|MaterialPointProperty/examples/Import_test_1.F90)
-! - [test 2](|classes|MaterialPointProperty/examples/Import_test_2.F90)
+! - [test 1](|classes|MaterialPointProperty/examples/ImportProps_test_1.F90)
+! - [test 2](|classes|MaterialPointProperty/examples/ImportProps_test_2.F90)
 !   the errors for a file that is out of date
 !
 ! See also: [[obj_Export]], [[obj_SetMaterials]],
 ! [[obj_GetTotalQuadraturePoints_]]
 
 INTERFACE
-  MODULE SUBROUTINE obj_Import(obj, materials, hdf5, group, mesh, nips)
+  MODULE SUBROUTINE obj_ImportProps(obj, materials, hdf5, group, mesh, nips)
     CLASS(MaterialPointProperty_), INTENT(INOUT) :: obj
     !! material point property, after `SetMaterials`
     TYPE(SolidMaterialPointer_), INTENT(IN) :: materials(:)
@@ -592,6 +591,50 @@ INTERFACE
     !! mesh
     INTEGER(I4B), INTENT(IN) :: nips(:)
     !! number of quadrature points of every element, by local number
+  END SUBROUTINE obj_ImportProps
+END INTERFACE
+
+!----------------------------------------------------------------------------
+!                                                           IMPORT@IOMethods
+!----------------------------------------------------------------------------
+
+!> author: Shion Shimizu
+! date: 2027-01-02
+! summary: Read the field written by Export, keep the records
+!
+! Reads the field from the group `group` and overrides the method of the
+! parent class. The method of the parent deallocates the object first. This
+! one keeps the records of `SetMaterials`, so call `SetMaterials` before it.
+!
+! The method makes only the first comparison of [[obj_ImportProps]]: the
+! models, the names of the parameters and the functions of space. A
+! difference is a configuration error, in a debug build and in a release
+! build. Then the object does not read the field.
+!
+! @note
+! Use `ImportProps` in a kernel. It also finds a changed property and a
+! changed number of quadrature points.
+! @endnote
+!
+! The file does not have the mesh. Without `mesh`, the methods that need
+! the mesh do not work, for example `GetElementProps`.
+!
+! Examples
+!
+! - [test 1](|classes|MaterialPointProperty/examples/Import_test_1.F90)
+!
+! See also: [[obj_Export]], [[obj_ImportProps]]
+
+INTERFACE
+  MODULE SUBROUTINE obj_Import(obj, hdf5, group, mesh)
+    CLASS(MaterialPointProperty_), INTENT(INOUT) :: obj
+    !! material point property, after `SetMaterials`
+    TYPE(HDF5File_), INTENT(INOUT) :: hdf5
+    !! hdf5 file, open for reading
+    CHARACTER(*), INTENT(IN) :: group
+    !! group of the field
+    CLASS(AbstractMesh_), TARGET, OPTIONAL, INTENT(IN) :: mesh
+    !! mesh of the field; `obj` keeps a pointer to it
   END SUBROUTINE obj_Import
 END INTERFACE
 
@@ -637,7 +680,7 @@ END INTERFACE
 ! summary: Compare each material with its kept parameters at its first
 !   point (private)
 !
-! `IMPORT` calls this routine. The first difference is a configuration
+! `ImportProps` calls this routine. The first difference is a configuration
 ! error, in a debug build and in a release build.
 
 INTERFACE
@@ -659,14 +702,14 @@ END INTERFACE
 ! date: 2026-12-06
 ! summary: Set the solid material of every element (private)
 !
-! Sets `elemMat` of `obj`, by local element number. An inactive element
-! and an element without a solid material get 0. The caller allocates
-! `elemMat` with one entry per element.
+! Allocates and sets `elemMat` of `obj`, by local element number. An
+! inactive element and an element without a solid material get 0.
 !
 ! Changes:
 !   - 2026-12-25: the routine sets `elemMat` of `obj`. Before, the callers
 !     passed `obj%elemMat` as a second argument, so two arguments shared
 !     the same data (elastoplasticity#14).
+!   - 2027-01-02: the routine allocates `elemMat` too.
 
 INTERFACE
   MODULE SUBROUTINE ElementMaterial(obj, mesh)

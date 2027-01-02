@@ -47,7 +47,8 @@ CALL Setup()
 CALL mesh%SetMaterial(medium=1, material=3, globalElement=3, &
                       islocal=math%yes)
 CALL obj%SetMaterials(materials=mats, medium=1)
-CALL obj%Initiate(materials=mats, mesh=mesh, quadField=quadField, nips=nips)
+CALL obj%EvaluateProps(materials=mats, mesh=mesh, quadField=quadField, &
+                       nips=nips)
 
 ! Test 1: a function of space
 CALL obj%GetElementProps(iel=1, nips=nips(1), ans=props, nrow=nrow, &

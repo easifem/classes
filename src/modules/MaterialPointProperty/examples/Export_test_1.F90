@@ -4,6 +4,7 @@
 !
 ! - The group has the number of materials, the points of every element and
 !   the record of each material.
+! - The field is in the group itself, as for a mesh field.
 ! - The field stores 2 parameters at each point for solid 1. It stores 5
 !   parameters once for solid 2, because they are constants.
 
@@ -45,7 +46,8 @@ REAL(DFP), ALLOCATABLE :: val(:)
 
 CALL Setup()
 CALL obj%SetMaterials(materials=mats, medium=1)
-CALL obj%Initiate(materials=mats, mesh=mesh, quadField=quadField, nips=nips)
+CALL obj%EvaluateProps(materials=mats, mesh=mesh, quadField=quadField, &
+                       nips=nips)
 
 CALL hdf5%Initiate(filename=h5File, mode="NEW")
 CALL hdf5%OPEN()
@@ -69,7 +71,7 @@ want = 0
 DO iel = 1, SIZE(nips)
   want = want + MERGE(2 * nips(iel), 5, MOD(iel, 2) .EQ. 1)
 END DO
-CALL hdf5%READ(dsetname=group//"/props/RealR1/val", vals=val)
+CALL hdf5%READ(dsetname=group//"/RealR1/val", vals=val)
 CALL OK(SIZE(val) .EQ. want, "one column per element for the constants")
 CALL hdf5%DEALLOCATE()
 
