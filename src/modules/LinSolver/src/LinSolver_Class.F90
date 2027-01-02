@@ -467,8 +467,12 @@ END INTERFACE
 !- `-1` : the iteration limit is reached
 !- `-2` : the work space is too small
 !- `-3` : the method broke down
-!- `-4` : both tolerances are zero or negative
-!- `-9` and `-10` : an abnormal number was found
+!- `-4` : the tolerances are not valid. `rtol` must be in [0, 1), and
+!  `atol` must not be negative. They must not both be zero.
+!- `-9` : the solver found an abnormal number.
+!- `-10` : the residual stopped decreasing before it met the tolerance,
+!  or the solver stopped for another reason. The tolerance may be too
+!  small for the rounding errors.
 !- positive : `SUPERLU` failed. For example, the matrix is singular.
 !
 ! `iter` counts matrix-vector products, not iterations. The first product
@@ -515,6 +519,8 @@ END INTERFACE
 !     easifem/classes#1321
 !   - 2026-12-22: Added the argument `ierr`, easifem/classes#672. Without
 !     it, a failure of `SUPERLU` now raises an error.
+!   - 2027-01-02: The codes `-4`, `-9` and `-10` give every case of the
+!     solvers of easifemBase, and so do the error messages (#1994).
 !
 ! Examples
 !

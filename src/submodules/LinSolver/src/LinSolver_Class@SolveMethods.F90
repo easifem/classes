@@ -150,19 +150,20 @@ SUBROUTINE CHECKERROR(IPAR, FPAR, myName)
 
   CASE (-4)
     CALL e%RaiseError(modName//'::'//myName//" - "// &
-       "[INTERNAL ERROR] :: values of `fpar(1)` and `fpar(2)` &
-      & are both <= 0,valid ranges are `0<=fpar(1)<1`, `0<=fpar(2)`, &
-      & and they can not be zero at the same time")
+                      "The tolerances are not valid. `rtol` must be "// &
+                      "in [0, 1), and `atol` must not be negative. "// &
+                      "They must not both be zero.")
 
   CASE (-9)
     CALL e%RaiseError(modName//'::'//myName//" - "// &
-       "[INTERNAL ERROR] :: While trying to detect a break-down, &
-      & an abnormal number is detected")
+                      "The solver found an abnormal number.")
 
   CASE (-10)
     CALL e%RaiseError(modName//'::'//myName//" - "// &
-       "[INTERNAL ERROR] :: Return due to some non-numerical reasons, &
-      & e.g. invalid floating-point numbers etc")
+                      "The residual stopped decreasing before it met "// &
+                      "the tolerance, or the solver stopped for "// &
+                      "another reason. The tolerance may be too small "// &
+                      "for the rounding errors.")
 
   CASE DEFAULT
     CALL e%RaiseError(modName//'::'//myName//" - "// &
